@@ -1,0 +1,24 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+function subscribe(channel, callback) {
+  const listener = (_event, payload) => callback(payload);
+  ipcRenderer.on(channel, listener);
+  return () => {
+    ipcRenderer.removeListener(channel, listener);
+  };
+}
+
+contextBridge.exposeInMainWorld('petHost', {
+  onObstacles: callback => subscribe('obstacles:update', callback),
+  onDebug: callback => subscribe('pet:debug', callback),
+  reportPanel: rect => ipcRenderer.send('obstacles:panel', rect),
+  moveFake: rect => ipcRenderer.send('obstacles:fake', rect),
+  linux: process.platform === 'linux',
+  onLayout: (callback) => subscribe('pet:layout', callback),
+  onState: (callback) => subscribe('pet:state', callback),
+  onOpenTab: (callback) => subscribe('pet:open-tab', callback),
+  interactive: (inside) => ipcRenderer.send('pet:interactive', inside),
+  shape: (rectangles) => ipcRenderer.send('pet:shape', rectangles),
+  getData: () => ipcRenderer.invoke('pet:get-data'),
+  dispatch: (action) => ipcRenderer.invoke('pet:dispatch', action),
+});

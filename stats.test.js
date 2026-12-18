@@ -1,0 +1,129 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const config = require('./config');
+const { advance, applyAction, initialSave, normalizeSave } = require('./stats');
+
+const items = [{ id: 'branch', price: 30 }];
+const HOUR = 3600000;
+
+test('offline catch-up is capped and repeated ticks deliver the same whole coins', () => {
+  const initial = initialSave(0);
+  const capped = advance(initial, config.OFFLINE_CAP_MS + 2 * HOUR);
+  const limit = advance(initial, config.OFFLINE_CAP_MS);
+  assert.deepEqual(capped.stats, limit.stats);
+  assert.equal(capped.updatedAt, config.OFFLINE_CAP_MS + 2 * HOUR);
+
+  let ticked = initial;
+  for (let now = 30000; now <= HOUR; now += 30000) ticked = advance(ticked, now);
+  assert.equal(ticked.stats.coins, advance(initial, HOUR).stats.coins);
+  assert.ok(Math.abs(ticked.stats.hunger - (config.START_HUNGER + config.HUNGER_PER_HOUR)) < 1e-9);
+});
+
+test('social actions cap affection and feeding charges coins while reducing hunger', () => {
+  const initial = initialSave(0);
+  initial.stats.affection = 98;
+  const petted = applyAction(initial, { type: 'pet' }, items);
+  assert.equal(petted.stats.affection, 100);
+  assert.equal(initial.stats.affection, 98);
+  const fed = applyAction(petted, { type: 'feed' }, items);
+  assert.equal(fed.stats.hunger, 0);
+  assert.equal(fed.stats.coins, config.START_COINS - config.FEED_COST);
+  assert.throws(() => applyAction(fed, { type: 'feed' }, items), /already full/);
+});
+
+test('purchase, placement, movement and removal retain quantities and fractional coordinates', () => {
+  const initial = initialSave(0);
+  const purchased = applyAction(initial, { type: 'buy', itemId: 'branch' }, items);
+  assert.equal(purchased.stats.coins, initial.stats.coins - 30);
+  assert.deepEqual(purchased.inventory, { branch: 1 });
+  assert.throws(() => applyAction(purchased,
+    { type: 'place', itemId: 'branch', x: 2, y: 0 }, items, () => 'one'), /work area/);
+  const placed = applyAction(purchased, { type: 'place', itemId: 'branch', x: .25, y: .75 }, items, () => 'one');
+  assert.deepEqual(placed.inventory, {});
+  assert.deepEqual(placed.placed, [{ id: 'one', itemId: 'branch', x: .25, y: .75 }]);
+  const moved = applyAction(placed, { type: 'move', id: 'one', x: 1, y: 0 }, items);
+  assert.deepEqual(moved.placed, [{ id: 'one', itemId: 'branch', x: 1, y: 0 }]);
+  const removed = applyAction(moved, { type: 'remove', id: 'one' }, items);
+  assert.deepEqual(removed.placed, []);
+  assert.deepEqual(removed.inventory, { branch: 1 });
+});
+
+test('save normalization cleans invalid data and has no shared mutable references', () => {
+  const raw = {
+    version: 1, updatedAt: 1700, stats: { energy: 130, hunger: -15, affection: NaN, coins: -1 },
+    inventory: { branch: 2, invalid: 5 },
+    placed: [
+      { id: 'one', itemId: 'branch', x: .2, y: .5 },
+      { id: 'one', itemId: 'branch', x: .1, y: .1 },
+      { id: 'two', itemId: 'missing', x: .8, y: .5 },
+      { id: 'three', itemId: 'branch', x: 4, y: .4 },
+    ],
+  };
+  const result = normalizeSave(raw, 2000, items);
+  assert.equal(result.updatedAt, 1700);
+  assert.deepEqual(result.stats, { energy: 100, hunger: 0, affection: config.START_AFFECTION, coins: config.START_COINS });
+  assert.deepEqual(result.inventory, { branch: 2 });
+  assert.deepEqual(result.placed, [{ id: 'one', itemId: 'branch', x: .2, y: .5 }]);
+  result.placed[0].x = .9;
+  assert.equal(raw.placed[0].x, .2);
+});
+
+test('wearing and swapping clothes preserves available units, other slots and coins', () => {
+  const catalog = [
+    ...items,
+    { id: 'felt-hat', slot: 'hat', price: 10 },
+    { id: 'knit-scarf', slot: 'scarf', price: 10 },
+    { id: 'second-hat', slot: 'hat', price: 10 },
+  ];
+  const owned = initialSave(0);
+  owned.inventory = { 'felt-hat': 2, 'knit-scarf': 1, 'second-hat': 1, branch: 1 };
+  const hat = applyAction(owned, { type: 'equip', itemId: 'felt-hat' }, catalog);
+  const dressed = applyAction(hat, { type: 'equip', itemId: 'knit-scarf' }, catalog);
+  const swapped = applyAction(dressed, { type: 'equip', itemId: 'second-hat' }, catalog);
+  assert.deepEqual(owned.equipped, {});
+  assert.deepEqual(dressed.equipped, { hat: 'felt-hat', scarf: 'knit-scarf' });
+  assert.deepEqual(swapped.equipped, { hat: 'second-hat', scarf: 'knit-scarf' });
+  assert.deepEqual(swapped.inventory, { 'felt-hat': 2, branch: 1 });
+  assert.throws(() => applyAction(swapped, { type: 'equip', itemId: 'branch' }, catalog));
+  assert.throws(() => applyAction(swapped, { type: 'unequip', slot: '__proto__' }, catalog));
+  assert.throws(() => applyAction(hat, { type: 'equip', itemId: 'felt-hat' }, catalog));
+  assert.throws(() => applyAction(initialSave(0), { type: 'equip', itemId: 'felt-hat' }, catalog));
+  assert.throws(() => applyAction(owned, { type: 'place', itemId: 'felt-hat', x: .5, y: .5 }, catalog,
+    () => 'hat-placement'), /Wear/);
+  const bare = applyAction(applyAction(swapped, { type: 'unequip', slot: 'hat' }, catalog),
+    { type: 'unequip', slot: 'scarf' }, catalog);
+  assert.deepEqual(bare, owned);
+  assert.throws(() => applyAction(bare, { type: 'unequip', slot: 'scarf' }, catalog));
+});
+
+test('rotation accepts both limits, removes zero, and rejects malformed actions', () => {
+  const owned = initialSave(0);
+  owned.inventory.branch = 1;
+  const place = { type: 'place', itemId: 'branch', x: .2, y: .6, rotation: -45 };
+  const placed = applyAction(owned, place, items, () => 'one');
+  assert.equal(placed.placed[0].rotation, -45);
+  const move = { type: 'move', id: 'one', x: .8, y: .6, rotation: 45 };
+  const moved = applyAction(placed, move, items);
+  assert.equal(moved.placed[0].rotation, 45);
+  const reset = applyAction(moved, { ...move, rotation: 0 }, items);
+  assert.deepEqual(reset.placed, [{ id: 'one', itemId: 'branch', x: .8, y: .6 }]);
+  for (const rotation of [null, NaN, '45', Infinity, 46, -45.1]) {
+    assert.throws(() => applyAction(owned, { ...place, rotation }, items, () => 'one'), /rotation/);
+    assert.throws(() => applyAction(placed, { ...move, rotation }, items), /rotation/);
+  }
+  assert.equal(placed.placed[0].rotation, -45);
+});
+
+test('malformed equipment and invalid angles do not erase unrelated saved progress', () => {
+  const catalog = [...items, { id: 'felt-hat', slot: 'hat', price: 10 }];
+  const raw = initialSave(0);
+  raw.equipped = { hat: 'felt-hat', scarf: 'felt-hat', coat: 'branch' };
+  raw.placed = [
+    { id: 'one', itemId: 'branch', x: .3, y: .4, rotation: 90 },
+    { id: 'two', itemId: 'felt-hat', x: .5, y: .5 },
+  ];
+  const normalized = normalizeSave(raw, 10, catalog);
+  assert.deepEqual(normalized.equipped, { hat: 'felt-hat' });
+  assert.deepEqual(normalized.placed, [{ id: 'one', itemId: 'branch', x: .3, y: .4 }]);
+  assert.deepEqual(normalized.stats, raw.stats);
+});

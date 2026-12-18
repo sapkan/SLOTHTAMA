@@ -1,0 +1,170 @@
+.sloth-shop h3 {
+  margin: 14px 0 3px;
+  font-size: .9rem;
+  color: #3e6353;
+}
+
+.sloth-shop p { margin: 0; }
+.sloth-shop .shop-coins { font-weight: 650; color: #75563d; font-variant-numeric: tabular-nums; }
+.sloth-shop-list {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sloth-shop-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 5px 8px;
+  padding: 11px 0;
+  color: #392f26;
+  border-top: 1px solid #e2d6c4;
+}
+
+.sloth-shop-list li:only-child:not(:has(strong)) {
+  display: block;
+  color: #75563d;
+}
+
+.sloth-shop-list strong {
+  grid-column: 1 / -1;
+  font-size: 14px;
+}
+
+.sloth-shop-list li:has(.shop-thumbnail) {
+  grid-template-columns: 45px minmax(0, 1fr) minmax(78px, auto);
+}
+
+.sloth-shop-list li:has(.shop-thumbnail) strong { grid-column: 2; }
+.shop-thumbnail { grid-row: 1 / 3; width: 45px; height: 44px; }
+.shop-stock { justify-self: end; color: #3e6353; font-size: 12px; }
+.sloth-shop-list p { grid-column: 2 / -1; color: #715e4b; font-size: 12px; }
+.sloth-shop-list li:has(.shop-thumbnail) button:first-of-type { grid-column: 1 / 3; }
+.sloth-shop-list li:has(.shop-thumbnail) button:only-of-type { grid-column: 1 / -1; }
+
+.sloth-shop-list button,
+.shop-placement-controls button {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 10px;
+  color: #fffaf0;
+  background: #3e6353;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sloth-shop-list button:first-of-type:not(:only-of-type),
+.shop-placement-controls button:last-of-type {
+  color: #61432e;
+  border-color: #d9c4a9;
+  background: #f8eddb;
+}
+
+.sloth-shop .sloth-shop-list li button:disabled,
+.shop-placement-controls button:disabled {
+  color: #756f66;
+  border-color: transparent;
+  background: #eee9e0;
+  cursor: default;
+}
+
+.sloth-shop-list button:hover:enabled,
+.shop-placement-controls button:hover:enabled { filter: brightness(.94); }
+.sloth-shop-list button:focus-visible,
+.shop-placement-controls :focus-visible {
+  outline: 2px solid #508268;
+  outline-offset: 2px;
+}
+
+.shop-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  touch-action: none;
+}
+
+.shop-stage--editing { cursor: crosshair; }
+.placed-art {
+  position: absolute;
+  transform-origin: center;
+  pointer-events: none;
+}
+
+.placed-art--source { opacity: .38; }
+.placed-art--draft {
+  opacity: .9;
+  outline: 2px dashed #f1e4c9;
+  outline-offset: -2px;
+  border-radius: 6px;
+  background: #3e635320;
+}
+
+.placed-art--selectable {
+  pointer-events: auto;
+  cursor: grab;
+  outline: 2px dashed #89aa8c;
+  outline-offset: -2px;
+  border-radius: 10px;
+  background: #fffaf050;
+}
+
+.placed-art--selectable:focus-visible { outline: 3px solid #527e66; }
+
+.shop-placement-controls {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  box-sizing: border-box;
+  width: 288px;
+  overflow: auto;
+  padding: 14px;
+  color: #392f26;
+  background: #fffaf0;
+  border: 1px solid #ccb49a;
+  border-radius: 14px;
+  box-shadow: 0 5px 16px #35291b2e;
+  font: 14px/1.4 system-ui, sans-serif;
+  pointer-events: auto;
+}
+
+.shop-placement-controls strong,
+.shop-placement-controls p,
+.shop-placement-controls label { grid-column: 1 / -1; }
+.shop-placement-controls p { margin: 0; }
+.shop-placement-controls label {
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shop-placement-controls input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  accent-color: #3e6353;
+  cursor: pointer;
+}
+
+.shop-placement-controls output {
+  min-width: 4ch;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-placement-controls[hidden],
+.shop-placement-controls label[hidden],
+.shop-placement-controls [role="alert"]:empty,
+.sloth-shop [role="status"]:empty { display: none; }
+
+.sloth-shop [role="status"],
+.shop-placement-controls [role="alert"] { color: #883b2a; }

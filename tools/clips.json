@@ -1,0 +1,7 @@
+{
+  "clips": [
+    { "name": "idle", "action": "Idle", "start": 1, "end": 48, "loop": true },
+    { "name": "walk", "action": "Walk", "start": 1, "end": 48, "loop": true },
+    { "name": "climb", "action": "Climb", "start": 1, "end": 48, "loop": true }
+  ]
+}

@@ -1,0 +1,203 @@
+(() => {
+  const config = typeof module === 'object' ? require('./config') : globalThis.SlothConfig;
+  const HOUR_MS = 3600000;
+  const WEARABLE_SLOTS = ['hat', 'scarf'];
+
+  function initialSave(now) {
+    return {
+      version: 1,
+      updatedAt: now,
+      stats: {
+        energy: config.START_ENERGY,
+        hunger: config.START_HUNGER,
+        affection: config.START_AFFECTION,
+        coins: config.START_COINS,
+      },
+      inventory: {},
+      equipped: {},
+      placed: [],
+    };
+  }
+
+  function percentage(value, fallback = 0) {
+    return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : fallback;
+  }
+
+  function count(value, fallback = 0) {
+    return Number.isSafeInteger(value) && value >= 0 ? value : fallback;
+  }
+
+  function knownItems(items) {
+    return new Map(items.map(item => [item.id, item]));
+  }
+
+  function validFraction(value) {
+    return Number.isFinite(value) && value >= 0 && value <= 1;
+  }
+
+  function validRotation(degrees) {
+    return Number.isFinite(degrees) && Math.abs(degrees) <= 45;
+  }
+
+  function placement(id, itemId, { x, y, rotation }) {
+    const result = { id, itemId, x, y };
+    if (rotation && validRotation(rotation)) result.rotation = rotation;
+    return result;
+  }
+
+  function normalizeSave(raw, now, items = []) {
+    const save = initialSave(now);
+    if (raw?.version !== 1) return save;
+
+    if (Number.isFinite(raw.updatedAt) && raw.updatedAt >= 0) save.updatedAt = raw.updatedAt;
+    for (const key of ['energy', 'hunger', 'affection']) {
+      save.stats[key] = percentage(raw.stats?.[key], save.stats[key]);
+    }
+    save.stats.coins = count(raw.stats?.coins, save.stats.coins);
+    const catalog = knownItems(items);
+    save.inventory = Object.fromEntries(
+      Object.entries(raw.inventory || {}).filter(([itemId, quantity]) => catalog.has(itemId) && count(quantity) > 0)
+    );
+    for (const slot of WEARABLE_SLOTS) {
+      const itemId = raw.equipped?.[slot];
+      if (catalog.get(itemId)?.slot === slot) save.equipped[slot] = itemId;
+    }
+
+    const ids = new Set();
+    for (const item of Array.isArray(raw.placed) ? raw.placed : []) {
+      if (!item || typeof item.id !== 'string' || !item.id || ids.has(item.id) ||
+          !catalog.has(item.itemId) || catalog.get(item.itemId).slot ||
+          !validFraction(item.x) || !validFraction(item.y)) continue;
+      ids.add(item.id);
+      save.placed.push(placement(item.id, item.itemId, item));
+    }
+    return save;
+  }
+
+  function copySave(save) {
+    return {
+      ...save,
+      stats: { ...save.stats },
+      inventory: { ...save.inventory },
+      equipped: { ...save.equipped },
+      placed: save.placed.map(item => ({ ...item })),
+    };
+  }
+
+  function advance(save, now) {
+    const next = copySave(save);
+    if (!Number.isFinite(now) || now <= save.updatedAt) return next;
+    const start = Math.max(save.updatedAt, now - config.OFFLINE_CAP_MS);
+    const hours = (now - start) / HOUR_MS;
+    next.updatedAt = now;
+    next.stats.energy = percentage(save.stats.energy - hours * config.ENERGY_PER_HOUR);
+    next.stats.hunger = percentage(save.stats.hunger + hours * config.HUNGER_PER_HOUR);
+    // Boundaries on a single time axis preserve whole-coin earnings across frequent saves.
+    const coinBucket = time => Math.floor(time / HOUR_MS * config.COINS_PER_HOUR);
+    next.stats.coins = Math.min(Number.MAX_SAFE_INTEGER,
+      save.stats.coins + (coinBucket(now) - coinBucket(start)));
+    return next;
+  }
+
+  function requirePosition(action) {
+    if (!validFraction(action.x) || !validFraction(action.y)) {
+      throw new Error('Choose a position inside the work area.');
+    }
+    if (action.rotation !== undefined && !validRotation(action.rotation)) {
+      throw new Error('Choose a rotation between −45° and 45°.');
+    }
+  }
+
+  function addInventory(inventory, itemId) {
+    const previous = Object.hasOwn(inventory, itemId) ? inventory[itemId] : 0;
+    if (previous === Number.MAX_SAFE_INTEGER) throw new Error('Inventory is full for this item.');
+    Object.defineProperty(inventory, itemId, {
+      value: previous + 1, enumerable: true, configurable: true, writable: true,
+    });
+  }
+
+  function takeInventory(inventory, itemId) {
+    if (!Object.hasOwn(inventory, itemId) || !count(inventory[itemId])) {
+      throw new Error('This item is not in your inventory.');
+    }
+    if (--inventory[itemId] === 0) delete inventory[itemId];
+  }
+
+  function applyAction(save, action, items, makeId) {
+    const next = copySave(save);
+    switch (action?.type) {
+      case 'tick':
+        return next;
+      case 'pet':
+        next.stats.affection = percentage(next.stats.affection + config.PET_AFFECTION);
+        return next;
+      case 'feed':
+        if (next.stats.hunger === 0) throw new Error('The sloth is already full.');
+        if (next.stats.coins < config.FEED_COST) throw new Error('You need more coins to feed the sloth.');
+        next.stats.coins -= config.FEED_COST;
+        next.stats.hunger = percentage(next.stats.hunger - config.FEED_HUNGER);
+        return next;
+      case 'buy': {
+        const item = knownItems(items).get(action.itemId);
+        if (!item || !Number.isSafeInteger(item.price) || item.price < 0) {
+          throw new Error('This item is unavailable.');
+        }
+        if (next.stats.coins < item.price) throw new Error('You need more coins for this item.');
+        next.stats.coins -= item.price;
+        addInventory(next.inventory, item.id);
+        return next;
+      }
+      case 'equip': {
+        const item = knownItems(items).get(action.itemId);
+        if (!WEARABLE_SLOTS.includes(item?.slot)) throw new Error('Choose a wearable item.');
+        const previous = next.equipped[item.slot];
+        if (previous === item.id) throw new Error('The sloth is already wearing this item.');
+        takeInventory(next.inventory, item.id);
+        if (previous) addInventory(next.inventory, previous);
+        next.equipped[item.slot] = item.id;
+        return next;
+      }
+      case 'unequip': {
+        const { slot } = action;
+        if (!WEARABLE_SLOTS.includes(slot) || !next.equipped[slot]) {
+          throw new Error('Choose an item the sloth is wearing.');
+        }
+        addInventory(next.inventory, next.equipped[slot]);
+        delete next.equipped[slot];
+        return next;
+      }
+      case 'place': {
+        const item = knownItems(items).get(action.itemId);
+        if (!item) throw new Error('This item is unavailable.');
+        if (item.slot) throw new Error('Choose Wear to put this item on the sloth.');
+        requirePosition(action);
+        takeInventory(next.inventory, item.id);
+        const id = makeId();
+        if (typeof id !== 'string' || !id || next.placed.some(item => item.id === id)) {
+          throw new Error('Could not create a unique placement.');
+        }
+        next.placed.push(placement(id, item.id, action));
+        return next;
+      }
+      case 'move':
+      case 'remove': {
+        const index = next.placed.findIndex(item => item.id === action.id);
+        if (index < 0) throw new Error('That placed item could not be found.');
+        if (action.type === 'move') {
+          requirePosition(action);
+          next.placed[index] = placement(action.id, next.placed[index].itemId, action);
+        } else {
+          const [item] = next.placed.splice(index, 1);
+          addInventory(next.inventory, item.itemId);
+        }
+        return next;
+      }
+      default:
+        throw new Error('Unknown sloth action.');
+    }
+  }
+
+  const api = { initialSave, normalizeSave, advance, applyAction };
+  if (typeof module === 'object') module.exports = api;
+  else globalThis.SlothStats = api;
+})();

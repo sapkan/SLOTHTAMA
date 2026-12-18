@@ -1,0 +1,98 @@
+# Sloth desktop pet module contracts
+
+Browser files use deferred classic scripts and an IIFE with the named global below. Node-capable modules also export the same object through CommonJS. No packages are required. Renderer coordinates are local CSS pixels relative to the native content origin. Display IDs are strings in IPC. Rectangles everywhere are `{x,y,width,height}` unless explicitly stated. Browser code reaches Electron only through the preload bridge. The last verified app remains available outside this checkout during development.
+
+## Ownership
+
+| Agent | Files |
+| --- | --- |
+| Overlay | main.js, preload.js, display.js, display.test.js |
+| Brain | pet.js, surfaces.js, clips.js, brain.test.js |
+| Physics | physics.js, physics.test.js |
+| Stats | stats.js, save.js, hud.js, hud.css, stats.test.js, save.test.js |
+| Shop | items.json, shop.js, shop.css, shop.test.js |
+| Orchestrator | config.js, renderer.js, index.html, pet.css, CONTRACTS.md, package/README/archive |
+
+## IPC and windows
+
+`window.petHost` exposes `linux` (boolean), `onLayout(callback)`, `onState(callback)`, `onOpenTab(callback)` (subscriptions return cleanup), `interactive(boolean)`, `shape(rectangles)`, `getData()`, and `dispatch(action)`.
+
+| IPC channel | Payload |
+| --- | --- |
+| pet:layout | main → renderer `{active:boolean, displayId:string, scaleFactor:number, area:Rect}` |
+| pet:state | main → renderer Save snapshot |
+| pet:open-tab | main → renderer `"stats"` or `"shop"` |
+| pet:interactive | renderer → main boolean, forwarded mouse support |
+| pet:shape | renderer → main array of Rects, Linux native shapes |
+| pet:get-data | invoke with no args → `{save, items, clips}` |
+| pet:dispatch | invoke Action → `{ok:boolean, save, error?:string}` |
+
+Main owns the store, loads items.json and optional app/assets/sloth/clips.json (missing/malformed file uses {}), validates event sender/frame; only active overlay can change state. Use native display bounds, preserve the X11 Chromium overscan if needed. Work area coordinates are relative to actual content bounds. Tray access includes Show sloth, Stats, Shop, display selection, login, quit. Main sends initial layout after loading, and state on accepted mutations. Display switching/profile changes preserve save data. Renderer combines HUD, shop, item and sloth shapes and owns mouse interest aggregation. Display module exports `layoutFor(display, contentBounds, active)`, `windowBoundsFor(display, linux)` and `clipRegions(rectangles, contentBounds)` (returns clipped integer local Rects, capped at MAX_REGIONS).
+
+## Brain and clips
+
+`SlothBrain.createBrain({canvas, setRect, setCapture, onPet, getPlacedSurfaces})` returns `{setLayout(layout), refreshSurfaces(), setObstacles(list), setDebug(value), snapshot(), destroy()}`. `setRect(rectOrNull, debugRects)` reports the rendered bounds for native input on X11. `setCapture(boolean)` holds input during a pet drag on platforms with forwarded mouse. `onPet()` dispatches one pet event when clicked. Brain binds canvas pointer events itself. `getPlacedSurfaces()` returns the descriptors below.
+
+`desktop-rig.js` consumes patrol snapshots at 120 Hz and drives the renderer with `study-rig.js` and `study-art.js`. Planted claws store a surface ID and distance along that surface. Corners use adjacent segments to hold both surfaces during a transfer. The patrol smooths its navigation, while the renderer uses the most recently reported window geometry for grip placement. The live renderer uses procedural IK in every state. The clip manifest and player API below remain available for Blender exports.
+
+`SlothSurfaces` keeps current `surface(id,start,end,angle,seconds)` and `perimeter(area)`, adds `fromPlaced(descriptors)`. Descriptor: `{id:string,start:{x,y},end:{x,y},angle:number}` (local pixels/radians); horizontal branch runs left to right, angle 0. Returned surfaces keep id, start, end, angle, length, speed, point(distance), project(point); use `kind` of floor, wall, ceiling or branch. Branches must be usable as surfaces (e.g. drag/drop snap or reachable routing); no teleporting across gaps.
+
+`app/assets/sloth/clips.json` is keyed by safe lowercase clip name. Entries are `{fps:number,frame_count:integer,width:integer,height:integer,loop:boolean,stride_px?:number}`. Files sit beside it as `<name>.webm`. No model or WebMs are included at present. `SlothClips` exports `sanitizeClips(raw), chooseClip(clips,state), speedForClip(clip,displayWidth,fallback), createPlayer(clips)`. Player API `select(state), draw(ctx,{x,y,width,height},distance?), stop()`; draw returns boolean (false if unavailable). Clip-space stride at rendered size determines CSS pixels traveled in one loop. Use CLIP_DRAW_SIZE / clip.width scale; apply display width / 1920 to travel and playback together so gait stays synced and crossing time scales. Missing/invalid stride uses existing surface fallback. Avoid autoplay failures and retain fallback on media load errors. Use canvas alpha compositing.
+
+## Physics
+
+`SlothPhysics` retains `STEP, pendulum(), swing(state,acceleration,damping?,dt?), neck(root), stepNeck(points,root,down), fall(body,height,floor,dt?)`. STEP is exactly 1/120 seconds; fall returns true when settled. Add `drag(grab,anchor,pointer,sway,dt?)` (mutates grab.vx/vy and sway, returns next anchor), `gripImpulse(sway,travel,step,stride)` (mutates angular velocity on alternating release/grip), and `nearestGrip(surfaces,point,maxDistance)` (returns `{surface,point,gap}` or null). Surfaces passed to nearestGrip already exclude floor. Brain owns state transitions, sleeping and fixed-step scheduling; physics is pure/non-DOM.
+
+## State storage and actions
+
+Save v1 snapshot/file: `{version:1,updatedAt:number,stats:{energy:number,hunger:number,affection:number,coins:number},inventory:{[itemId]:integer},placed:[{id:string,itemId:string,x:number,y:number}]}`. Stats first three range 0–100; hunger increases with time. Coins nonnegative integer. x and y are the center of one placed item as fractions 0–1 of the active work area. Item arrangement follows the sloth to the selected display. Inventory counts unplaced units only. IDs are generated by the store. Actions: `{type:"pet"|"feed"|"tick"}`, `{type:"buy",itemId}`, `{type:"place",itemId,x,y}`, `{type:"move",id,x,y}`, `{type:"remove",id}`. Buy deducts coins and adds a unit; remove puts the unit back into inventory. Invalid actions reject with readable error. Save at app.userData/sloth-save.json; atomic file replacement. Offline elapsed capped to OFFLINE_CAP_MS; use same deterministic time rules online. No per-frame saves. Main uses `openSave(file,{items,now?})` from save.js; returns `{get(),dispatch(action),flush()}`, synchronous. dispatch returns the same {ok,save,error?} object used over IPC. Subscribe to layout, state and tray events before awaiting getData. Preserve valid file on startup/invalid requests. Main schedules tick at SAVE_TICK_MS and flushes on orderly quit. Store snapshots must be detached from mutable store objects.
+
+`SlothStats` exports `initialSave(now), normalizeSave(raw,now,items), advance(save,now), applyAction(save,action,items,makeId)`. Functions return new saves, no external mutation; applyAction throws a readable Error on invalid input. Use config defaults and rates. `SlothHud.createHud({root,dispatch})` returns `{update(save)}`; renders Stats tab, gauges, coins and Feed/Pet controls; root is a panel supplied by renderer. Initial save starts with enough coins to demonstrate one purchasable item.
+
+## Catalog and placement
+
+`items.json` is an array of `{id:string,name:string,description:string,price:integer,width:number,height:number,appearance:"branch"|"cushion"|"plant",surface?:{start:{x,y},end:{x,y},angle:number}}`. Dimensions in CSS px; optional surface endpoints are normalized fractions within the item's rectangle. Include at least one usable branch and two decorative choices. Catalog IDs safe lowercase with hyphens.
+
+`SlothShop.createShop({root,stage,controls,items,dispatch,onRegionsChanged,onSurfacesChanged})` returns `{update(save,layout),getRegions(),getSurfaces(),isEditing(),cancel()}`. Root is Shop tab, stage is positioned behind canvas for placed items and receives placement events when editing, controls is a separate UI container for confirm/cancel. getRegions returns visible placed-item and edit UI Rects, including workArea for capture only during editing if needed. getSurfaces returns committed Descriptors only. Edit supports preview from inventory and moving/removing an existing item; explicit confirm commits place/move, cancel never dispatches changes. Keep edit controls reachable after switching tabs or navigating the screen; cancel when overlay deactivates. onRegionsChanged lets renderer refresh native shapes, onSurfacesChanged lets controller rebuild surface cache. Keep all layout/style local to shop files.
+
+## Config
+
+`SlothConfig` from config.js exports the constants defined there. Movement timing in seconds, rates per hour, timestamps in milliseconds, dimensions in CSS pixels. Do not edit config or this contract in an agent-owned pass. Report requests to the orchestrator.
+
+## Window-aware patrol
+
+`SlothPose.poseFor(n,d,clip)` returns two matrix rows `[[a,c,tx],[b,d,ty]]`.
+Optional clip metadata `rendered_back`, `rendered_forward` and `contact` accepts
+two-number arrays or `{x,y}` objects in image coordinates. If omitted, config
+provides a canonical basis and contact. The clip producer and existing asset
+schema remain compatible.
+
+Surface geometry uses `n` for the free-space normal and `d` for the positive
+tangent. `SlothPatrol.createPatrol(options)` owns deterministic transitions;
+its modes are DESKTOP, URGENT_CLIMB, DROP, WINDOW and RETURN. A separate state
+tracks travel, turn, alert, pause, land, held or fall.
+
+Layout also carries `display` and `patrol` Rects. `obstacles:update` sends an
+array of local DIP Rects with `id` and `foreground`; `obstacles:panel` reports
+the open Shop bounds or null, and `obstacles:fake` reports a dragged/resized
+debug Rect. `pet:debug` sends `{fake,fullscreen,surfaces,rect}`.
+
+## Natural history revision (supersedes earlier ownership and conflicting descriptions)
+
+Renderer modules use classic browser IIFEs and adapt to the current display dimensions.
+
+| Owner | Files |
+| --- | --- |
+| Coat | coat.js only |
+| Motion | study-rig.js, desktop-rig.js, desktop-rig.test.js, patrol.js, patrol.test.js |
+| Items | items.json, shop.js, shop.css, shop.test.js |
+| State | stats.js, stats.test.js, save.js, save.test.js, hud.js, hud.css |
+| Orchestrator | all other files, including head, clothes drawing, scheduling, shell and tests |
+
+The existing IPC, config.js exports, clip manifest and states above apply. Config values live in config.js including 120 Hz physics, 30 Hz draw, CORNER_SECONDS 2.4, URGENT_MULT 1.3, GRAB_DISTANCE 80, SLEEP_MS 11000. UI colors use ivory #fffaf0, ink #392f26, muted brown #75563d and fern #3e6353. Keep CSS scoped.
+
+Save v1 adds equipped:{hat?:string,scarf?:string} containing owned item IDs. Inventory counts unequipped units. Use actions {type:"equip",itemId} and {type:"unequip",slot:"hat"|"scarf"}. Swap returns previous item. Place rejects wearables. Items with optional slot:"hat"|"scarf" use IDs felt-hat and knit-scarf, matching appearance field, price 10 each, catalog dimensions required. Buy then Wear or Remove via shop, with both simultaneously possible. Save.placed entries and place/move actions can include optional rotation, degrees clockwise in [-45,45], default zero, omit zero on disk. Invalid action values rejected. Keep older saves and tests compatible. Rotated surfaces return exact transformed endpoints and angle in radians, x/y in overlay CSS pixels. Keep the branch surface against the underside. Shop API includes isPlacing() and setEditMode(bool).
+
+Motion keeps createDesktopRig().step(view,dt,options) and result {rig,d,n,point,toWorld}. SCALE between .46 and .53 CSS px/unit. Local +x is forward, +y is dorsal (away from surface), grip line at y=0. Existing spine[0..5], limbs and joint fields retained. Target pelvis to upper spine ~96-106 units, hips about x=-55, shoulders about x=42, head center spine[5] about x=94. Coat extends ~39 units beyond hips and shoulders, ~49 units dorsal and ~40 ventral from torso axis, head radii 37x34. Belly close to support on flat ground (spine y~42-50), hanging depth ~110, arms longer than legs. Wrist target offset from contact 12 units. Keep contact normal, point and handAngle. Rig.view provides breath [-1,1], blink, yawn, curl [0,1], yaw radians (0 frontal, positive toward local forward, default ~0.55), pitch radians, activity string. Options carry cursor in world CSS, pleased, reducedMotion and optional stats. Preserve one-at-a-time grips through turns. Patrol owns pauses, sleep (state 'sleep'), gesture timing as needed. Motion handles waking via optional patrol.wake(now) for petting, plus grabbing. Free to extend snapshot for internal use. Retain deterministic testing and existing APIs.
+
+Orchestrator draws far limbs, torso, neck and scarf, near limbs, face and hat, then debug. SlothCoat.drawLimb(ctx,limb,options) covers anatomy, fur and three hooked claws. SlothCoat.drawBody(ctx,rig,options) covers torso, neck up to head, chest, dorsal patch, fur, lighting. Options = {d,n,time,reducedMotion,pleased,equipped,debug,state,kind} in a canvas transformed to rig coordinates with axes d,n. Lighting from screen upper left. Use deterministic dense textured fur with stable sampling, cache where appropriate. No external assets. SlothPortrait.draw(ctx,rig,options) and SlothPortrait.scarf(ctx,rig,options) belong to orchestrator.

@@ -1,0 +1,135 @@
+:root {
+  color-scheme: light;
+  --paper: #fffaf0;
+  --ink: #392f26;
+  --line: #e2d3bc;
+  --wood: #75563d;
+  --panel-width: min(360px, calc(var(--work-width, 100vw) - 24px));
+}
+
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+body { font: 14px/1.45 system-ui, sans-serif; color: var(--ink); }
+[hidden] { display: none !important; }
+canvas, #placement-stage { position: fixed; inset: 0; width: 100%; height: 100%; }
+canvas { display: block; z-index: 1; touch-action: none; }
+#placement-stage { pointer-events: none; z-index: 0; }
+.is-editing #placement-stage { pointer-events: auto; z-index: 2; }
+.is-editing canvas { pointer-events: none; }
+#pet-ui { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
+
+#pet-launcher, #pet-panel {
+  position: absolute;
+  top: calc(var(--work-y, 0px) + 12px);
+  right: calc(100vw - var(--work-x, 0px) - var(--work-width, 100vw) + 12px);
+  pointer-events: auto;
+}
+
+#pet-launcher, .panel-header button, .pet-tabs button {
+  font: inherit;
+  cursor: pointer;
+}
+#pet-launcher {
+  border: 1px solid #68432a;
+  border-radius: 14px;
+  background: var(--wood);
+  padding: 6px 16px;
+  color: #fff8e8;
+  box-shadow: 0 2px 8px #3f2e2633;
+  font-weight: 650;
+}
+#pet-panel {
+  box-sizing: border-box;
+  width: var(--panel-width);
+  max-height: max(140px, calc(var(--work-height, 100vh) - 24px));
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 6px 22px #3f2e2635;
+}
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px 4px 16px;
+  gap: 12px;
+  font-size: 17px;
+}
+#pet-activity { margin-right: auto; font-size: 13px; color: #5a705c; }
+.panel-header button { min-width: 44px; height: 44px; border: 0; background: none; color: inherit; font-size: 22px; line-height: 1; }
+.pet-tabs { display: flex; gap: 6px; padding: 0 14px 12px; border-bottom: 1px solid var(--line); }
+.pet-tabs button { min-height: 44px; flex: 1; padding: 6px 10px; border: 1px solid transparent; border-radius: 7px; background: none; color: inherit; }
+.pet-tabs button[aria-selected=true] { background: #e4ecdf; color: #294e40; border-color: #cbd9c5; font-weight: 650; }
+[role=tabpanel] { padding: 15px; }
+#placement-controls { pointer-events: auto; }
+
+#debug-window {
+  position: fixed;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 2px dashed #a3e9d4;
+  border-radius: 6px;
+  background: #569c8740;
+  color: #eafff8;
+  cursor: grab;
+  touch-action: none;
+}
+#debug-window span {
+  position: absolute;
+  top: 5px;
+  left: 6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #235d50;
+  pointer-events: none;
+}
+#debug-window .debug-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 22px;
+  height: 22px;
+  border-right: 4px solid #a3e9d4;
+  border-bottom: 4px solid #a3e9d4;
+  cursor: nwse-resize;
+}
+#debug-window.is-fullscreen { pointer-events: none; }
+#debug-window.is-fullscreen .debug-resize { display: none; }
+
+#pet-edit {
+  position: absolute;
+  top: calc(var(--work-y, 0px) + 12px);
+  left: calc(var(--work-x, 0px) + 12px);
+  min-width: 88px;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 1px solid #b68f77;
+  border-radius: 14px;
+  color: #694e3d;
+  background: #fff0dd;
+  font: 650 15px system-ui, sans-serif;
+  box-shadow: 0 3px 12px #79584122;
+  pointer-events: auto;
+  cursor: pointer;
+}
+#pet-edit[aria-pressed=true] { background: #e3eee2; border-color: #7b9b80; color: #3d6249; }
+#pet-edit:focus-visible { outline: 3px solid #89aeae; outline-offset: 3px; }
+#edit-banner {
+  position: absolute;
+  top: calc(var(--work-y, 0px) + 64px);
+  left: calc(var(--work-x, 0px) + 12px);
+  max-width: min(260px, calc(var(--work-width, 100vw) - 44px));
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  color: #49624d;
+  background: #edf4e9;
+}
+#pet-launcher { min-height: 44px; }
+@media (max-width: 500px) {
+  #pet-panel { top: calc(var(--work-y, 0px) + 66px); max-height: calc(var(--work-height, 100vh) - 78px); }
+  #edit-banner { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

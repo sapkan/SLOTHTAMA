@@ -1,0 +1,5 @@
+node_modules/
+build/
+sloth.blend
+sloth.blend1
+__pycache__/

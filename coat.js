@@ -1,0 +1,293 @@
+(() => {
+  'use strict';
+
+  // Local x runs along a bone. Each profile gives [x, centre, radius]
+  // through its cross sections, including the rounded ends of the joint.
+  const coats = {
+    torso: {
+      length: 100, radius: 43, seed: 43, locks: 1900, hair: 13,
+      profile: [[-35, 0, 0], [-32, 0, 14], [-23, 1, 27], [-8, 3, 36],
+        [18, 5, 42], [47, 5, 43], [71, 3, 41], [98, 2, 37],
+        [116, 1, 30], [127, 0, 20], [133, 0, 10], [134, 0, 0]],
+    },
+    nape: {
+      length: 55, radius: 29, seed: 31, locks: 600, hair: 10,
+      profile: [[-15, 1, 0], [-12, 1, 18], [2, 1, 30], [22, 3, 27],
+        [47, 1, 23], [59, 0, 19], [66, 0, 0]],
+    },
+    thigh: {
+      length: 80, radius: 26, seed: 753, locks: 495, hair: 12,
+      profile: [[-22, 0, 0], [-18, 0, 14], [-4, 1, 23], [14, 1, 26],
+        [40, 2, 22], [67, 0, 15], [81, 0, 14], [91, 0, 9], [94, 0, 0]],
+    },
+    upper: {
+      length: 100, radius: 19, seed: 302, locks: 510, hair: 13,
+      profile: [[-17, 0, 0], [-14, 0, 11], [-5, 0, 17], [14, 1, 21],
+        [45, 2, 18], [74, 2, 15], [98, 0, 13], [108, 0, 10], [112, 0, 0]],
+    },
+    lower: {
+      length: 96, radius: 15, seed: 910, locks: 375, hair: 11,
+      profile: [[-12, 0, 0], [-9, 0, 9], [2, 0, 13], [22, -1, 15],
+        [55, -2, 13], [81, -1, 10], [95, 0, 9], [101, 0, 6], [103, 0, 0]],
+    },
+  };
+
+  function section(profile, x) {
+    for (let i = 1; i < profile.length; i++) {
+      const a = profile[i-1], b = profile[i];
+      if (x > b[0]) continue;
+      const t = (x-a[0]) / (b[0]-a[0]);
+      return { centre: a[1]+(b[1]-a[1])*t, radius: a[2]+(b[2]-a[2])*t };
+    }
+    return { centre: 0, radius: 0 };
+  }
+
+  function outline(ctx, profile) {
+    ctx.beginPath();
+    ctx.moveTo(profile[0][0],profile[0][1]);
+    for (const side of [1,-1]) {
+      for (let i = 1; i < profile.length; i++) {
+        const from = profile[side > 0 ? i-1 : profile.length-i];
+        const to = profile[side > 0 ? i : profile.length-i-1];
+        const x = (from[0]+to[0])*.5;
+        const y = (from[1]+to[1]+(from[2]+to[2])*side)*.5;
+        ctx.quadraticCurveTo(from[0],from[1]+side*from[2],x,y);
+      }
+      const end = side > 0 ? profile.at(-1) : profile[0];
+      ctx.lineTo(end[0],end[1]);
+    }
+    ctx.closePath();
+  }
+
+  function undercoat(ctx, coat) {
+    const base = ctx.createLinearGradient(0,-coat.radius,0,coat.radius);
+    base.addColorStop(0,'#554538');
+    base.addColorStop(.25,'#806c55');
+    base.addColorStop(.55,'#99876d');
+    base.addColorStop(.83,'#796d5d');
+    base.addColorStop(1,'#50493e');
+    outline(ctx,coat.profile);
+    ctx.fillStyle = base;
+    ctx.fill();
+  }
+
+  function furColour(tone, warmth) {
+    const r = Math.round(tone+17+warmth);
+    const g = Math.round(tone+2);
+    const b = Math.round(tone-17-warmth*.65);
+    return `rgb(${r},${g},${b})`;
+  }
+
+  function paintLocks(ctx, coat) {
+    let seed = coat.seed;
+    const random = () => {
+      seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+      return seed/4294967296;
+    };
+    const body = coat === coats.torso;
+    const neck = coat === coats.nape;
+    const start = coat.profile[0][0], span = coat.profile.at(-1)[0]-start;
+    ctx.lineCap = 'round';
+
+    // A lock has one direction and several differently coloured guard hairs.
+    // Reverse growth on a sloth's abdomen carries rain toward its back.
+    for (let i = 0; i < coat.locks; i++) {
+      const x = start+random()*span;
+      const { centre, radius } = section(coat.profile,x);
+      const v = random()*2-1;
+      const y = centre+radius*v;
+      const u = x/coat.length;
+      const depth = Math.sqrt(1-v*v)*Math.min(1,radius/coat.radius);
+      const ripple = Math.sin(u*24+v*4)+Math.sin(u*57+v*7);
+      const warmth = (random()-.5)*15 + (neck ? 6 : 0);
+      let tone = 96+44*depth+ripple*5+(random()-.5)*34;
+      let dx = 1, dy = .33*v;
+      if (body) {
+        // An irregular dark saddle and paler upper shoulders.
+        const saddleX = (u-.34)*3.1;
+        const saddleY = (v-.63+.034*ripple)*3.8;
+        tone -= 63*Math.exp(-saddleX*saddleX-saddleY*saddleY);
+        tone += 14*Math.sin(2.3*u)+11*v;
+        dx = -.68+.32*Math.cos(u*5)+.13*ripple;
+        dy = .72+.28*v+.13*ripple;
+      } else if (neck) {
+        dx = -.96;
+        dy = .49*v;
+        tone += 16*v;
+      } else {
+        tone -= 13*u;
+      }
+      const angle = Math.atan2(dy,dx)+(random()-.5)*.52;
+      const flowX = Math.cos(angle), flowY = Math.sin(angle);
+      const size = coat.hair*(.61+random()*.59)*(.58+.42*depth);
+      const bend = (random()-.5)*size*.47;
+      for (let j = 0; j < 7; j++) {
+        const cross = (random()-.5)*5;
+        const along = (random()-.5)*4;
+        const rootX = x-flowY*cross+flowX*along;
+        const rootY = y+flowX*cross+flowY*along;
+        const reach = size*(.79+random()*.48);
+        const tipDrift = (random()-.5)*3;
+        ctx.beginPath();
+        ctx.moveTo(rootX,rootY);
+        ctx.quadraticCurveTo(rootX+flowX*reach*.46-flowY*bend,
+          rootY+flowY*reach*.46+flowX*bend,
+          rootX+flowX*reach-flowY*tipDrift,rootY+flowY*reach+flowX*tipDrift);
+        const value = j === 0 ? -36 : (j === 6 ? 42 : (random()-.48)*68);
+        ctx.strokeStyle = furColour(tone+value,warmth);
+        ctx.lineWidth = j === 0 ? 1.8 : .29+random()*.55;
+        ctx.globalAlpha = j === 0 ? .38 : .76;
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Bake strand geometry once per anatomical part. Rotating a bone then moves
+  // every strand with its root, without thousands of new paths per frame.
+  function texture(coat) {
+    if (coat.texture) return coat.texture;
+    const x = coat.profile[0][0]-25, y = -coat.radius-28;
+    const width = coat.profile.at(-1)[0]-x+25, height = -2*y;
+    const canvas = new OffscreenCanvas(width*2,height*2);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(2,2);
+    ctx.translate(-x,-y);
+    undercoat(ctx,coat);
+    paintLocks(ctx,coat);
+    coat.texture = { canvas, x, y, width, height };
+    return coat.texture;
+  }
+
+  function segment(ctx, coat, a, b, options, far, thickness = 1) {
+    const dx = b.x-a.x, dy = b.y-a.y;
+    const length = Math.hypot(dx,dy);
+    if (length < .01) return;
+    ctx.save();
+    ctx.translate(a.x,a.y);
+    ctx.rotate(Math.atan2(dy,dx));
+    ctx.scale(length/coat.length,thickness);
+    if (typeof OffscreenCanvas === 'function') {
+      const { canvas, x, y, width, height } = texture(coat);
+      ctx.drawImage(canvas,x,y,width,height);
+    } else {
+      undercoat(ctx,coat);
+    }
+
+    // Project the same upper-left light onto the rotating local axes.
+    const { d, n } = options;
+    const lx = -.55*d.x-.835*d.y, ly = -.55*n.x-.835*n.y;
+    const cross = (ly*dx-lx*dy)/length;
+    const along = (lx*dx+ly*dy)/length;
+    const offset = along*coat.length*.12;
+    const cx = coat.length*.5;
+    const shade = ctx.createLinearGradient(cx-offset,-coat.radius,cx+offset,coat.radius);
+    const shadow = far ? .49 : .24;
+    const glow = far ? .02 : .19;
+    shade.addColorStop(0,`rgba(47,32,21,${shadow+.13*cross})`);
+    shade.addColorStop(.25+.12*cross,far ? '#3928184a' : '#40291b0b');
+    shade.addColorStop(.5+.24*cross, `rgba(255,236,195,${glow})`);
+    shade.addColorStop(.75+.12*cross,far ? '#3928184a' : '#40291b0b');
+    shade.addColorStop(1,`rgba(47,32,21,${shadow-.13*cross})`);
+    outline(ctx,coat.profile);
+    ctx.fillStyle = shade;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBody(ctx, rig, options) {
+    const [pelvis,,,chest,,head] = rig.spine;
+    const { breath, curl } = rig.view;
+    const expansion = options.reducedMotion ? 0 : breath*.018;
+    // As the sloth turns toward the viewer, its projected hips and shoulders
+    // coincide, but the transverse width of its rib cage is still visible.
+    const dx = chest.position.x-pelvis.position.x;
+    const frontal = 1 - rig.view.profile;
+    const padding = Math.max(0, 82-dx)*.5;
+    const rear = { x: pelvis.position.x-padding, y: pelvis.position.y+frontal*7 };
+    const front = { x: chest.position.x+padding, y: chest.position.y+frontal*7 };
+    segment(ctx,coats.torso,rear,front,options,false,1+expansion+(curl || 0)*.08);
+    segment(ctx,coats.nape,chest.position,head.position,options,false);
+  }
+
+  function drawClaws(ctx, limb) {
+    const wrist = limb.end.position;
+    const normal = limb.contact?.normal ?? { x: -Math.cos(limb.handAngle), y: -Math.sin(limb.handAngle) };
+    const contact = limb.contact?.point ?? { x: wrist.x-normal.x*12, y: wrist.y-normal.y*12 };
+    ctx.save();
+    ctx.translate(contact.x,contact.y);
+    ctx.transform(normal.y,-normal.x,normal.x,normal.y,0,0);
+    ctx.lineCap = 'round';
+    // The middle hook passes through the exact IK contact. The turned-in
+    // tips and rounded ends leave the claws wrapped around the support.
+    for (const index of [-1,0,1]) {
+      const x = index*5.5;
+      const end = index === 0 ? 0 : .9;
+      const keratin = ctx.createLinearGradient(x-2,13,x+2,-4);
+      keratin.addColorStop(0,limb.far ? '#44382f' : '#57483b');
+      keratin.addColorStop(.66,limb.far ? '#65594d' : '#847566');
+      keratin.addColorStop(1,'#493d33');
+      ctx.strokeStyle = keratin;
+      ctx.lineWidth = 4.25;
+      ctx.beginPath();
+      ctx.moveTo(x+1,14);
+      ctx.bezierCurveTo(x-1,10,x-2,3,x,end);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x,end);
+      ctx.quadraticCurveTo(x+3,end-5.7,x+7.4,end-1.4);
+      ctx.lineWidth = 2.55;
+      ctx.stroke();
+      ctx.strokeStyle = '#cbb89461';
+      ctx.lineWidth = .85;
+      ctx.beginPath();
+      ctx.moveTo(x-.6,12);
+      ctx.bezierCurveTo(x-1.5,9,x-2.4,3,x-.9,1);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawLimb(ctx, limb, options) {
+    const root = limb.shoulder.position, elbow = limb.hinge.position, wrist = limb.end.position;
+    if (!limb.far) {
+      const shade = ctx.createRadialGradient(root.x, root.y, 6, root.x, root.y, 31);
+      shade.addColorStop(0, '#29180779');
+      shade.addColorStop(1, '#321f0d00');
+      ctx.fillStyle = shade;
+      ctx.beginPath();
+      ctx.arc(root.x, root.y, 31, 0, Math.PI*2);
+      ctx.fill();
+    }
+    segment(ctx,limb.fore ? coats.upper : coats.thigh,root,elbow,options,limb.far);
+    segment(ctx,coats.lower,elbow,wrist,options,limb.far,limb.fore ? 1 : 1.05);
+    // A short projected forearm still has a rounded palm at the claw roots.
+    const angle = Math.atan2(wrist.y-elbow.y, wrist.x-elbow.x);
+    const palm = ctx.createLinearGradient(wrist.x, wrist.y-9, wrist.x, wrist.y+9);
+    palm.addColorStop(0,limb.far ? '#564737' : '#766250');
+    palm.addColorStop(.6,limb.far ? '#786451' : '#998471');
+    palm.addColorStop(1,'#675744');
+    ctx.fillStyle = palm;
+    ctx.beginPath();
+    ctx.ellipse(wrist.x,wrist.y,7.5,9,angle,0,Math.PI*2);
+    ctx.fill();
+    drawClaws(ctx,limb);
+    // Fine hairs cover the roots of the hooks, blending into the paw.
+    ctx.save();
+    ctx.translate(wrist.x,wrist.y);
+    ctx.rotate(limb.handAngle);
+    for (let i=0; i<53; i++) {
+      const y = (i*7.29 % 15)-7.5;
+      const x = 3.7*Math.cos(y*.19)+1.25*Math.sin(i*8);
+      ctx.strokeStyle = ['#977c64a1','#594534ad','#c8ae8d85'][i%3];
+      ctx.lineWidth = .65+(i%5)*.1;
+      ctx.beginPath();
+      ctx.moveTo(-6,y);
+      ctx.quadraticCurveTo(-2,y+.7,x,y+Math.sin(i*3));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  globalThis.SlothCoat = { drawLimb, drawBody };
+})();

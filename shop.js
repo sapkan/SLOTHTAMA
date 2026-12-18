@@ -1,0 +1,586 @@
+(() => {
+  // CSS rotates about the box center. Use that same center for grip points,
+  // desktop hit regions and the work-area margins, even after a display change.
+  function geometry(item, position, area) {
+    const radians = (position.rotation || 0) * Math.PI / 180;
+    const cos = Math.cos(radians);
+    const sin = Math.sin(radians);
+    const width = Math.min(item.width, area.width);
+    const height = Math.min(item.height, area.height);
+    const spanX = Math.abs(cos) * width + Math.abs(sin) * height;
+    const spanY = Math.abs(sin) * width + Math.abs(cos) * height;
+    const scale = Math.min(1, spanX ? area.width / spanX : 1, spanY ? area.height / spanY : 1);
+    const halfX = spanX * scale / 2;
+    const halfY = spanY * scale / 2;
+    const cx = area.x + Math.max(halfX, Math.min(area.width - halfX, position.x * area.width));
+    const cy = area.y + Math.max(halfY, Math.min(area.height - halfY, position.y * area.height));
+    return {
+      rect: { x: cx - width * scale / 2, y: cy - height * scale / 2, width: width * scale, height: height * scale },
+      bounds: { x: cx - halfX, y: cy - halfY, width: halfX * 2, height: halfY * 2 },
+      cx, cy, cos, sin, radians,
+    };
+  }
+
+  function itemRect(item, position, area) {
+    return geometry(item, position, area).rect;
+  }
+
+  function placementAt(item, point, area, rotation = 0) {
+    const { cx, cy } = geometry(item, {
+      x: area.width ? (point.x - area.x) / area.width : .5,
+      y: area.height ? (point.y - area.y) / area.height : .5,
+      rotation,
+    }, area);
+    return {
+      x: area.width ? (cx - area.x) / area.width : .5,
+      y: area.height ? (cy - area.y) / area.height : .5,
+    };
+  }
+
+  function placedSurface(item, placement, area) {
+    if (!item.surface) return null;
+    const { rect, cx, cy, cos, sin, radians } = geometry(item, placement, area);
+    function project(point) {
+      const dx = (point.x - .5) * rect.width;
+      const dy = (point.y - .5) * rect.height;
+      return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
+    }
+    return {
+      id: `placed:${placement.id}`,
+      start: project(item.surface.start),
+      end: project(item.surface.end),
+      angle: item.surface.angle + radians,
+    };
+  }
+
+  // Paint once at high resolution. The same material is used in the catalog,
+  // on the desktop and in the placement preview.
+  function paintItem(document, item) {
+    const canvas = document.createElement('canvas');
+    canvas.width = item.width * 3;
+    canvas.height = item.height * 3;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(3, 3);
+    ctx.lineCap = 'round';
+    let seed = 308;
+    function random() {
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    function shade(x1, y1, x2, y2, colors) {
+      const gradient = ctx.createLinearGradient(x1, y1, x2, y2);
+      colors.forEach((color, i) => gradient.addColorStop(i / (colors.length - 1), color));
+      return gradient;
+    }
+    function stroke(path, color, width) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke(path);
+    }
+    function fill(path, color) {
+      ctx.fillStyle = color;
+      ctx.fill(path);
+    }
+    function oval(x, y, rx, ry, color, angle = 0) {
+      const path = new Path2D();
+      path.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
+      fill(path, color);
+    }
+    function texture(path, horizontal) {
+      ctx.save();
+      ctx.clip(path);
+      for (let i = 0; i < item.width * item.height / 2; i++) {
+        const x = random() * item.width;
+        const y = random() * item.height;
+        const size = horizontal ? .2 + random() * 3 : .2 + random() * .4;
+        oval(x, y, size, random() * .42, random() > .5 ? '#ffebc92e' : '#1f181535', (random() - .5) * .3);
+      }
+      ctx.restore();
+    }
+
+    if (item.appearance === 'branch') {
+      const underside = item.height * item.surface.start.y;
+      const fork = new Path2D('M96 24 Q106 12 140 4 L142 7 Q122 13 114 22 Z');
+      fill(fork, shade(116, 9, 120, 18, ['#c3ab8e', '#71543c', '#372b25']));
+      texture(fork, true);
+      // Straight underside between the grip endpoints, with an irregular upper ridge.
+      const bark = new Path2D(`M6 16 Q39 19 62 16 T121 18 Q145 15 168 20 L166 32 L148 ${underside} H24 L5 31 Z`);
+      fill(bark, shade(0, 15, 0, underside, ['#a69274', '#b69e7a', '#826349', '#695039', '#3e3026']));
+      ctx.save();
+      ctx.clip(bark);
+      for (let i = 0; i < 100; i++) {
+        const x = random() * item.width;
+        const y = 16 + random() * 18;
+        const crack = new Path2D();
+        crack.moveTo(x, y);
+        crack.quadraticCurveTo(x + random() * 9, y + 4 * random() - 2, x + random() * 31, y + random() * 3 - 1.5);
+        stroke(crack, i % 3 ? '#3426197a' : '#e4ce985e', .35 + random() * .9);
+      }
+      ctx.restore();
+      texture(bark, true);
+      for (let i = 0; i < 95; i++) {
+        const x = 13 + random() * 135;
+        const y = 17 + 2 * Math.sin(x / 14) + random() * 1.7;
+        oval(x, y, random() * 3, random() * 1.9, i % 2 ? '#88905e91' : '#c1c59799');
+      }
+      oval(163, 26, 4.5, 6.5, '#8b704f');
+      oval(163, 26, 3.5, 5.5, '#b5986b');
+      oval(163, 26, 2.2, 4.2, '#98744d');
+      oval(162, 25.5, 1.4, 3, '#bea274');
+    } else if (item.appearance === 'plant') {
+      const pot = new Path2D('M14 47 H45 L41 71 Q29 75 18 71 Z');
+      fill(pot, shade(13, 0, 46, 0, ['#98563c', '#d69268', '#b16645', '#743922']));
+      texture(pot, false);
+      const rim = new Path2D('M12 46 Q30 49 47 46 V52 Q30 55 12 52 Z');
+      fill(rim, shade(12, 0, 47, 0, ['#ac6952', '#df9970', '#b17047', '#713821']));
+      oval(29, 46, 17, 3.5, '#493321');
+      for (const tilt of [-.81, .75, -.34, .27, .03, -.99, 1.02, -.59, .51]) {
+        ctx.save();
+        ctx.translate(29, 46);
+        ctx.rotate(tilt);
+        const length = 42 - Math.abs(tilt) * 13;
+        const stem = new Path2D();
+        stem.moveTo(0, 0);
+        stem.quadraticCurveTo(-2, -length / 2, 0, -length);
+        stroke(stem, '#526439', .85);
+        for (let i = 1; i <= 9; i++) {
+          const spread = (1 - i / 12) * 5;
+          for (const sign of [-1, 1]) {
+            const green = sign > 0 ? '#46623a' : '#81a05a';
+            oval(-1 + sign * spread * .72, -i * length / 10, spread + .6, 1.2, green, -.63 * sign);
+          }
+        }
+        ctx.restore();
+      }
+    } else if (item.appearance === 'cushion') {
+      const pillow = new Path2D('M4 4 C19 7 52 0 75 4 Q71 17 77 34 Q42 41 3 35 Q9 24 4 4 Z');
+      fill(pillow, shade(31, 2, 35, 39, ['#657047', '#9da778', '#849063', '#495634', '#343a24']));
+      texture(pillow, false);
+      const seam = new Path2D('M6 32 Q38 37 74 32');
+      stroke(seam, '#384229', 1.3);
+      ctx.setLineDash([1, 2]);
+      stroke(seam, '#c5c19c', .65);
+    } else if (item.appearance === 'felt-hat') {
+      oval(23, 21, 21, 5.4, shade(1, 18, 43, 25, ['#b9825f', '#805036', '#603821']));
+      const crown = new Path2D('M9 20 L12 6 Q15 3 23 5 Q33 3 35 7 L37 20 Q24 25 9 20 Z');
+      fill(crown, shade(10, 3, 34, 20, ['#cd9673', '#a16b46', '#704128']));
+      texture(crown, false);
+      stroke(new Path2D('M11 16 Q24 20 35 16'), '#50331e', 4);
+    } else if (item.appearance === 'knit-scarf') {
+      const wool = new Path2D('M5 10 Q22 4 40 10 L39 21 L36 22 L40 33 L30 36 L26 23 L9 35 L4 27 L14 21 L5 21 Z');
+      fill(wool, shade(20, 7, 25, 33, ['#a3b196', '#718768', '#485d43', '#869877']));
+      texture(wool, false);
+      const fold = new Path2D('M6 14 Q23 18 40 14');
+      stroke(fold, '#829574', 9);
+      ctx.setLineDash([.5, 2]);
+      stroke(fold, '#bac6ac99', 8);
+    }
+    return canvas;
+  }
+
+  function createShop({ root, stage, controls, items, dispatch, onRegionsChanged, onSurfacesChanged }) {
+    const document = root.ownerDocument;
+    const catalog = new Map(items.map(item => [item.id, item]));
+    let save;
+    let layout;
+    let edit;
+    let editMode = false;
+    let pending = false;
+    let listKey;
+    let sceneKey;
+    let sceneRects = [];
+    let preview;
+    let drag;
+    const clothesList = document.createElement('ul');
+    const catalogList = document.createElement('ul');
+    const placedList = document.createElement('ul');
+    const coins = document.createElement('p');
+    const feedback = document.createElement('p');
+    const editHelp = document.createElement('p');
+    const editName = document.createElement('strong');
+    const editError = document.createElement('p');
+
+    function button(text, onClick) {
+      const result = document.createElement('button');
+      result.type = 'button';
+      result.textContent = text;
+      result.addEventListener('click', onClick);
+      return result;
+    }
+
+    function heading(text) {
+      const result = document.createElement('h3');
+      result.textContent = text;
+      return result;
+    }
+
+    function styleRect(element, { rect, radians }) {
+      Object.assign(element.style, {
+        left: `${rect.x}px`,
+        top: `${rect.y}px`,
+        width: `${rect.width}px`,
+        height: `${rect.height}px`,
+        transform: `rotate(${radians}rad)`,
+      });
+    }
+
+    const textures = new Map();
+    function art(item, thumbnail = false) {
+      const element = document.createElement('div');
+      element.className = thumbnail ? 'shop-thumbnail' : `placed-art placed-art--${item.appearance}`;
+      element.setAttribute('aria-hidden', 'true');
+      // Isolate the small item canvases from the full-display pet canvas CSS.
+      if (element.attachShadow) {
+        if (!textures.has(item.id)) textures.set(item.id, paintItem(document, item));
+        const texture = textures.get(item.id);
+        const canvas = document.createElement('canvas');
+        canvas.width = texture.width;
+        canvas.height = texture.height;
+        canvas.style.display = 'block';
+        canvas.style.width = '100%';
+        canvas.style.height = '100%';
+        canvas.style.objectFit = thumbnail ? 'contain' : 'fill';
+        canvas.getContext('2d').drawImage(texture, 0, 0);
+        element.attachShadow({ mode: 'closed' }).append(canvas);
+      }
+      return element;
+    }
+
+    function redrawPreview() {
+      if (!preview || !edit || edit.type === 'remove') return;
+      const item = catalog.get(edit.itemId);
+      styleRect(preview, geometry(item, edit, layout.area));
+    }
+
+    function renderControls() {
+      controls.hidden = !edit;
+      stage.classList.toggle('shop-stage--editing', Boolean(edit && edit.type !== 'remove'));
+      if (!edit) return;
+      const item = catalog.get(edit.itemId);
+      editName.textContent = edit.type === 'remove' ? `Put away ${item.name}?` : item.name;
+      editHelp.textContent = edit.type === 'remove'
+        ? 'The item returns to your inventory.'
+        : 'Tap or drag to position. Use the arrow keys for small adjustments.';
+      rotationControl.hidden = edit.type === 'remove';
+      rotation.disabled = pending;
+      rotation.value = String(edit.rotation);
+      rotationValue.textContent = `${edit.rotation}°`;
+      confirm.textContent = edit.type === 'remove' ? 'Put away' : 'Confirm';
+      confirm.disabled = pending;
+      cancelButton.disabled = pending;
+      const { x, y, width, height } = layout.area;
+      const inset = Math.min(12, width / 4, height / 4);
+      const top = Math.min(68, height / 3);
+      controls.style.maxWidth = `${Math.max(0, width - 2 * inset)}px`;
+      controls.style.maxHeight = `${Math.max(0, height - top - inset)}px`;
+      const boundary = controls.getBoundingClientRect();
+      controls.style.left = `${x + Math.max(inset, width - boundary.width - inset)}px`;
+      controls.style.top = `${y + top}px`;
+    }
+
+    function renderScene() {
+      preview = undefined;
+      sceneRects = [];
+      const elements = [];
+      if (layout?.active && save) {
+        for (const placement of save.placed) {
+          const item = catalog.get(placement.itemId);
+          if (!item) continue;
+          const shape = geometry(item, placement, layout.area);
+          const element = art(item);
+          styleRect(element, shape);
+          if (editMode && !edit) {
+            element.classList.add('placed-art--selectable');
+            element.setAttribute('role', 'button');
+            element.setAttribute('aria-label', `Move ${item.name}`);
+            element.setAttribute('aria-hidden', 'false');
+            element.tabIndex = 0;
+            element.addEventListener('pointerdown', event => {
+              if (event.button !== 0) return;
+              event.stopPropagation();
+              begin('move', item.id, placement);
+              startDrag(event, shape.cx - event.clientX, shape.cy - event.clientY);
+            });
+            element.addEventListener('keydown', event => {
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                begin('move', item.id, placement);
+              }
+            });
+          }
+          if (edit?.id === placement.id) element.classList.add('placed-art--source');
+          elements.push(element);
+          sceneRects.push(shape.bounds);
+        }
+        if (edit && edit.type !== 'remove') {
+          preview = art(catalog.get(edit.itemId));
+          preview.classList.add('placed-art--draft');
+          redrawPreview();
+          elements.push(preview);
+        }
+      }
+      stage.replaceChildren(...elements);
+    }
+
+    function changeEdit(next) {
+      edit = next;
+      drag = undefined;
+      editError.textContent = '';
+      renderControls();
+      renderScene();
+      onRegionsChanged();
+    }
+
+    function begin(type, itemId, placement) {
+      if (!layout?.active || pending) return;
+      const { x, y, width, height } = layout.area;
+      const position = placement || placementAt(catalog.get(itemId),
+        { x: x + width * .5, y: y + height * .55 }, layout.area);
+      changeEdit({ type, itemId, id: placement?.id, x: position.x, y: position.y, rotation: placement?.rotation || 0 });
+      confirm.focus({ preventScroll: true });
+    }
+
+    function cancel() {
+      if (edit) changeEdit(null);
+    }
+
+    async function request(action) {
+      const result = await dispatch(action);
+      if (!result?.ok) throw new Error(result?.error || 'The change could not be saved.');
+    }
+
+    async function shopAction(action, control) {
+      if (control.disabled) return;
+      control.disabled = true;
+      feedback.textContent = '';
+      try {
+        await request(action);
+      } catch (error) {
+        feedback.textContent = error.message;
+        control.disabled = false;
+      }
+    }
+
+    async function commit() {
+      if (!edit || pending) return;
+      const currentEdit = edit;
+      const { type, itemId, id, x, y } = currentEdit;
+      const action = type === 'place' ? { type, itemId, x, y }
+        : type === 'move' ? { type, id, x, y } : { type, id };
+      if (type !== 'remove' && currentEdit.rotation) action.rotation = currentEdit.rotation;
+      pending = true;
+      editError.textContent = '';
+      renderControls();
+      try {
+        await request(action);
+        if (edit === currentEdit) cancel();
+      } catch (error) {
+        if (edit === currentEdit) {
+          editError.textContent = error.message;
+          onRegionsChanged();
+        }
+      } finally {
+        pending = false;
+        renderControls();
+        onRegionsChanged();
+      }
+    }
+
+    const rotationControl = document.createElement('label');
+    const rotationName = document.createElement('span');
+    rotationName.textContent = 'Rotate';
+    const rotationValue = document.createElement('output');
+    const rotation = document.createElement('input');
+    rotation.type = 'range';
+    rotation.min = '-45';
+    rotation.max = '45';
+    rotation.step = '1';
+    rotation.setAttribute('aria-label', 'Rotate item in degrees');
+    rotation.addEventListener('input', () => {
+      if (!edit || pending || edit.type === 'remove') return;
+      edit.rotation = Number(rotation.value);
+      rotationValue.textContent = `${edit.rotation}°`;
+      const { x, y, width, height } = layout.area;
+      updatePosition({ x: x + edit.x * width, y: y + edit.y * height });
+    });
+    rotationControl.append(rotationName, rotation, rotationValue);
+    const confirm = button('Confirm', commit);
+    const cancelButton = button('Cancel', cancel);
+    controls.classList.add('shop-placement-controls');
+    controls.hidden = true;
+    editError.setAttribute('role', 'alert');
+    controls.append(editName, editHelp, confirm, cancelButton, rotationControl, editError);
+    feedback.setAttribute('role', 'status');
+    root.classList.add('sloth-shop');
+    clothesList.className = 'sloth-shop-list';
+    catalogList.className = 'sloth-shop-list';
+    placedList.className = 'sloth-shop-list';
+    stage.classList.add('shop-stage');
+    coins.className = 'shop-coins';
+    root.append(coins, feedback, heading('Wardrobe'), clothesList, heading('Habitat'), catalogList, heading('Placed items'), placedList);
+
+    function buildList() {
+      coins.textContent = `${save.stats.coins} coins`;
+      const rows = [];
+      const clothes = [];
+      for (const item of items) {
+        const row = document.createElement('li');
+        const title = document.createElement('strong');
+        const description = document.createElement('p');
+        const owned = save.inventory[item.id] || 0;
+        const worn = item.slot && save.equipped?.[item.slot] === item.id;
+        title.textContent = item.name;
+        const count = document.createElement('span');
+        count.className = 'shop-stock';
+        count.textContent = worn ? 'Wearing' : `${owned} owned`;
+        description.textContent = item.description;
+        const buy = button(`Buy · ${item.price} coins`, () => shopAction({ type: 'buy', itemId: item.id }, buy));
+        buy.disabled = save.stats.coins < item.price;
+        buy.setAttribute('aria-label', `Buy ${item.name} for ${item.price} coins`);
+        row.append(art(item, true), title, count, description);
+        if (item.slot) {
+          const action = worn ? { type: 'unequip', slot: item.slot } : { type: 'equip', itemId: item.id };
+          const label = worn ? 'Remove' : 'Wear';
+          const toggle = button(label, () => shopAction(action, toggle));
+          toggle.setAttribute('aria-label', `${label} ${item.name}`);
+          toggle.disabled = !owned && !worn;
+          if (!owned && !worn) row.append(buy);
+          row.append(toggle);
+          clothes.push(row);
+        } else {
+          const place = button('Place', () => begin('place', item.id));
+          place.disabled = !owned;
+          place.setAttribute('aria-label', `Place ${item.name}`);
+          row.append(buy, place);
+          rows.push(row);
+        }
+      }
+      clothesList.replaceChildren(...clothes);
+      catalogList.replaceChildren(...rows);
+      const placements = [];
+      for (const placement of save.placed) {
+        const item = catalog.get(placement.itemId);
+        if (!item) continue;
+        const row = document.createElement('li');
+        const title = document.createElement('strong');
+        title.textContent = item.name;
+        const move = button('Move', () => begin('move', item.id, placement));
+        const remove = button('Put away', () => begin('remove', item.id, placement));
+        move.setAttribute('aria-label', `Move ${item.name}`);
+        remove.setAttribute('aria-label', `Put away ${item.name}`);
+        row.append(title, move, remove);
+        placements.push(row);
+      }
+      if (!placements.length) {
+        const empty = document.createElement('li');
+        empty.textContent = 'No placed items yet.';
+        placements.push(empty);
+      }
+      placedList.replaceChildren(...placements);
+    }
+
+    function updatePosition(point) {
+      if (!edit || pending || edit.type === 'remove') return;
+      Object.assign(edit, placementAt(catalog.get(edit.itemId), point, layout.area, edit.rotation));
+      redrawPreview();
+    }
+
+    function startDrag(event, dx, dy) {
+      if (drag || !edit || pending || edit.type === 'remove') return;
+      event.preventDefault?.();
+      drag = { id: event.pointerId, dx, dy };
+      stage.setPointerCapture?.(drag.id);
+      confirm.focus({ preventScroll: true });
+    }
+
+    stage.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || drag) return;
+      startDrag(event, 0, 0);
+      updatePosition({ x: event.clientX, y: event.clientY });
+    });
+    stage.addEventListener('pointermove', event => {
+      if (drag && drag.id !== undefined && event.pointerId === drag.id) {
+        updatePosition({ x: event.clientX + drag.dx, y: event.clientY + drag.dy });
+      }
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      stage.addEventListener(type, event => {
+        if (drag?.id === event.pointerId) drag = undefined;
+      });
+    }
+    controls.addEventListener('keydown', event => {
+      if (!edit || pending) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        cancel();
+      }
+      if (event.target === rotation) return;
+      const deltas = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      const delta = deltas[event.key];
+      if (delta && edit) {
+        event.preventDefault();
+        const { x, y, width, height } = layout.area;
+        updatePosition({ x: x + edit.x * width + delta[0] * 5, y: y + edit.y * height + delta[1] * 5 });
+      }
+    });
+
+    function update(nextSave, nextLayout) {
+      save = nextSave;
+      const oldDisplay = layout?.displayId;
+      layout = nextLayout;
+      if (!layout?.active || layout.displayId !== oldDisplay) {
+        editMode = false;
+        cancel();
+      }
+
+      if (!save) return;
+      const newListKey = JSON.stringify([save.stats.coins, save.inventory, save.equipped, save.placed]);
+      if (newListKey !== listKey) {
+        buildList();
+        listKey = newListKey;
+      }
+
+      const nextSceneKey = JSON.stringify([layout?.active, layout?.area, save.placed]);
+      if (nextSceneKey !== sceneKey) {
+        sceneKey = nextSceneKey;
+        renderScene();
+        renderControls();
+        onSurfacesChanged();
+        onRegionsChanged();
+      }
+    }
+
+    function getRegions() {
+      if (!layout?.active) return [];
+      const regions = sceneRects.slice();
+      if (edit) {
+        const { x, y, width, height } = controls.getBoundingClientRect();
+        regions.push({ x, y, width, height });
+        if (edit.type !== 'remove') regions.push(layout.area);
+      }
+      return regions;
+    }
+
+    function getSurfaces() {
+      if (!layout?.active || !save) return [];
+      return save.placed.flatMap(placement => {
+        const item = catalog.get(placement.itemId);
+        const surface = item && placedSurface(item, placement, layout.area);
+        return surface ? [surface] : [];
+      });
+    }
+
+    return { update, getRegions, getSurfaces, isEditing: () => editMode || Boolean(edit),
+      isPlacing: () => Boolean(edit),
+      setEditMode(enabled) {
+        if (!enabled) cancel();
+        editMode = enabled;
+        renderScene();
+        onRegionsChanged();
+      }, cancel };
+  }
+
+  const api = { createShop, itemRect, placementAt, placedSurface };
+  if (typeof module === 'object') module.exports = api;
+  else globalThis.SlothShop = api;
+})();

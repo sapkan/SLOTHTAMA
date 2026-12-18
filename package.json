@@ -1,0 +1,18 @@
+{
+  "name": "sloth-desktop-pet",
+  "productName": "Sloth Desktop Pet",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A slow-moving Electron desktop pet.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "electron": "45.8.1"
+  },
+  "optionalDependencies": {
+    "get-windows": "10.0.0"
+  }
+}

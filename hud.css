@@ -1,0 +1,115 @@
+.sloth-stats {
+  color: #392f26;
+  background: #fffaf0;
+}
+
+.sloth-stat-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 12px;
+}
+
+.sloth-stat-summary h2,
+.sloth-stat-coins {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.sloth-stat-summary h2 {
+  color: #3e6353;
+  font-size: 1.1rem;
+}
+
+.sloth-stat-coins {
+  color: #75563d;
+  overflow-wrap: anywhere;
+}
+
+.sloth-stat-readings {
+  display: grid;
+  gap: 10px;
+}
+
+.sloth-stat-row {
+  display: grid;
+  grid-template-columns: 4.7em minmax(2em, 1fr) 3em;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  --fill: #50816b;
+}
+
+.sloth-stat-hunger { --fill: #af733a; }
+.sloth-stat-affection { --fill: #a25f50; }
+
+.sloth-stat-row meter {
+  width: 100%;
+  height: 8px;
+  appearance: none;
+  border: 0;
+  border-radius: 5px;
+  background: #ede4d6;
+  accent-color: var(--fill);
+}
+
+.sloth-stat-row meter::-webkit-meter-bar {
+  border: 0;
+  background: #ede4d6;
+}
+
+.sloth-stat-row meter::-webkit-meter-optimum-value {
+  border-radius: 5px;
+  background: var(--fill);
+}
+
+.sloth-stat-value {
+  color: #75563d;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sloth-stat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.sloth-stat-actions button {
+  flex: 1 0 auto;
+  cursor: pointer;
+  color: #fffaf0;
+  background: #3e6353;
+  border: 1px solid #3e6353;
+  border-radius: 10px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 7px 12px;
+  font: inherit;
+  font-weight: 600;
+}
+
+.sloth-stat-actions button + button {
+  background: #fffaf0;
+  color: #3e6353;
+}
+
+.sloth-stat-actions button:focus-visible {
+  outline: 2px solid #75563d;
+  outline-offset: 2px;
+}
+
+.sloth-stat-actions button:disabled { opacity: .65; cursor: wait; }
+.sloth-stat-actions button:enabled:hover { box-shadow: inset 0 0 0 1px currentColor; }
+
+.sloth-stat-feedback {
+  margin: 8px 0 0;
+  font-size: 0.82rem;
+  color: #75563d;
+}
+
+.sloth-stat-feedback:empty { margin: 0; }

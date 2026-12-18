@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; media-src 'self'">
+  <title>Sloth Desktop Pet</title>
+  <link rel="stylesheet" href="pet.css">
+  <link rel="stylesheet" href="hud.css">
+  <link rel="stylesheet" href="shop.css">
+  <script defer src="config.js"></script>
+  <script defer src="physics.js"></script>
+  <script defer src="surfaces.js"></script>
+  <script defer src="pose.js"></script>
+  <script defer src="patrol.js"></script>
+  <script defer src="clips.js"></script>
+  <script defer src="hud.js"></script>
+  <script defer src="shop.js"></script>
+  <script defer src="study-rig.js"></script>
+  <script defer src="coat.js"></script>
+  <script defer src="portrait.js"></script>
+  <script defer src="study-art.js"></script>
+  <script defer src="desktop-rig.js"></script>
+  <script defer src="pet.js"></script>
+  <script defer src="renderer.js"></script>
+</head>
+<body>
+  <div id="placement-stage" hidden></div>
+  <canvas aria-label="Sloth desktop pet"></canvas>
+  <div id="debug-window" hidden aria-label="Fake window">
+    <span>Fake window</span>
+    <div class="debug-resize" aria-label="Resize fake window"></div>
+  </div>
+  <div id="pet-ui" hidden>
+    <button id="pet-edit" type="button" aria-pressed="false" aria-keyshortcuts="E" title="Edit items (E when the pet is focused)"><span aria-hidden="true">✎</span> <span id="edit-label">Edit</span></button>
+    <p id="edit-banner" role="status" hidden>Tap a placed item to move or rotate it.</p>
+    <button id="pet-launcher" type="button" aria-controls="pet-panel" aria-expanded="false">Sloth</button>
+    <section id="pet-panel" aria-label="Sloth controls" hidden>
+      <header class="panel-header">
+        <strong>Sloth</strong>
+        <span id="pet-activity"></span>
+        <button id="pet-close" type="button" aria-label="Close sloth controls">×</button>
+      </header>
+      <div class="pet-tabs" role="tablist" aria-label="Sloth controls">
+        <button id="stats-tab" role="tab" aria-controls="stats-panel" aria-selected="true">Stats</button>
+        <button id="shop-tab" role="tab" aria-controls="shop-panel" aria-selected="false" tabindex="-1">Shop</button>
+      </div>
+      <section id="stats-panel" role="tabpanel" aria-labelledby="stats-tab"></section>
+      <section id="shop-panel" role="tabpanel" aria-labelledby="shop-tab" hidden></section>
+    </section>
+    <div id="placement-controls" hidden></div>
+  </div>
+</body>
+</html>
