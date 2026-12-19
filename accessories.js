@@ -98,7 +98,7 @@
   }
 
   // Match the spherical projection used by the face's two eyes.
-  function glasses(c, yaw) {
+  function glasses(c, yaw, pilot=false) {
     const centers=[-1,1].map(side=>{
       const a=yaw+side*.375;
       return {x:Math.sin(a)*35.72,rx:Math.sqrt(Math.max(.08,Math.cos(a))),a};
@@ -116,7 +116,10 @@
       c.globalAlpha*=Math.min(1,Math.max(0,(1.63-Math.abs(a))*4));
       c.translate(x,0);
       c.scale(rx,1);
-      oval(c,0,0,10,9,'#afded436');
+      if(pilot) {
+        oval(c,0,0,11,10,ramp(c,10,['#39828c','#1b363e','#528e96'],true));
+        shape(c,'M-8 -2L-4 -6M-7 1L-1 -5','#cee9d583',2.5);
+      } else oval(c,0,0,10,9,'#afded436');
       oval(c,0,0,10,9,'#482913',3.35);
       oval(c,0,-.5,10,9,ramp(c,12,gold),1.45);
       shape(c,'M-7 -3 Q-5 -7 -2 -7','#fffdeaa6',1.7);
@@ -182,6 +185,7 @@
   }
 
   const styles={
+    ...globalThis.SlothWardrobe?.styles({shape,oval,ramp,sparkle,jewel,gold,glasses}),
     'felt-hat':[74,36,c=>{
       oval(c,0,9,34,6,ramp(c,35,['#795136','#bf976d','#603e29']));
       shape(c,'M-25 8 Q-23 -16 -16 -13 Q0 -10 16 -13 Q23 -16 25 8 Q0 15 -25 8',
@@ -239,19 +243,31 @@
 
   function draw(c,rig,options,layer) {
     const {equipped={},d,n,time=0,reducedMotion}=options;
-    const {yaw=0,pitch=0,roll=0,hatLag=0,profile=1}=rig.view;
-    const bearing=rig.view.bearing ?? yaw*d.x+pitch*n.x;
-    const elevation=rig.view.elevation ?? yaw*d.y+pitch*n.y;
+    const {hatLag=0,profile=1}=rig.view;
     const head=rig.spine[5].position;
     const shoulder=rig.spine[3].position;
     const hips=rig.spine[0].position;
+    if(layer==='coat') {
+      if(equipped.outfit) {
+        SlothWardrobe.fit(c,rig,()=>paintItem(c,equipped.outfit,options));
+      }
+      if(equipped.scarf==='ribbon') {
+        c.save();
+        c.translate(shoulder.x-5,shoulder.y+1);
+        c.scale(1,-1);
+        c.rotate(-.15);
+        paintItem(c,'ribbon');
+        c.restore();
+      }
+      return;
+    }
     if(layer==='back') {
-      if(equipped.aura==='aurora' || equipped.habitat) {
+      if((equipped.aura==='aurora'||equipped.aura==='fireflies') || equipped.habitat) {
         c.save();
         c.translate((shoulder.x+hips.x)/2,(shoulder.y+hips.y)/2);
         c.transform(d.x,n.x,d.y,n.y,0,0);
         c.scale(.49+.51*profile,1);
-        if(equipped.aura==='aurora') paintItem(c,'aurora',reducedMotion ? 0 : time);
+        if((equipped.aura==='aurora'||equipped.aura==='fireflies')) paintItem(c,equipped.aura,reducedMotion ? 0 : time);
         if(equipped.habitat) {
           c.translate(0,32+n.y*9);
           paintItem(c,equipped.habitat);
@@ -261,8 +277,7 @@
       return;
     }
 
-    // Use the same counter-rotation as portrait.js to follow the head,
-    // including during the inverted posture and through a direction change.
+    const {angle:roll,bearing,elevation}=SlothPhysics.faceFrame(rig.view,d,n);
     c.save();
     c.translate(head.x,head.y);
     c.transform(d.x,n.x,d.y,n.y,0,0);
@@ -278,13 +293,16 @@
       if(equipped.hat==='leaf-bow') {
         c.translate(-18,-23); c.rotate(-.43);
         c.scale(.70,.70);
-      } else if(equipped.hat==='crown') c.translate(0,-33);
+      } else {
+        const offset={crown:-33,acorn:-35,daisy:-27,witch:-47,tiara:-35};
+        c.translate(0,offset[equipped.hat]||0);
+      }
       c.rotate(hatLag);
       paintItem(c,equipped.hat);
       c.restore();
     }
     if(equipped.aura==='halo') {
-      c.translate(0,equipped.hat==='crown' ? -56 : -47);
+      c.translate(0,equipped.hat==='witch' ? -88 : ['tiara','crown','acorn'].includes(equipped.hat) ? -62 : -47);
       paintItem(c,'halo');
     }
     c.restore();

@@ -223,6 +223,13 @@
         joint.x=mix(joint.x,elbowX,support);
         joint.y=mix(joint.y,18+(limb.far ? 4 : 0)+Math.max(0,end.y-12)*.5,support);
       }
+      if (limb.folded) {
+        // Elbows cradle the chest. A relaxed paw curls back underneath
+        // the shoulder, with a softer, shorter projection on the far side.
+        const offset = limb.fore ? (limb.far ? 24 : 18) : (limb.far ? -9 : -13);
+        joint.x=root.x+offset;
+        joint.y=mix(root.y,end.y,.63);
+      }
       const flexion=Math.acos(clamp((reach*reach-upper*upper-lower*lower)/(2*upper*lower),-1,1));
       const heading=Math.atan2(joint.y-root.y,joint.x-root.x);
       return {joint,end,flexion,heading};
@@ -288,6 +295,7 @@
         const limb=limbs[i];
         const { target, contact }=targets[i];
         if (contact && !limb.planted) impact=.7;
+        limb.folded=targets[i].folded;
         limb.hook=targets[i].hook ?? (contact ? 1 : .45);
         limb.load=(targets[i].load ?? (contact ? 1 : 0))*.75;
         limb.advance=targets[i].advance || 0;

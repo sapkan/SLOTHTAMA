@@ -116,3 +116,25 @@
 }
 .sloth-boutique .bt-preview:has(.fitting) canvas:first-of-type { display: none; }
 .sloth-boutique .bt-preview canvas.fitting { width: 150px; height: 72px; object-fit: contain; }
+
+.bt-shortcuts {display:grid; grid-template-columns:1fr auto auto; gap:6px; margin-top:12px;}
+.bt-shortcuts .bt-filter {margin:0; min-width:0; padding:0 6px;}
+#pet-ui .bt-fast {background:#edf5ef; color:#215d47; border:0; border-radius:12px; padding:0 12px; font-weight:600;}
+#pet-ui .bt-fast:is(:hover,[aria-pressed=true]) {background:#21654f; color:white;}
+.bt-fabric {margin-top:10px; display:flex; flex-wrap:wrap; align-items:center;}
+.bt-shade {font-size:12px; color:#2e5e48;}
+.bt-palette {display:flex; flex:1; justify-content:space-between; flex-basis:100%;}
+#pet-ui button.bt-swatch {
+  background-clip:padding-box; border:7px solid transparent; border-radius:50%;
+  color:white; font-weight:700; box-sizing:border-box; text-shadow:0 1px 3px #2c211b9e; width:44px;
+  padding:0; box-shadow:inset 0 1px 3px #2c211b25;
+}
+#pet-ui button.bt-swatch[aria-pressed=true] {outline:2px solid #29654d;outline-offset:-5px;}
+#pet-ui button.bt-swatch:disabled {opacity:.6;filter:saturate(.55);}
+#pet-ui button.bt-swatch:focus-visible {outline:2px solid #284d39;outline-offset:0;}
+#pet-ui button.bt-swatch:enabled:hover {border-width:5px;}
+@media(max-width:330px) {
+  .bt-shortcuts {grid-template-columns:1fr 1fr;}
+  .bt-shortcuts .bt-filter {grid-column:1/-1;}
+  .bt-palette {flex-wrap:wrap;}
+}

@@ -48,7 +48,16 @@ test('20,000 seeded ticks bound transfers, gravity, turn rate, grip and head mot
     const p=world.snapshot();
     states.add(p.support);
     const label=i+' '+p.support;
-    assert.ok(p.worldUp,label);
+    const face=F.faceFrame(p.rig.view,p.d,p.n);
+    const headAxis=F.quat(face.angle);
+    assert.ok(Math.abs(p.rig.view.roll)<=C.MAX_HEAD_TILT,label);
+    if (Math.abs(p.rig.view.transferRoll)<.001) {
+      assert.ok(Math.sin(face.angle)*p.n.x-Math.cos(face.angle)*p.n.y>=Math.cos(C.MAX_HEAD_TILT),label);
+    }
+    if (previous) {
+      const prior=F.faceFrame(previous.rig.view,previous.d,previous.n);
+      assert.ok(Math.abs(F.angleBetween(F.quat(prior.angle),headAxis))<.056,label+' head continuity');
+    }
     const ground=['floor','window-top'].includes(p.route.edge.kind);
     assert.ok(p.speed<=(ground?C.MAX_GROUND_BLPS:C.MAX_TREE_BLPS)*C.BODY_LENGTH+1e-6,label);
     if (['ON_GROUND','HANGING_BELOW','VERTICAL_CLIMB','CURLED_REST'].includes(p.support)) {
@@ -84,7 +93,7 @@ test('20,000 seeded ticks bound transfers, gravity, turn rate, grip and head mot
   assert.equal(world.snapshot().support,'ON_GROUND');
 });
 
-test('fixed-step state agrees across frame rates, sleep and wake keep face upright',()=>{
+test('fixed-step state agrees across frame rates, sleep and wake on the floor keep the face upright',()=>{
   const save=initialSave(1);
   save.stats.energy=6;
   const outcomes=[24,60].map(fps=>{
@@ -123,4 +132,60 @@ test('an isolated perch connects to the ground and back without a free fall',()=
     if(!weekly && !v.trip) break;
   }
   assert.deepEqual(visited,['oak','vine','vine-floor','vine','oak']);
+});
+
+test('head follows both directions on every surface without mirroring the eyes',()=>{
+  const {perimeter,fromPlaced}=require('./surfaces');
+  const surfaces=[...perimeter(area),...fromPlaced([{id:'test',start:{x:5,y:90},end:{x:135,y:135}}])];
+  for (const {d,n} of surfaces) for (const direction of [-1,1]) {
+    const forward={x:direction*d.x,y:direction*d.y};
+    const face=F.faceFrame({yaw:.5},forward,n);
+    const crown={x:Math.sin(face.angle),y:-Math.cos(face.angle)};
+    assert.ok(distance(crown,n)<1e-8);
+    const facing=forward.x*Math.cos(face.angle)+forward.y*Math.sin(face.angle);
+    assert.ok(facing*face.bearing>0);
+  }
+});
+
+test('floor pickup keeps a compact silhouette, a branch inverts the face and landing restores it',()=>{
+  const save=initialSave(5);
+  const world=F.createWorld({area,save,random:seeded(2)});
+  world.setBranches([{id:'oak',start:{x:410,y:390},end:{x:590,y:390}}]);
+  const point={x:500,y:390};
+  let last;
+  function run(seconds,up) {
+    for(let f=0;f<seconds*60;f++){
+      const p=world.advance(1/60,{save});
+      const face=F.faceFrame(p.rig.view,p.d,p.n);
+      if(last) assert.ok(Math.abs(F.angleBetween(last,F.quat(face.angle)))<.067);
+      last=F.quat(face.angle);
+      if(up) assert.equal(p.worldUp,true);
+      if(p.support==='HELD' && f>42) {
+        const x=p.rig.limbs.map(l=>l.end.position.x);
+        assert.ok(Math.max(...x)-Math.min(...x)<118);
+        assert.equal(p.grips,0);
+      }
+    }
+    return world.snapshot();
+  }
+  run(1,true);
+  world.hold(point);
+  run(2,true);
+  world.release(point);
+  const below=run(3);
+  assert.equal(below.route.edge.id,'oak');
+  assert.ok(below.grips>=3);
+  assert.equal(below.worldUp,false);
+  assert.ok(Math.cos(F.faceFrame(below.rig.view,below.d,below.n).angle)<-.96);
+  world.hold({x:500,y:610});
+  run(2);
+  world.release({x:500,y:610});
+  assert.equal(run(3,true).support,'ON_GROUND');
+  const top={x:600,y:1};
+  world.hold(top);
+  world.release(top);
+  const ceiling=run(3);
+  assert.equal(ceiling.route.edge.kind,'ceiling');
+  assert.equal(ceiling.worldUp,false);
+  assert.ok(Math.cos(F.faceFrame(ceiling.rig.view,ceiling.d,ceiling.n).angle)<-.96);
 });

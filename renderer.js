@@ -48,7 +48,8 @@
     ctx.setTransform(1.72,0,0,1.72,72,73);
     const rig={spine:Array.from({length:6},()=>({position:{x:0,y:0}})),
       view:{yaw:-.09,pitch:0,blink:0,yawn:0,curl:0,roll:-.1}};
-    SlothPortrait.draw(ctx,rig,{d:{x:1,y:0},n:{x:0,y:1},reducedMotion:true});
+    ctx.scale(1,-1);
+    SlothPortrait.draw(ctx,rig,{d:{x:1,y:0},n:{x:0,y:-1},reducedMotion:true});
   }
   function applySettings() {
     ui.style.setProperty('--fade',prefs.fadeMs+'ms');
@@ -240,6 +241,7 @@
   }
 
   function setTab(tab) {
+    if (tab!=='care') care?.cancel();
     if (tab!=='dna') dialog()?.querySelector('.dna-cancel')?.click();
     if (tab==='shop') tab='boutique';
     if(tab!=='boutique') boutique?.clear();
@@ -260,6 +262,7 @@
   }
 
   function closePanel() {
+    care?.cancel();
     finishEdit();
     dialog()?.querySelector('.dna-cancel')?.click();
     uiPressed=false;
@@ -278,6 +281,7 @@
   }
 
   function syncLayout(next) {
+    if (!next.active) care?.cancel();
     const changed = JSON.stringify(next) !== JSON.stringify(layout);
     layout = next;
     layoutUi();
@@ -317,6 +321,10 @@
         await audio.resume();
       }
       const result = await petHost.dispatch(action);
+      if (result.ok && action.type==='tend') {
+        brain?.signal(action.tool,pointer);
+        SlothAudio.play('tap');
+      }
       if (result.ok && action.type === 'pet') brain?.respondToPet(hand);
       if(result.ok && ['buy','equip','rebirth','pet','feed','nap','groom'].includes(action.type)) {
         if(['buy','rebirth'].includes(action.type)) SlothAudio.play('purchase');
@@ -430,6 +438,7 @@
     if(event.key==='Escape') {
       event.preventDefault();
       event.stopPropagation();
+      if (care?.tool) return care.cancel();
       if(dialog()) dialog().querySelector('.dna-cancel')?.click();
       else closePanel();
       return;
@@ -535,7 +544,18 @@
     if (save.settings?.sound && window.AudioContext) audio = new AudioContext();
     SlothAccessories.configure?.(data.items);
     SlothAudio.configure(data.sounds || {});
-    care=SlothCare.create({root:$('care-panel'),dnaRoot:$('dna-panel'),dispatch});
+    care=SlothCare.create({root:$('care-panel'),dnaRoot:$('dna-panel'),dispatch,
+      onTool(tool) {
+        const badge=$('tool-badge');
+        badge.hidden=!tool;
+        scene.style.cursor=tool ? SlothTending.cursor(tool) : '';
+        if (tool) badge.style.backgroundImage=`url("${SlothTending.icon(tool).toDataURL()}")`;
+      }});
+    SlothTending.bind(scene,()=>care.tool,care.use,event=>{
+      if (!slothRect || shop?.isEditing()) return false;
+      const {x,y,width,height}=slothRect;
+      return event.clientX>=x && event.clientX<x+width && event.clientY>=y && event.clientY<y+height;
+    },capture=>{held=capture;queueRegions();});
     boutique=SlothBoutique.create({root:$('boutique-panel'),items:data.items,dispatch,preview:item=>{preview=item;mirror.remove();}});
     hud = SlothHud.createHud({ root: $('stats-panel'), dispatch });
     shop = SlothShop.createShop({
@@ -559,6 +579,10 @@
         held = capture;
         queueRegions();
       },
+      getFeedback:()=>care.feedback,
+      onRender(rig,options) {
+        if (activeTab==='care' && panel.classList.contains('open')) care.paint(rig,options);
+      },
       onPet: hand => dispatch({ type: 'pet' },hand),
       stepItems: dt => shop.stepItems(dt),
       getItems: () => shop.getTargets(),
@@ -568,7 +592,7 @@
         care.live(snapshot);
         if (preview) requestAnimationFrame(fitPreview);
         const {energy,hunger,affection}=snapshot.drives;
-        launcher.classList.toggle('alert',prefs.alerts && (energy<.22 || hunger>.7 || affection<.15));
+        launcher.classList.toggle('alert',prefs.alerts && (save.wellness.strain>=1 || save.wellness.thirst>=75 || energy<.22 || hunger>.7 || affection<.15));
         if ($('pet-reason').textContent!==snapshot.reason) $('pet-reason').textContent=snapshot.reason;
       },
       onWhistle: whistle,

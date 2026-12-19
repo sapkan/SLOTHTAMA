@@ -3,6 +3,7 @@
 
   const categories = {
     'All items': null,
+    'Outfits': ['outfit'],
     'Headwear': ['hat'],
     'Neckwear': ['scarf'],
     'Eyewear': ['eyes'],
@@ -12,6 +13,7 @@
     'My collection': null,
   };
 
+  const {colors}=typeof module==='object' ? require('./wellness') : SlothWellness;
   function create({ root, items, dispatch, preview }) {
     function element(tag, name, text = '') {
       const node = root.ownerDocument.createElement(tag);
@@ -35,7 +37,34 @@
     const grid = element('div', 'bt-grid');
     header.append(count, coins);
     root.classList.add('sloth-boutique');
-    root.append(header, filter, status, grid);
+    const shortcuts=element('div','bt-shortcuts');
+    const cloth=element('button','bt-fast','Outfits');
+    const ownedTab=element('button','bt-fast','Owned');
+    function toggle(category) {
+      filter.value=filter.value===category ? 'All items' : category;
+      clear();
+    }
+    cloth.addEventListener('click',()=>toggle('Outfits'));
+    ownedTab.addEventListener('click',()=>toggle('My collection'));
+    shortcuts.append(filter,cloth,ownedTab);
+    const fabric=element('div','bt-fabric');
+    const selection=element('strong','bt-shade');
+    const palette=element('div','bt-palette');
+    const dyes=colors.map(color=>{
+      const swatch=element('button','bt-swatch');
+      swatch.style.backgroundColor=color.value;
+      swatch.setAttribute('aria-label',color.name+' dye');
+      swatch.addEventListener('click',async()=>{
+        if (pending || swatch.disabled) return;
+        const result=await dispatch({type:'dye',color:color.name});
+        if (result?.save) save=result.save;
+        render(result?.error);
+      });
+      palette.append(swatch);
+      return {color,swatch};
+    });
+    fabric.append(selection,palette);
+    root.append(header, shortcuts, fabric, status, grid);
 
     const cards = items.filter(item => item.slot).map(item => {
       const card = element('article', 'bt-card');
@@ -69,6 +98,20 @@
       if (!save) return;
       const slots = categories[filter.value];
       let collected = 0;
+      cloth.setAttribute('aria-pressed',String(filter.value==='Outfits'));
+      ownedTab.setAttribute('aria-pressed',String(filter.value==='My collection'));
+      const tryingOutfit=selected?.slot==='outfit';
+      fabric.hidden=filter.value!=='Outfits' && !tryingOutfit && !save.equipped?.outfit;
+      const dye=save.dye || 'Original';
+      selection.textContent='Fabric · '+dye;
+      const bond=save.wellness?.bond || 0;
+      for(const {color,swatch} of dyes){
+        const locked=color.unlock>bond;
+        swatch.disabled=pending || locked;
+        swatch.setAttribute('aria-pressed',String(dye===color.name));
+        swatch.title=locked ? color.name+' · unlock at '+color.unlock+' bond' : color.name;
+        swatch.textContent=locked ? String(color.unlock) : dye===color.name ? '✓' : '';
+      }
       coins.textContent = save.stats.coins.toLocaleString() + ' coins';
       for (const { item, card, show, caption, action } of cards) {
         const have = owned(item);
@@ -93,7 +136,9 @@
         const gap = owned(selected) ? 0 : selected.price - save.stats.coins;
         status.textContent = 'Trying ' + selected.name + (gap > 0 ? ' · ' + gap.toLocaleString() + ' coins to go' : '');
       } else {
-        status.textContent = message || 'Tap an item to preview it on your sloth.';
+        status.textContent = message || (filter.value==='Outfits' ?
+          'Try on an outfit. Care for your sloth to earn more dyes.' :
+          'Tap an item to preview it on your sloth.');
       }
     }
 

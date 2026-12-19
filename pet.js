@@ -12,7 +12,7 @@
     land: 'Settling', fall: 'Dropping', alert: 'Alert', pause: 'Resting',
   };
 
-  function createBrain({ canvas, setRect, setCapture, onPet, getPlacedSurfaces, getSave = () => ({}), onActivity, onIntent, stepItems, getItems, onWhistle, reduceMotion }) {
+  function createBrain({ canvas, setRect, setCapture, onPet, getPlacedSurfaces, getSave = () => ({}), onActivity, onIntent, onRender, getFeedback, stepItems, getItems, onWhistle, reduceMotion }) {
     const ctx = canvas.getContext('2d');
     const motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let nextHud = 0;
@@ -82,6 +82,15 @@
       const { rig, toWorld } = animation;
       const bones = rig.spine.concat(rig.limbs.flatMap(limb => [limb.shoulder, limb.hinge, limb.end]));
       const points = bones.map(bone => toWorld(bone.position));
+      // The halo and tall hats can extend past the padded skeleton.
+      // Include their tips for both X11 clipping and dirty-rect clearing.
+      const gear=getSave().equipped || {};
+      if (gear.hat==='witch' || gear.aura==='halo') {
+        const p=toWorld(rig.spine[5].position);
+        const {angle}=SlothPhysics.faceFrame(rig.view,animation.d,animation.n);
+        const reach=(gear.hat==='witch' ? 53 : 24)*SCALE;
+        points.push({x:p.x+Math.sin(angle)*reach,y:p.y-Math.cos(angle)*reach});
+      }
       const pad = debug ? 38 : Math.ceil(67 * SCALE);
       const left = Math.max(area.x, Math.floor(Math.min(...points.map(p => p.x)) - pad));
       const top = Math.max(area.y, Math.floor(Math.min(...points.map(p => p.y)) - pad));
@@ -99,7 +108,8 @@
       const percent = key => Math.round(drives[key]*100);
       const lines = [
         animation.support + '   ·   ' + animation.speed.toFixed(2) + ' px/s',
-        'Head ↑ ' + (animation.worldUp ? 'PASS' : 'CHECK') + '   Roll ' + degrees(rig.view.roll),
+        'Head ' + degrees(SlothPhysics.faceFrame(rig.view,animation.d,animation.n).angle)
+          + '   Neck tilt ' + degrees(rig.view.roll),
         reason,
         `Energy ${percent('energy')}   Hunger ${percent('hunger')}   Warmth ${percent('warmth')}`,
         `Affection ${percent('affection')}   Curiosity ${percent('curiosity')}   Comfort ${percent('comfort')}`,
@@ -184,10 +194,14 @@
       const { point, d, n, rig } = animation;
       ctx.translate(point.x, point.y);
       ctx.transform(d.x*SCALE, d.y*SCALE, n.x*SCALE, n.y*SCALE, 0, 0);
-      SlothArt.draw(ctx, rig, {
+      const save=getSave();
+      const options={
         debug, d, n, intent: animation.intent, time: elapsed, state: view.state, kind: view.edge?.kind,
-        reducedMotion: reduceMotion?.() || motionPreference?.matches, equipped: getSave().equipped,
-      });
+        reducedMotion: reduceMotion?.() || motionPreference?.matches, equipped: save.equipped,
+        wellness:save.wellness, dye:save.dye, feedback:getFeedback?.(),
+      };
+      SlothArt.draw(ctx,rig,options);
+      onRender?.(rig,options);
       ctx.restore();
 
       const sprite = boundsFor(animation, area);

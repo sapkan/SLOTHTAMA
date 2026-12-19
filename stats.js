@@ -3,8 +3,9 @@
   const { presets, defaultSettings, weatherOptions } =
     typeof module === 'object' ? require('./behavior') : globalThis.SlothBehavior;
   const economy = require('./economy');
+  const wellness = require('./wellness');
   const HOUR_MS = 3600000;
-  const WEARABLE_SLOTS = ['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura'];
+  const WEARABLE_SLOTS = ['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura', 'outfit'];
 
   function validSetting(key, value) {
     if (key === 'personality') return typeof value === 'string' && Object.hasOwn(presets,value);
@@ -18,6 +19,8 @@
       updatedAt: now,
       dna: economy.profile(now, raw?.dna),
       economy: economy.ledger(raw?.economy),
+      wellness: wellness.normalize(raw?.wellness),
+      dye: 'Original',
       stats: {
         energy: config.START_ENERGY,
         hunger: config.START_HUNGER,
@@ -63,6 +66,7 @@
     if (raw?.version !== 1) return initialSave(now);
     const save = initialSave(now, raw);
 
+    if (wellness.colors.some(c=>c.name===raw.dye && c.unlock<=save.wellness.bond)) save.dye=raw.dye;
     if (Number.isFinite(raw.updatedAt) && raw.updatedAt >= 0) save.updatedAt = raw.updatedAt;
     for (const key of ['energy', 'hunger', 'affection']) {
       save.stats[key] = percentage(raw.stats?.[key], save.stats[key]);
@@ -100,6 +104,7 @@
       dna: { ...save.dna, traits: { ...save.dna.traits } },
       economy: { ...save.economy },
       stats: { ...save.stats },
+      wellness: { ...save.wellness },
       settings: { ...defaultSettings, ...save.settings },
       inventory: { ...save.inventory },
       equipped: { ...save.equipped },
@@ -113,6 +118,7 @@
     const start = Math.max(save.updatedAt, now - config.OFFLINE_CAP_MS);
     const hours = (now - start) / HOUR_MS;
     economy.rollover(next, now);
+    wellness.advance(next.wellness, start, now, next.settings.weather);
     next.updatedAt = now;
     next.stats.energy = percentage(save.stats.energy - hours * config.ENERGY_PER_HOUR);
     const appetite = presets[next.settings.personality].appetite;
@@ -150,6 +156,17 @@
   function applyAction(save, action, items, makeId) {
     const next = copySave(save);
     switch (action?.type) {
+      case 'tend':
+        wellness.tend(next.wellness,action.tool,next.updatedAt);
+        next.stats.affection=percentage(next.stats.affection+2);
+        economy.care(next);
+        return next;
+      case 'dye': {
+        const shade=wellness.colors.find(c=>c.name===action.color);
+        if (!shade || shade.unlock>next.wellness.bond) throw new Error('This fabric color is locked.');
+        next.dye=shade.name;
+        return next;
+      }
       case 'rebirth':
         economy.rebirth(next, action);
         return next;
@@ -182,6 +199,7 @@
         if (next.stats.hunger === 0) throw new Error('The sloth is already full.');
         if (next.stats.coins < config.FEED_COST) throw new Error('You need more coins to feed the sloth.');
         next.stats.coins -= config.FEED_COST;
+        next.wellness.leaves=Math.min(3,next.wellness.leaves+1);
         next.stats.hunger = percentage(next.stats.hunger - config.FEED_HUNGER);
         economy.care(next);
         return next;

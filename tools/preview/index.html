@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'">
+<title>SlothTama · Interactive preview</title>
+<link rel="icon" href="tray.png">
+<link rel="stylesheet" href="preview.css">
+<!-- game -->
+<script defer src="preview.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <canvas id="logo" width="120" height="120" aria-hidden="true"></canvas>
+    <h1>SlothTama</h1><span class="label">Interactive preview</span>
+    <button id="sound" title="Mute sound" aria-label="Mute sound">
+      <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg>
+    </button>
+    <button id="restart" title="Reset this preview"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>Reset</button>
+  </header>
+  <div class="layout">
+    <section class="glade" aria-label="Live habitat">
+      <canvas id="animal" aria-label="Drag the sloth or tap it to interact"></canvas>
+      <div class="modes">
+        <button data-place="branch" aria-pressed="true">Branch</button>
+        <button data-place="ground">Ground</button>
+        <button data-place="carry">Pick up</button>
+      </div>
+      <button id="bones" title="Inspect the skeleton" aria-label="Inspect the skeleton" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><circle cx="6" cy="17" r="3"/><circle cx="12" cy="6" r="3"/><circle cx="19" cy="15" r="3"/><path d="M7 14l4-5m3-1 4 5"/></svg>
+      </button>
+    </section>
+    <aside>
+      <div class="tabs">
+        <button aria-pressed="true" data-pane="care"><svg viewBox="0 0 24 24"><path d="M12 21 3 12C-2 4 7 1 12 7c5-6 14-3 9 5z"/></svg>Care</button>
+        <button data-pane="closet"><svg viewBox="0 0 24 24"><path d="M4 8h16l1 13H3zM8 10V7a4 4 0 0 1 8 0v3"/></svg>Wardrobe</button>
+      </div>
+      <div id="care">
+        <div class="heading"><h2>Care kit</h2><span class="label" id="health"></span></div>
+        <p id="message" role="status">Select a tool, then tap the sloth.</p>
+        <div id="tools"></div>
+        <div class="actions">
+          <button data-action="pet">Pet</button><button data-action="feed">Feed</button><button data-action="nap">Nap</button>
+        </div>
+        <button id="sniffles">Try a sick day</button>
+      </div>
+      <div id="closet" hidden>
+        <label>Try on <select aria-label="Clothing category" id="category"></select></label>
+        <div id="dyes"></div>
+        <div id="rack"></div>
+      </div>
+    </aside>
+  </div>
+  <footer><span>Drag the sloth between the branch and the ground.</span><span>Preview only · Your desktop save stays untouched.</span></footer>
+</main>
+</body>
+</html>

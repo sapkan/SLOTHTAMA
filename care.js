@@ -20,12 +20,19 @@
     ['nap','Nap',18,'M21 15A10 10 0 0 1 9 3a9.5 9.5 0 1 0 12 12Z'],
   ];
 
-  function create({root,dnaRoot,dispatch}) {
+  function create({root,dnaRoot,dispatch,onTool}) {
     let current, pending = false, messageUntil = 0, resetSeed;
-    // Templates contain only static labels and icon paths. Save data is text.
+    const {needs,tools,colors}=SlothWellness;
+    let selected, feedback, expiry, lastIntent, lastDraw=0;
+    // The close-up is another view of the same live rig. It remains
+    // clickable even if the desktop pet is under the dock or at an edge.
     root.innerHTML = `
-      <div class="care-top"><strong>Daily care</strong><b></b></div>
-      <p class="care-thought" role="status">A quiet moment together.</p>
+      <div class="care-top"><strong class="care-bond"></strong><span class="care-reward"></span><b></b></div>
+      <div class="care-scene">
+        <button class="care-view" aria-label="Pet your sloth"><canvas width="680" height="260"></canvas></button>
+        <div class="care-thought" role="status"></div>
+      </div>
+      <div class="care-kit"></div>
       <div class="care-actions"></div>
       <div class="care-progress">
         <div class="care-top"><strong></strong><b></b></div>
@@ -34,9 +41,116 @@
       </div>`;
     const thought = root.querySelector('.care-thought');
     const controls = root.querySelector('.care-actions');
+    const kit=root.querySelector('.care-kit');
+    const scene=root.querySelector('.care-view');
+    const closeup=scene.querySelector('canvas');
+    const buttons={};
     function notify(text) {
       thought.textContent = text;
-      messageUntil = Date.now()+3800;
+      messageUntil = Date.now()+3300;
+    }
+    function describe() {
+      if (!current || Date.now()<messageUntil) return;
+      const w=current.wellness;
+      const jobs=needs(w);
+      const text=selected ? tools[selected].prompt+' · Tap here or on your desktop'
+        : jobs.medicine ? 'I have the sniffles. Can I have some medicine?'
+        : w.recoveringUntil>Date.now() ? 'Getting better · '+Math.ceil((w.recoveringUntil-Date.now())/1000)+'s'
+        : w.thirst>=75 ? 'Could I have a drink?'
+        : w.strain>.2 ? 'A bath and some water would help.'
+        : jobs.brush ? 'There’s a leaf in my fur. Try the brush.'
+        : jobs.cloth ? 'A little mud… Pass the washcloth?'
+        : jobs.water ? 'A sip of water would be lovely.'
+        : lastIntent?.activity==='sleep' ? 'Just a little longer…' : lastIntent?.reason || 'A quiet moment together.';
+      if (thought.textContent!==text) thought.textContent=text;
+    }
+    function choose(tool) {
+      clearTimeout(expiry);
+      selected=tool;
+      messageUntil=0;
+      if (tool) expiry=setTimeout(()=>choose(),45000);
+      for (const [id,b] of Object.entries(buttons)) b.setAttribute('aria-pressed',String(id===tool));
+      scene.setAttribute('aria-label',tool ? tools[tool].prompt : 'Pet your sloth');
+      scene.style.cursor=tool ? SlothTending.cursor(tool) : '';
+      onTool(tool);
+      describe();
+    }
+    async function use() {
+      if (!selected || pending || !current) return;
+      pending=true;
+      const tool=selected;
+      const before=current;
+      try {
+        const result=await dispatch({type:'tend',tool});
+        if (!result?.ok) {
+          choose();
+          notify(result?.error || 'Care unavailable. Try again.');
+          return;
+        }
+        update(result.save);
+        const remaining=needs(current.wellness)[tool];
+        feedback={tool,start:performance.now(),index:remaining};
+        const color=colors.find(c=>c.unlock===current.wellness.bond && c.unlock>before.wellness.bond);
+        const bonus=!before.economy.bonus && current.economy.bonus;
+        if (remaining) {
+          if (selected===tool) choose(tool);
+          notify(remaining+' more · Tap or sweep across the fur'+(bonus?' · +15 coins':''));
+        } else {
+          if (selected===tool) choose();
+          notify(tools[tool].done+(color?' '+color.name+' unlocked!':' +1 bond')+(bonus?' · +15 coins':''));
+        }
+      } finally { pending=false; }
+    }
+    for (const [id,tool] of Object.entries(tools)) {
+      const b=document.createElement('button');
+      b.type='button';
+      b.className='care-'+id;
+      b.setAttribute('aria-pressed','false');
+      b.innerHTML='<strong>'+tool.label+'</strong><small></small>';
+      b.prepend(SlothTending.icon(id));
+      b.onclick=()=>choose(id===selected ? undefined : id);
+      buttons[id]=b;
+      kit.append(b);
+    }
+    // This button also has a keyboard activation path. Mouse and touch
+    // strokes are handled on pointerdown, before the browser's click.
+    let usedTool=false;
+    scene.addEventListener('pointerdown',()=>{usedTool=!!selected;},true);
+    SlothTending.bind(scene,()=>selected,use);
+    scene.onclick=event=>{
+      if (event.detail && usedTool) return;
+      if (selected) use();
+      else controls.querySelector('button').click();
+    };
+    function paint(rig,options) {
+      if (root.hidden || performance.now()-lastDraw<55) return;
+      lastDraw=performance.now();
+      const c=closeup.getContext('2d');
+      c.resetTransform();
+      c.clearRect(0,0,closeup.width,closeup.height);
+      const [hips,,,chest,,head]=rig.spine.map(j=>j.position);
+      // Present the side of the animal, including its actual hooked
+      // wrists and any angled perch, in a fixed little forest clearing.
+      const hanging=options.kind==='branch'||options.kind==='ceiling';
+      const free=['fall','held'].includes(options.state);
+      const below=hanging && !free;
+      const sign=options.d.x<0 ? -1 : 1;
+      const d={x:sign,y:0}, n={x:0,y:below?1:-1};
+      const center=(hips.x+head.x)/2;
+      const scale=below ? 1.27 : 1.55;
+      c.save();
+      c.translate(340,below ? 22 : 211);
+      c.scale(sign*scale,n.y*scale);
+      c.translate(-center,0);
+      if (below) {
+        c.fillStyle='#785c3e';
+        c.fillRect(-320,-11,700,16);
+        c.fillStyle='#a48453';
+        c.fillRect(-320,-11,700,6);
+      }
+      if (!below && (options.kind==='wall'||free)) c.translate(0,43-(hips.y+chest.y)/2);
+      SlothArt.draw(c,rig,{...options,debug:false,d,n});
+      c.restore();
     }
     for (const [type,label,seconds,path] of actions) {
       const button = document.createElement('button');
@@ -143,6 +257,21 @@
       const {checkins,seconds,bonus,streak} = economy;
       const changed = current?.dna.seed !== dna.seed;
       current = save;
+      const w=save.wellness;
+      const jobs=needs(w);
+      const nextColor=colors.find(c=>c.unlock>w.bond);
+      root.querySelector('.care-bond').textContent='Bond '+w.bond;
+      root.querySelector('.care-reward').textContent=nextColor ? nextColor.name+' dye in '+(nextColor.unlock-w.bond) : 'All dyes earned';
+      const labels={brush:w.leaves===1?'1 leaf':w.leaves+' leaves',cloth:w.spots===1?'1 spot':w.spots+' spots',
+        water:w.thirst>=75?'Thirsty':'Offer sip',medicine:'Sniffles'};
+      const finished={brush:'Tidy',cloth:'Clean',water:'Hydrated',medicine:w.recoveringUntil>save.updatedAt?'Resting':'Healthy'};
+      for (const [id,b] of Object.entries(buttons)) {
+        b.disabled=!jobs[id];
+        b.querySelector('small').textContent=jobs[id]?labels[id]:finished[id];
+        b.title=jobs[id] ? tools[id].prompt+' on your sloth' : finished[id];
+      }
+      if (selected && !jobs[selected]) choose();
+      describe();
       root.querySelector('.care-top b').textContent = stats.coins.toLocaleString()+' coins';
       root.querySelector('.care-progress strong').textContent = 'Check-ins · '+checkins+'/8';
       root.querySelector('.care-progress b').textContent = (checkins*5 + (bonus ? 15 : 0))+' / 55 earned';
@@ -165,11 +294,14 @@
       }
     }
     function live(intent) {
-      if (!intent?.reason || Date.now()<messageUntil) return;
-      const text = intent.activity === 'sleep' ? 'Just a little longer…' : intent.reason;
-      if (thought.textContent !== text) thought.textContent = text;
+      lastIntent=intent;
+      describe();
     }
-    return {update,live};
+    return {update,live,paint,use,
+      cancel(){if(selected) choose();},
+      get tool(){return selected;},
+      get feedback(){return feedback && performance.now()-feedback.start<800 ? feedback : null;},
+    };
   }
   globalThis.SlothCare = {create};
 })();

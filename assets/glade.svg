@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 130" preserveAspectRatio="xMidYMid slice">
+ <defs>
+  <linearGradient id="sky" x2=".24" y2="1"><stop stop-color="#bbdacf"/><stop offset=".65" stop-color="#faf0cb"/><stop offset="1" stop-color="#ffe8bc"/></linearGradient>
+  <radialGradient id="light"><stop stop-color="#fffce9"/><stop offset="1" stop-color="#fcf5c7" stop-opacity="0"/></radialGradient>
+  <linearGradient id="lawn" x2="0" y2="1"><stop stop-color="#b9cea4"/><stop offset="1" stop-color="#80ac89"/></linearGradient>
+  <g id="sprig">
+   <path d="M0 0Q-2 -36 10 -56" fill="none" stroke="currentColor" stroke-width="1.5"/>
+   <path d="M10 -55Q6 -68 25 -79Q25 -59 10 -55M5 -43Q-9 -48 -9 -67Q8 -57 5 -43M3 -34Q17 -52 30 -46Q27 -31 3 -34M1 -22Q-20 -27 -21 -49Q0 -44 1 -22M0 -13Q14 -32 34 -26Q24 -10 0 -13M0 -4Q-20 -6 -26 -24Q-5 -24 0 -4" fill="currentColor"/>
+  </g>
+  <g id="leaf"><path d="M0 0C-6 -19 1 -31 5 -35Q20 -16 0 0" fill="currentColor"/><path d="M0 0L5 -29" stroke="#f1edc6" opacity=".28"/></g>
+ </defs>
+ <path fill="url(#sky)" d="M0 0H340V130H0Z"/>
+ <circle fill="url(#light)" cx="251" cy="41" r="110"/><circle fill="#fffcdd" cx="251" cy="41" r="18"/>
+ <path fill="#9ebfae" opacity=".46" d="M0 53Q38 32 68 52T127 61Q168 38 206 60T274 57T340 53V130H0"/>
+ <path fill="#8cb6a2" opacity=".6" d="M0 49Q27 49 56 68T151 77T235 74T304 60T340 56V130H0"/>
+ <path fill="#84a88a" d="M0 75Q22 64 54 82T131 91L248 90Q304 62 340 68V130H0"/>
+ <path fill="url(#lawn)" d="M0 100Q145 85 340 99V130H0"/>
+ <path fill="#d0d9a7" opacity=".65" d="M25 111Q93 89 256 97L311 108Q165 123 25 111"/>
+ <path fill="#b7cfa1" d="M15 130Q128 104 308 119L340 130"/>
+ <g color="#92b4a0"><use href="#sprig" transform="translate(25 83) rotate(-24) scale(.85)"/><use href="#sprig" transform="translate(305 90) rotate(10) scale(.72)"/></g>
+ <path fill="#578c72" d="M-4 -1Q37 18 19 67Q26 32 0 28ZM349 -5Q320 18 281 19Q303 23 333 11L312 66Q326 36 340 26Z"/>
+ <g color="#62977d"><use href="#sprig" transform="translate(5 -10) rotate(125)"/><use href="#sprig" transform="translate(341 3) rotate(-125) scale(.9)"/><use href="#sprig" transform="translate(14 126) rotate(8)"/><use href="#sprig" transform="translate(334 137) rotate(-29) scale(1.1)"/></g>
+ <g color="#3b7861"><use href="#leaf" transform="translate(48 130) rotate(35) scale(1.3)"/><use href="#leaf" transform="translate(32 130) rotate(-12) scale(1.5)"/><use href="#leaf" transform="translate(20 134) rotate(-34) scale(1.8)"/><use href="#leaf" transform="translate(326 134) rotate(-49) scale(1.35)"/><use href="#leaf" transform="translate(324 143) rotate(9) scale(1.9)"/></g>
+ <g color="#7eaa78"><use href="#leaf" transform="translate(37 136) rotate(64) scale(1.6)"/><use href="#leaf" transform="translate(14 133) rotate(12)"/><use href="#leaf" transform="translate(293 135) rotate(-72) scale(1.4)"/><use href="#leaf" transform="translate(297 136) rotate(-26)"/></g>
+ <g fill="#f8e2a8"><circle cx="63" cy="95" r="2"/><circle cx="53" cy="100" r="1.5"/><circle cx="285" cy="109" r="2"/><circle cx="277" cy="103" r="1.6"/><circle cx="315" cy="99" r="2"/></g>
+</svg>

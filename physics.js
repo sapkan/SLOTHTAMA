@@ -184,6 +184,16 @@
   };
   const side = (d,n) => Math.sign(d.x*n.y-d.y*n.x);
   const tangent = (n,sign) => ({x:sign*n.y,y:-sign*n.x});
+  // The crown points away from the support. Direction changes reverse
+  // the yaw, never the roll. The same frame is used for the face, clothes,
+  // feeding and every secondary view of the live sloth.
+  function faceFrame(view,d,n) {
+    const forward=-side(d,n);
+    const angle=Math.atan2(n.x,-n.y)+(view.transferRoll||0)+(view.roll||0);
+    return {angle, bearing:view.bearing ?? (view.yaw||0)*forward,
+      elevation:view.elevation ?? -(view.pitch||0)};
+  }
+
   function frameAt(point,n,sign,size) {
     const d = tangent(n,sign);
     return {point,d,n,
@@ -256,6 +266,7 @@
     const fur = angularSpring(8,21,.6,2);
     let pending, grab, current, previous, time=0, accumulator=0;
     let slot=0, index=0, moving=false, pace=0, swayForce=0, orientation, spin=0;
+    let polarity=1, inversion=0;
     let requestedTurn, intent=mind.snapshot(), cursor;
     let input = {};
     function hold(p) {
@@ -351,7 +362,12 @@
       const raw=rig.step(v,STEP,{intent:command,gait,cursor,stats:input.save?.stats,
         reducedMotion: input.reducedMotion,sway:clamp(swingBody.angle,-.25,.25)*49});
       const {point,velocity}=follow(raw.point);
-      const target=rotation(raw.n);
+      // On transfer between a back hold and a hanging grip, the
+      // support normal reverses but the muzzle still faces forward.
+      // Track the continuous body axis independently of that sign.
+      if (current && (held || current.route.state==='held') &&
+          current.n.x*raw.n.x+current.n.y*raw.n.y < -.05) polarity*=-1;
+      const target=rotation(scale(raw.n,polarity));
       orientation ??= target;
       const error=angleBetween(orientation,target);
       const change=config.MAX_ANGULAR_ACCEL*STEP;
@@ -366,26 +382,33 @@
         const axis=vector(orientation);
         orientation=quat(Math.atan2(axis.y,axis.x)+spin*STEP);
       }
-      const n=vector(orientation);
+      const n=scale(vector(orientation),polarity);
       const frame=frameAt(point,n,side(raw.d,raw.n),driver.SCALE);
       const mismatch=length(difference(point,raw.point))>=.25 || Math.abs(angleBetween(orientation,target))>=.002;
       const support=supportFor(v);
       swayForce=held ? clamp(-velocity.x*.003,-2,2) : 0;
       const pose=raw.rig.view;
-      const lateral=pose.yaw*frame.d.x+pose.pitch*n.x;
-      const vertical=pose.yaw*frame.d.y+pose.pitch*n.y;
-      const lean=frame.d.x*frame.d.y*.45+pose.curl*.17*frame.d.x;
+      // Ordinary corners rotate with the support. On a direct handoff
+      // between opposite normals, ease the missing half-turn through a
+      // frontal glance. Retracing a partial transfer never adds a spin.
+      const inverted=polarity===-1 ? 1 : 0;
+      inversion+=clamp(inverted-inversion,-STEP/1.5,STEP/1.5);
+      const transferRoll=Math.PI*(inversion*inversion*(3-2*inversion)-inverted);
+      const forward=-side(frame.d,n)*Math.cos(transferRoll);
+      const lateral=pose.yaw*forward;
+      const vertical=-pose.pitch;
+      const lean=frame.d.x*frame.d.y*.45+pose.curl*.17*forward;
       const tilt=roll(clamp(lean+.075*spin,-.41,.41));
       const lag=clamp(spin*.06+velocity.x*.00015,-.19,.19);
-      const view={...pose,roll:tilt,bearing:bearing(lateral),elevation:elevation(vertical),
-        eyeLead:(pose.eyeLead || 0)*frame.d.x,hatLag:hat(-lag-tilt*.08),
+      const view={...pose,roll:tilt,transferRoll,bearing:bearing(lateral),elevation:elevation(vertical),
+        eyeLead:(pose.eyeLead || 0)*forward,hatLag:hat(-lag-tilt*.08),
         scarfLag:scarf(-lag+n.x*.09),furLag:fur(lag+swingBody.angle*.12)};
       const body=projectRig(raw,frame,view,current,1,true);
       const grips=body.limbs.filter(l=>l.planted).length;
       const acquiring=mismatch || (grips<3 && !held && v.state!=='fall');
       const state=acquiring && !['held','fall'].includes(v.state) ? 'TRANSITION' : pose.curl>.82 && walking ? 'CURLED_REST' : support;
-      const animation={...frame,rig:body,spin,orientation,speed,acquiring,velocity,intent,gait,
-        support:state,worldUp:Math.cos(tilt)>=Math.cos(config.MAX_HEAD_TILT),grips,
+      const animation={...frame,rig:body,spin,orientation,polarity,speed,acquiring,velocity,intent,gait,
+        support:state,worldUp:Math.cos(faceFrame(view,frame.d,n).angle)>=Math.cos(config.MAX_HEAD_TILT),grips,
         route:v,time};
       previous=current;
       current=animation;
@@ -394,13 +417,20 @@
     function sample(alpha) {
       if (!previous || alpha>=1) return current;
       const q=slerp(previous.orientation,current.orientation,alpha);
-      const frame=frameAt(blend(previous.point,current.point,alpha),vector(q),side(current.d,current.n),driver.SCALE);
+      const frame=frameAt(blend(previous.point,current.point,alpha),scale(vector(q),current.polarity),side(current.d,current.n),driver.SCALE);
       const view={...current.rig.view};
       for (const key of ['roll','bearing','elevation','hatLag','scarfLag','furLag']) {
         const value=vector(slerp(quat(previous.rig.view[key]),quat(view[key]),alpha));
         view[key]=Math.atan2(value.y,value.x);
       }
-      return {...current,...frame,orientation:q,rig:projectRig(current,frame,view,previous,alpha)};
+      // Interpolate the rendered axis, not the raw normal sign. A
+      // handoff may occur between the two samples of one display frame.
+      const start=faceFrame(previous.rig.view,previous.d,previous.n).angle;
+      const end=faceFrame(current.rig.view,current.d,current.n).angle;
+      const head=slerp(quat(start),quat(end),alpha);
+      view.transferRoll=angleBetween(quat(Math.atan2(frame.n.x,-frame.n.y)+view.roll),head);
+      return {...current,...frame,orientation:q,rig:projectRig(current,frame,view,previous,alpha),
+        worldUp:vector(head).x>=Math.cos(config.MAX_HEAD_TILT)};
     }
     function advance(seconds,context={}) {
       input=context;
@@ -417,7 +447,7 @@
       setArea:route.setArea,setBranches:route.setBranches};
   }
 
-  const api = { createWorld, quat, angleBetween, slerp, rotateToward, STEP, pendulum, swing, neck, stepNeck, fall,
+  const api = { createWorld, faceFrame, quat, angleBetween, slerp, rotateToward, STEP, pendulum, swing, neck, stepNeck, fall,
     drag, gripImpulse, nearestGrip,
   };
   if (typeof module === 'object') module.exports = api;

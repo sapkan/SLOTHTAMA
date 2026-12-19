@@ -180,9 +180,10 @@
       const tuck = sleepy || cue==='curl' ? 1 : cue==='shy' ? .57 : cue==='cling' ? .39 : 0;
       curlProgress += clamp(tuck-curlProgress, -dt*.39, dt*(intent ? .33 : .45));
       const curl = smooth(curlProgress);
+      const inAir = state==='held' || state==='fall';
       const hanging = edge?.kind === 'branch' || edge?.kind === 'ceiling';
       const ground = edge?.kind === 'floor' || edge?.kind === 'window-top';
-      let suspension = hanging ? 1 : ground ? 0 : .63;
+      let suspension = inAir ? 0 : hanging ? 1 : ground ? 0 : .63;
       if (state === 'turn' && view.corner != null) {
         suspension = n.y>0 ? lerp(.63,1,n.y) : lerp(.63,0,-n.y);
       }
@@ -316,10 +317,14 @@
       }
       const targets = rig.limbs.map((limb, index) => {
         if (!attached) {
-          const held = state === 'held';
-          const x = held ? limb.offset*.94 : limb.offset*.82;
-          const y = held ? (limb.fore ? 151 : 121) : 20;
-          return { target: { x, y:y+(limb.far ? 0 : 10) } };
+          // Relax the wrists toward the belly instead of reaching for
+          // four imaginary supports. Unfold forward to brace for landing.
+          const held=state==='held';
+          const x=limb.fore ? (limb.far ? 50 : 13) : (limb.far ? -23 : -40);
+          const y=limb.fore ? (limb.far ? 2 : 7) : (limb.far ? 15 : 11);
+          const target=held ? {x:x+sway*.62,y} :
+            {x:lerp(x,limb.offset,.72),y:limb.far ? 17 : 13};
+          return {target,hook:.96,folded:held};
         }
         const contact = resolve(contacts[index]);
         const from = wrist(contact);
@@ -370,7 +375,7 @@
           y: lerp(from.y,to.y,smooth(t))+lerp(contact.normal.y,end.normal.y,t)*lift*13,
         } };
       });
-      const depth = (state === 'held' ? 62 : state === 'fall' ? 55 : lerp(43,109,suspension)) -
+      const depth = (state === 'held' ? 54 : state === 'fall' ? 49 : lerp(43,109,suspension)) -
         view.squash*4 - suspension*curl*28 - (cue==='bask' ? 7*Math.sin(progress*Math.PI) : 0);
       const yawn = cue==='yawn' ? pulse(progress,.02,.43,.56,.98) :
         view.gesture === 'yawn' ? Math.sin(Math.PI*clamp((restTime-.4)/4.5,0,1))**2 : 0;

@@ -360,23 +360,30 @@
       return snapshot();
     }
 
+    // The pointer touches the back. The route tracks the point beneath
+    // the paws, so a floor pickup and return share one upright frame.
+    function underPaws(anchor) {
+      const margin=Math.min(64,area.width/2);
+      return {x:clamp(anchor.x,area.x+margin,area.x+area.width-margin),
+        y:clamp(anchor.y+46,area.y+Math.min(58,area.height),area.y+area.height)};
+    }
     let handSide;
     function hold(anchor, side) {
       if (state !== 'held') {
+        handSide = side && Math.abs(d.x)>.1 ? -Math.sign(d.x) : side;
         heldMode = mode === 'WINDOW' && target ? 'WINDOW' : 'DESKTOP';
         if (heldMode === 'DESKTOP') pendingTarget = target = smoothed = null;
       }
       trip = turn = body = reversal = gesture = undefined;
       sleepAfterRest = false;
       state = 'held';
-      point = {...anchor};
-      handSide=side;
-      n = S.DOWN;
-      d = side===-1 ? S.LEFT : S.RIGHT;
+      point = underPaws(anchor);
+      n = S.UP;
+      d = handSide===1 ? S.LEFT : S.RIGHT;
     }
 
     function release(anchor, velocity = {}) {
-      point = {...anchor};
+      point = underPaws(anchor);
       const window = heldMode === 'WINDOW' && smoothed;
       const route = [...(window ? arch(smoothed) : []), ...branches, ...edges.slice(1)];
       const grip = F.nearestGrip(route, anchor, GRAB_DISTANCE);
@@ -392,11 +399,11 @@
         } else wanderAt = phaseTime + 8500;
         state = 'travel';
         direction = branch && s > grip.surface.length * .65 ? -1 : 1;
-        // Retain handedness through a grab. A reversal is an explicit
-        // four-step exchange, never a mirror on a single tick.
+        // Preserve the direction of the face at a horizontal catch.
+        // Wall catches instead keep the same side of the body visible.
         if (handSide) {
           const {n,d}=grip.surface;
-          direction=handSide*Math.sign(d.x*n.y-d.y*n.x);
+          direction=Math.abs(d.x)>.1 ? -handSide*Math.sign(d.x) : handSide*Math.sign(d.x*n.y-d.y*n.x);
         }
         setEdge(grip.surface, s);
       } else beginFall(phaseTime, 'floor', velocity.vx || 0, velocity.vy || 0);

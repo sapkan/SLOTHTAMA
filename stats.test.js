@@ -157,8 +157,8 @@ test('duplicate purchases are atomic and flipped items round-trip in a v1 save',
   assert.equal(next.placed.length,1);
 });
 
-test('all six wardrobe slots can be worn simultaneously and survive a reload', () => {
-  const slots = ['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura'];
+test('all seven wardrobe slots can be worn simultaneously and survive a reload', () => {
+  const slots = ['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura', 'outfit'];
   const catalog = slots.map(slot => ({ id: 'test-' + slot, slot, price: 1 }));
   let save = initialSave(0);
   for (const { id } of catalog) {
@@ -168,5 +168,5 @@ test('all six wardrobe slots can be worn simultaneously and survive a reload', (
   assert.deepEqual(Object.keys(save.equipped), slots);
   assert.deepEqual(normalizeSave(save, 100, catalog), save);
   for (const slot of slots) save = applyAction(save, { type: 'unequip', slot }, catalog);
-  assert.equal(Object.keys(save.inventory).length, 6);
+  assert.equal(Object.keys(save.inventory).length, 7);
 });

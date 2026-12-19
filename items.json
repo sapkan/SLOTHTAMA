@@ -76,6 +76,17 @@
     "slot": "hat"
   },
   {
+    "id": "moss-knit",
+    "name": "Moss pullover",
+    "description": "A cable-knit sweater with a rolled collar.",
+    "rarity": "Common",
+    "price": 140,
+    "width": 134,
+    "height": 93,
+    "appearance": "moss-knit",
+    "slot": "outfit"
+  },
+  {
     "id": "felt-hat",
     "name": "Felt hat",
     "description": "Chestnut felt with a woven band.",
@@ -85,6 +96,28 @@
     "appearance": "felt-hat",
     "slot": "hat",
     "rarity": "Common"
+  },
+  {
+    "id": "acorn",
+    "name": "Acorn beret",
+    "description": "Gathered chestnut felt with an oak leaf.",
+    "rarity": "Common",
+    "price": 155,
+    "width": 72,
+    "height": 45,
+    "appearance": "acorn",
+    "slot": "hat"
+  },
+  {
+    "id": "ribbon",
+    "name": "Silk bow tie",
+    "description": "Folded cranberry silk and cream stitching.",
+    "rarity": "Common",
+    "price": 160,
+    "width": 51,
+    "height": 36,
+    "appearance": "ribbon",
+    "slot": "scarf"
   },
   {
     "id": "knit-scarf",
@@ -98,6 +131,17 @@
     "rarity": "Common"
   },
   {
+    "id": "raincoat",
+    "name": "Rain slicker",
+    "description": "Buttery waxed cotton with tiny brass snaps.",
+    "rarity": "Common",
+    "price": 180,
+    "width": 134,
+    "height": 93,
+    "appearance": "raincoat",
+    "slot": "outfit"
+  },
+  {
     "id": "glasses",
     "name": "Reading glasses",
     "description": "Round frames for quiet afternoons.",
@@ -109,6 +153,39 @@
     "slot": "eyes"
   },
   {
+    "id": "bee",
+    "name": "Bumble suit",
+    "description": "Soft bands of honey and cocoa with gauzy double wings.",
+    "rarity": "Rare",
+    "price": 480,
+    "width": 135,
+    "height": 116,
+    "appearance": "bee",
+    "slot": "outfit"
+  },
+  {
+    "id": "daisy",
+    "name": "Daisy chain",
+    "description": "Wild daisies woven into a soft green headband.",
+    "rarity": "Rare",
+    "price": 495,
+    "width": 84,
+    "height": 41,
+    "appearance": "daisy",
+    "slot": "hat"
+  },
+  {
+    "id": "trail",
+    "name": "Trail vest",
+    "description": "Waxed canvas, twin pockets and a trail badge.",
+    "rarity": "Rare",
+    "price": 550,
+    "width": 134,
+    "height": 93,
+    "appearance": "trail",
+    "slot": "outfit"
+  },
+  {
     "id": "coffee",
     "name": "Iced coffee",
     "description": "A tiny cup of cold brew.",
@@ -118,6 +195,39 @@
     "height": 32,
     "appearance": "coffee",
     "slot": "held"
+  },
+  {
+    "id": "goggles",
+    "name": "Pilot goggles",
+    "description": "Tinted teal lenses in a burnished brass frame.",
+    "rarity": "Rare",
+    "price": 655,
+    "width": 60,
+    "height": 33,
+    "appearance": "goggles",
+    "slot": "eyes"
+  },
+  {
+    "id": "lantern",
+    "name": "Camp lantern",
+    "description": "A little brass lamp with a steady amber light.",
+    "rarity": "Rare",
+    "price": 700,
+    "width": 42,
+    "height": 56,
+    "appearance": "lantern",
+    "slot": "held"
+  },
+  {
+    "id": "berry",
+    "name": "Berry cape",
+    "description": "An embroidered berry with a leafy collar.",
+    "rarity": "Rare",
+    "price": 720,
+    "width": 134,
+    "height": 93,
+    "appearance": "berry",
+    "slot": "outfit"
   },
   {
     "id": "headphones",
@@ -139,6 +249,39 @@
     "width": 62,
     "height": 18,
     "appearance": "halo",
+    "slot": "aura"
+  },
+  {
+    "id": "star-cloak",
+    "name": "Midnight cloak",
+    "description": "Moonlit satin embroidered with a golden constellation.",
+    "rarity": "Epic",
+    "price": 2750,
+    "width": 134,
+    "height": 93,
+    "appearance": "star-cloak",
+    "slot": "outfit"
+  },
+  {
+    "id": "witch",
+    "name": "Stargazer hat",
+    "description": "A folded velvet hat with a tiny brass moon.",
+    "rarity": "Epic",
+    "price": 2800,
+    "width": 86,
+    "height": 72,
+    "appearance": "witch",
+    "slot": "hat"
+  },
+  {
+    "id": "fireflies",
+    "name": "Fireflies",
+    "description": "A few glowing companions for evening walks.",
+    "rarity": "Epic",
+    "price": 2950,
+    "width": 220,
+    "height": 130,
+    "appearance": "fireflies",
     "slot": "aura"
   },
   {
@@ -164,6 +307,17 @@
     "slot": "hat"
   },
   {
+    "id": "royal",
+    "name": "Royal mantle",
+    "description": "Velvet, spotted winter trim and an emerald clasp.",
+    "rarity": "Mythic",
+    "price": 4800,
+    "width": 134,
+    "height": 93,
+    "appearance": "royal",
+    "slot": "outfit"
+  },
+  {
     "id": "aurora",
     "name": "Aurora",
     "description": "A holographic shimmer that follows your sloth.",
@@ -173,5 +327,16 @@
     "height": 132,
     "appearance": "aurora",
     "slot": "aura"
+  },
+  {
+    "id": "tiara",
+    "name": "Moon tiara",
+    "description": "Graduated pearls and a hand-set moonstone.",
+    "rarity": "Mythic",
+    "price": 5400,
+    "width": 78,
+    "height": 44,
+    "appearance": "tiara",
+    "slot": "hat"
   }
 ]

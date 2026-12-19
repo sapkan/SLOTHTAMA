@@ -72,7 +72,7 @@ test('v1 saves upgrade on first open and preserve wardrobe and rotation across r
   fs.writeFileSync(file, JSON.stringify(legacy));
   const store = openSave(file, options);
   const { dna, economy, ...rest } = store.get();
-  assert.deepEqual(rest, { ...legacy, equipped: {},
+  assert.deepEqual(rest, { ...legacy, equipped: {}, wellness: require('./wellness').normalize(), dye: 'Original',
     settings: require('./behavior').defaultSettings, preferences: 10 });
   assert.deepEqual(openSave(file, options).get().dna, dna);
   assert.equal(economy.checkins, 0);

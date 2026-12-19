@@ -41,6 +41,7 @@
 
   function createBehavior({ random = Math.random, save } = {}) {
     let settings = save?.settings || defaultSettings;
+    let wellness=save?.wellness;
     let dna = save?.dna, activeProfile, idleNap = false, selectedMeal;
     let traits, quirks, speedFactor;
     let activity = 'look', reason = '', elapsed = 0, length = 1;
@@ -105,6 +106,16 @@
       if (type === 'idle' || type === 'nap') {
         if (type === 'idle' && sleeping) idleNap = true;
         if (!sleeping && request?.type !== 'feed') request = { type };
+        return;
+      }
+      if (['brush','cloth','medicine','water'].includes(type)) {
+        lastPet=now;
+        drives.affection=clamp(drives.affection+.02);
+        drives.comfort=clamp(drives.comfort+.16);
+        // Gentle care does not interrupt a meal or a nap.
+        if (!sleeping && !waking && activity!=='feed' && request?.type!=='feed') {
+          request={type,focus:focusPoint};
+        }
         return;
       }
       if (type === 'groom') {
@@ -194,6 +205,8 @@
       consider('stretch', .34 + (1-comfort)*.27, 'Loosening the shoulders');
       consider('idleReach', .16 + playfulness*.42, 'Feeling the air');
       consider('sniff', .14 + drives.curiosity*curiosity*.65, 'Following a scent', perch || items[0] || cursor);
+      if (wellness?.strain>=1) consider('sniff',.76,'A little under the weather…');
+      if (wellness?.recoveringUntil) consider('blink',.94,'Resting after medicine.');
       if (dna) {
         if (traits.sleepiness > .8) consider('yawn',.48,'Five more minutes…');
         if (traits.calmness > .8) consider('blink',.49,'All is quiet.');
@@ -268,6 +281,9 @@
         const { type, focus } = request;
         request = undefined;
         if (type === 'idle' || type === 'nap') return nap(type === 'idle');
+        if (type==='medicine') return start('blink','Feeling a little better.',focus);
+        if (type==='water') return start('lick','A cool sip of water.',focus);
+        if (type==='brush'||type==='cloth') return start('happy','That feels good.',focus);
         if (type === 'groom') return start('rake','Smoothing my coat.',focus);
         if (type === 'feed' && traits.boujee > .8) {
           selectedMeal = {focus};
@@ -308,12 +324,13 @@
     }
     function snapshot() {
       return { activity, progress:progress(), drives:{...drives}, reason, traits,
-        quirks, target, speedFactor, whistle, weekly };
+        quirks, target, speedFactor:speedFactor*(wellness?.strain>=1 ? .65 : 1), whistle, weekly };
     }
     function step(dt, context = {}) {
       whistle = false;
       if (!Number.isFinite(dt) || dt <= 0) return snapshot();
       settings = context.save?.settings || settings;
+      wellness=context.save?.wellness || wellness;
       dna = context.save?.dna || dna;
       if (activeProfile !== (dna?.seed || settings.personality)) setTemperament(settings.personality);
       if (!settings.weekly) weekly = false;

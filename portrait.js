@@ -362,14 +362,16 @@
 
   function draw(ctx, rig, options) {
     const { d, n, equipped, reducedMotion, time = 0 } = options;
-    const { yaw, pitch, blink, yawn, curl, activity, progress = 0, eyeLead = 0,
-      roll = 0, hatLag = 0, chew = 0 } = rig.view;
+    const { blink, yawn, curl, activity, progress = 0, eyeLead = 0,
+      hatLag = 0, chew = 0 } = rig.view;
     const head = rig.spine[5].position;
     // Looking over a shoulder exposes the back of the head. The far eye
     // and then the muzzle leave the visible hemisphere of the skull.
     const limit = Math.PI * .75;
-    const bearing = clamp(rig.view.bearing ?? yaw * d.x + pitch * n.x, -limit, limit);
-    const elevation = clamp(rig.view.elevation ?? yaw * d.y + pitch * n.y, -1, 1);
+    const face = SlothPhysics.faceFrame(rig.view,d,n);
+    const roll = face.angle;
+    const bearing = clamp(face.bearing, -limit, limit);
+    const elevation = clamp(face.elevation, -1, 1);
     const closed = clamp(Math.max(blink, curl, yawn * .95));
     const motion = reducedMotion ? 0 : 1 - curl;
     const twitch = Math.max(0, Math.cos(time * .73 + 1.2)) ** 26 * motion;
@@ -378,12 +380,12 @@
     const lick = activity === 'lick' ? Math.sin(progress * TAU) ** 2 : 0;
     ctx.save();
     ctx.translate(head.x, head.y);
-    // Remove the local surface basis, then consume the world's head roll.
+    // Change from the reflected rig basis to the shared head frame.
     ctx.transform(d.x, n.x, d.y, n.y, 0, 0);
     ctx.rotate(roll);
     const shade = ramp(ctx.createRadialGradient(0, 0, 20, 0, 0, 39),
       ['#3024186f', '#30241845', '#30241800']);
-    oval(ctx, -d.x * 7, 3 - d.y * 7, 38, 35, shade);
+    oval(ctx, -(d.x*Math.cos(roll)+d.y*Math.sin(roll))*7, 3, 38, 35, shade);
     drawCoat(ctx, bearing);
     temple(ctx, -1, twitch);
     temple(ctx, 1, twitch * .54);

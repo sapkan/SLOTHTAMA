@@ -2,9 +2,44 @@
 .care-top {display:flex; align-items:center; justify-content:space-between; gap:6px;}
 .care-top strong {font-size:15px;}
 .care-top b {color:#98651c; background:#fff5dc; padding:5px 10px; border-radius:20px; font-size:12px;}
-.care-thought {position:relative; margin:12px 0 18px; padding:12px 14px; background:#edf6f0; border-radius:16px 16px 16px 4px;}
-.care-thought::after {content:''; position:absolute; bottom:-6px; left:14px; width:12px; height:12px; transform:rotate(45deg); background:inherit;}
-.care-actions {display:grid; grid-template-columns:repeat(4,1fr); gap:6px;}
+#tool-badge {
+  position:absolute; inset:0; z-index:1; border-radius:50%; background:#fff9e8 center/84% no-repeat;
+  box-shadow:inset 0 0 0 2px #4d866e; pointer-events:none;
+}
+.care-bond { display:flex; gap:6px; align-items:center; }
+.care-bond::before {content:'♥'; color:#c16954; font-size:16px;}
+.care-reward {font-size:12px; color:#546e62; margin-right:auto; padding-left:4px;}
+.care-scene {
+  margin:12px 0; overflow:hidden; border-radius:16px; isolation:isolate;
+  background:#edf5ef; box-shadow:inset 0 0 0 1px #dce9e2;
+}
+#pet-ui .care-scene .care-view {
+  width:100%; display:block; padding:0; border:0; background:url("assets/glade.svg") center/cover;
+  border-radius:16px 16px 0 0; touch-action:none; transform:none;
+}
+.care-view canvas {width:100%; display:block; pointer-events:none;}
+.care-thought {
+  font-size:12px; color:#305e4c; font-weight:500; min-height:18px;
+  text-align:center; text-wrap:balance; padding:9px 7px;
+}
+.care-kit { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+#pet-ui .care-kit button {
+  padding:5px 1px 8px; color:#254a3d; background:#fff; border:1px solid #d3e3d8;
+  border-radius:14px; line-height:1.4; box-shadow:0 2px 3px #18472a08;
+}
+.care-kit canvas {display:block; width:45px; margin:0 auto 2px; pointer-events:none;}
+.care-kit strong {font-size:11.5px; font-weight:650; display:block;}
+.care-kit small {color:#49705b; font-size:11px;}
+#pet-ui .care-kit button:disabled {opacity:1; background:#f1f6f3; color:#577266; border-color:transparent; box-shadow:none;}
+#pet-ui .care-kit button:disabled canvas {filter:saturate(.45); opacity:.75;}
+#pet-ui .care-kit button:hover:enabled {background:#f6f9f2; border-color:#9cbeab;}
+#pet-ui .care-kit button[aria-pressed=true] {box-shadow:0 0 0 1px #347459; border-color:#347459; background:#e1f1e6;}
+#pet-ui .care-kit button[aria-pressed=true] small {color:#235840;}
+@media (max-width:340px) {
+  .care-kit {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .care-reward {display:none;}
+}
+.care-actions {display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:9px;}
 #pet-ui .care-actions button, #pet-ui #dna-panel button {
   position:relative; background:white; color:#21654f; font-weight:600;
   border:1px solid #dce9e2; border-radius:15px; padding:9px 2px;
@@ -12,12 +47,19 @@
 }
 #pet-ui .care-actions button:hover:enabled, #pet-ui #dna-panel button:hover:enabled {background:#edf6f0; transform:translateY(-2px);}
 #pet-ui .care-actions button:disabled {opacity:.65;}
-.care-actions svg {display:block; width:40px; margin:0 auto 5px; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.8; fill:none;}
+.care-actions svg {display:block; width:29px; margin:0 auto 2px; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.8; fill:none;}
 .care-actions circle {stroke:#a4ceb8; stroke-width:2; fill:#f5faf7; stroke-dasharray:100; transform:rotate(-90deg); transform-origin:center;}
 .care-actions :disabled circle {stroke:#21654f;}
 .care-actions small {position:absolute; top:5px; right:4px; background:#fff5dc; border-radius:8px; padding:1px 4px; color:#98651c; font-size:10px;}
 .care-progress, .dna-profile, #dna-panel [role=dialog] {padding:14px; border-radius:16px; background:#edf6f0; line-height:1.6;}
-.care-progress {margin-top:14px;}
+.care-progress {margin-top:12px; padding:10px 14px;}
+.care-actions {font-size:12px;}
+#pet-ui .care-actions button {border-color:transparent; background:transparent; padding:5px 2px; border-radius:12px;}
+.care-actions circle {stroke:#b4d0bf; fill:#edf5ee;}
+#pet-ui .care-progress .care-top b {padding:2px 0; color:#416854; background:transparent;}
+#pet-ui .care-progress progress {margin:6px 0;}
+#care-panel {padding:12px 15px 15px;}
+#pet-ui.reduced .care-actions button {transform:none;transition:none;}
 .care-progress strong {font-size:13px;}
 .care-streak,.care-next,.dna-lineage,.dna-list small {font-size:12px; color:#49675c;}
 .dna-lineage {margin-top:5px;}

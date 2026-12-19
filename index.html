@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; media-src 'self'; img-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; media-src 'self'; img-src 'self' data:">
   <title>Sloth Desktop Pet</title>
   <link rel="stylesheet" href="pet.css">
   <link rel="stylesheet" href="hud.css">
@@ -26,8 +26,11 @@
   <script defer src="reveal.js"></script>
   <link rel="stylesheet" href="care.css">
   <link rel="stylesheet" href="boutique.css">
-  <script defer src="accessories.js"></script>
   <script defer src="audio.js"></script>
+  <script defer src="wellness.js"></script>
+  <script defer src="wardrobe.js"></script>
+  <script defer src="accessories.js"></script>
+  <script defer src="tending.js"></script>
   <script defer src="care.js"></script>
   <script defer src="boutique.js"></script>
   <script defer src="renderer.js"></script>
@@ -41,6 +44,7 @@
   </div>
   <div id="pet-ui" hidden>
     <button id="pet-launcher" type="button" aria-label="Show sloth controls" aria-controls="pet-panel" aria-expanded="false">
+      <span id="tool-badge" hidden></span>
       <canvas id="portrait" width="144" height="144" aria-hidden="true"></canvas>
     </button>
     <button id="first-hint" type="button" hidden>Move your mouse here for controls <span aria-hidden="true">×</span></button>

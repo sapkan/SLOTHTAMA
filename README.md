@@ -17,8 +17,8 @@ The first run can download Electron. The tray menu has **Show sloth**, **Sloth l
 
 Hover over the little portrait at the upper left or tap it to open the dock. Use the speaker to mute all UI taps and whistles. Pin keeps the dock open. The **•••** menu includes Notes, Stats, Items, Build and Settings. The 140 px reveal radius scales with the display. The default hide radius is 190 px, with 100 ms dwell, 900 ms grace and a 200 ms fade. Touch times out after eight seconds. Settings includes reduced motion, pinned and always-visible controls.
 
-- **Care** offers Pet, Feed (5 coins), Groom and Nap. The ring shows the remaining wait for each action. Active desktop time earns five coins per 30 minutes, up to eight times a day. First care earns 15 more, for a maximum of 55 coins per UTC day. The app checks presence every 15 seconds. Hidden, locked, closed and idle time earn nothing. After five minutes of system inactivity the pet can settle to sleep.
-- **Boutique** lets you try a piece on the live pet before buying. Its card mirrors the pet even when it crawls behind the dock. Switch tabs or leave the dock to clear the preview. Buy with earned coins and choose Equip. Use My collection to remove or swap an item. No payment service is used.
+- **Care** offers Pet, Feed (5 coins), Groom and Nap. Select the brush or washcloth and tap or sweep across the live close-up or desktop pet to clear leaves and dirt. Offer water when thirsty and give medicine when the sloth has the sniffles. Finish care tasks to earn bond and unlock outfit dyes. Press **Escape** to put a selected tool away. Active desktop time earns five coins per 30 minutes, up to eight times a day. First care earns 15 more, for a maximum of 55 coins per UTC day. The app checks presence every 15 seconds. Hidden, locked, closed and idle time earn nothing. After five minutes of system inactivity the pet can settle to sleep.
+- **Boutique** lets you try a piece on the live pet before buying. Use **Outfits** to try and dye body garments, from knitwear to embroidered cloaks. Headwear, neckwear and other accessories equip separately. Its card mirrors the pet even when it crawls behind the dock. Switch tabs or leave the dock to clear the preview. Buy with earned coins and choose Equip. Use My collection to remove or swap an item. No payment service is used.
 - **DNA** shows ten traits, generation, age and rarity. Traits come from a saved random seed and guide the choice of existing gestures. Rarity measures how unusual the combined trait extremes are. Reset costs 3,000 coins and requires two confirmations. The old personality is lost.
 - Choose **Edit** or press **E** when focused. Use **Items** to buy furniture and **Build** to change placed items. Confirm saves fractional screen positions, Cancel discards changes and Done exits. Undo and Redo are available while editing. **Escape** closes an unpinned dock.
 
@@ -38,7 +38,7 @@ When moving a profile, quit the app and copy `sloth-save.json`, `sloth-save.json
 
 Use **Items** to place a sun patch, toy or branch. The patch and branch stay mounted. Loose objects fall, slide and stack using their rotated bounding boxes. Put a patch near the sloth's current path to see it bask. A weekly visit from an isolated branch uses a temporary vine. One simulated week is 84 minutes of active app time. Travel and sleep can delay a visit.
 
-Press **D** with the overlay focused or choose **Debug: surfaces** in the tray. The arrow points down with gravity. The label shows support, activity, decision reason, six drives, travel speed in CSS pixels per second, head roll and joint angles. Green marks locate actual contacts. The head check uses the world-space face axis and a 30° tolerance. Forced transfers have separate speed and acceleration limits.
+Press **D** with the overlay focused or choose **Debug: surfaces** in the tray. The arrow points down with gravity. The label shows support, activity, decision reason, six drives, travel speed in CSS pixels per second, head roll and joint angles. Green marks locate actual contacts. Head angle is measured in screen coordinates. The head and its accessories rotate with the body on walls and inverted surfaces. Forced transfers have separate speed and acceleration limits.
 
 ### Tuning
 
@@ -71,3 +71,7 @@ library. On macOS the watcher requests neither screen recording nor
 Accessibility permission for window titles or URLs. If an OS policy blocks
 enumeration or the optional library is unavailable, desktop patrol and the
 debug window still work. Wayland does not expose other apps' windows.
+
+## Browser preview
+
+Build with `node tools/build-preview.js` and serve `build/preview` with any local static web server. Use **Branch**, **Ground** and **Pick up** to compare poses. The care and wardrobe controls in this preview use a temporary profile.
