@@ -21,7 +21,7 @@ The Electron check has a repo entry point after `npm ci`. Run `npx electron tool
 
 The care tests simulate an eight-hour workday for all four temperaments, 90 days of absence in each weather preset, a weekend away, the active-time clock after the coin cap and the full rotation of optional care moments. They check self-care after four hours, no duplicate charges or rewards, pet-only dye unlocks, legacy profile migration and comfort brushing during sleep. Regression tests also exercise exports with a large Sanctuary, the newest checkpoint winning over a stale snapshot, and a delayed note arriving after a profile switch.
 
-The isolated X11 session sometimes reported an unavailable window list. The separate shared desktop returned live X11 windows. The test harness used the Electron binary directly with a temporary profile and software graphics.
+The isolated X11 session sometimes reported an unavailable window list. The separate shared desktop returned live X11 windows. A virtual XRandR test passed resizing the overlay and canvas, adding a second monitor, moving the sloth there through the tray, and returning to the primary display on disconnect. The test harness used the Electron binary directly with a temporary profile and software graphics.
 
 ## Performance
 

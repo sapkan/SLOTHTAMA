@@ -13,18 +13,38 @@ async function check() {
     page.on('console',message=>{if(message.type()==='error') errors.push(message.text());});
     await page.goto(process.env.PREVIEW_URL || 'http://127.0.0.1:3000/');
     await page.getByRole('button',{name:/Brush A stray leaf/}).waitFor();
-    const sample=()=>page.locator('#animal').evaluate(canvas=>
-      canvas.getContext('2d').getImageData(canvas.width/2,canvas.height/2,1,1).data.some(Boolean)
-    );
-    await page.waitForFunction(async()=>document.querySelector('#animal').width>400);
-    assert.equal(await sample(),true);
+    async function tapSloth() {
+      // Find an opaque part of the torso below the branch. Its exact
+      // position varies with the viewport, startup timing and gait.
+      const painted=await page.waitForFunction(()=>{
+        const canvas=document.querySelector('#animal');
+        const box=canvas.getBoundingClientRect();
+        const {width,height}=canvas;
+        const start=Math.floor(height*.44);
+        const rows=Math.floor(height*.27);
+        const {data}=canvas.getContext('2d').getImageData(0,start,width,rows);
+        let best;
+        for(let y=4;y<rows-4;y+=4) {
+          let run=0;
+          for(let x=0;x<width;x+=4) {
+            run=data[(y*width+x)*4+3]>235 ? run+4 : 0;
+            if(run>=36 && run>(best?.run || 0)) best={x:x-run/2,y:y+start,run};
+          }
+        }
+        if(!best) return false;
+        return {x:box.x+best.x*box.width/width,y:box.y+best.y*box.height/height};
+      });
+      const {x,y}=await painted.jsonValue();
+      await painted.dispose();
+      await page.mouse.click(x,y);
+    }
     const tap=name=>page.getByRole('button',{name,exact:typeof name==='string'}).click();
     assert.equal(await page.locator('#health').textContent(),'Bond 0');
     await tap('Pet');
     await tap('Feed');
     assert.equal(await page.locator('#health').textContent(),'Bond 1');
     await tap(/Brush A stray leaf/);
-    await page.locator('#animal').click();
+    await tapSloth();
     assert.equal(await page.locator('#health').textContent(),'Bond 2');
     await tap(/Washcloth A muddy spot/);
     await tap('Groom');
@@ -33,7 +53,7 @@ async function check() {
     await page.getByRole('button',{name:'Offer a sip',exact:true}).press('Enter');
     assert.equal(await page.locator('#health').textContent(),'Bond 4');
     await tap(/Medicine Sniffles/);
-    await page.locator('#animal').click();
+    await tapSloth();
     await page.waitForFunction(()=>document.querySelector('#health').textContent==='Recovering');
     await page.getByRole('button',{name:'Wardrobe'}).click();
     await page.getByRole('button',{name:/Moss pullover/}).click();
