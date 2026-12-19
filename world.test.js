@@ -94,10 +94,11 @@ test('20,000 seeded ticks bound transfers, gravity, turn rate, grip and head mot
 });
 
 test('fixed-step state agrees across frame rates, sleep and wake on the floor keep the face upright',()=>{
-  const save=initialSave(1);
+  const save=initialSave(1,{dna:{seed:'00112233445566778899aabbccddeeff',born:1}});
   save.stats.energy=6;
   const outcomes=[24,60].map(fps=>{
     const world=F.createWorld({area,save,random:seeded(10)});
+    world.signal('nap');
     let sleep=false, awake=false;
     for(let i=0;i<35*fps;i++) {
       if (i===23*fps) world.signal('pet');

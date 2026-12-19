@@ -24,6 +24,7 @@
     let dirty = [];
     let elapsed = 0;
     let lastActivity;
+    let renderCost=0;
 
     function resizeCanvas() {
       if (!layout?.active) return;
@@ -219,6 +220,11 @@
     function frame() {
       if (!layout.active) return;
       const now = performance.now();
+      if (typeof document!=='undefined' && document.hidden) {
+        previous=now;
+        frameTimer=setTimeout(frame,250);
+        return;
+      }
       const seconds = (now-previous)/1000;
       previous = now;
       animation = world.advance(seconds, { cursor, obstacles, save:getSave(), items:getItems?.(),
@@ -255,7 +261,11 @@
       }
       draw(view);
       const settled = pose.activity === 'sleep' && pose?.curl >= .999 && view.mode !== 'WINDOW' && !held;
-      frameTimer = setTimeout(frame, settled ? 160 : FRAME_MS);
+      const cost=performance.now()-now;
+      renderCost+=.08*(cost-renderCost);
+      const interval=settled ? 160 : renderCost>11 || motionPreference?.matches || reduceMotion?.() ?
+        FRAME_MS : FRAME_MS/2;
+      frameTimer = setTimeout(frame,Math.max(1,interval-cost));
     }
 
     function localPoint(event) {

@@ -23,7 +23,8 @@ test('commits valid actions, detaches snapshots, and reloads inventory', t => {
   assert.equal(placement.ok, true);
   assert.match(placement.save.placed[0].id, /^[\da-f-]{36}$/);
   assert.deepEqual(openSave(file, options).get(), placement.save);
-  assert.deepEqual(fs.readdirSync(path.dirname(file)), ['sloth-save.json', 'sloth-save.json.bak', 'sloth-save.json.key']);
+  assert.ok(fs.existsSync(file+'.journal'));
+  assert.ok(fs.existsSync(file+'.current'));
 });
 
 test('startup and invalid requests preserve the saved bytes, and flush updates time', t => {
@@ -41,16 +42,16 @@ test('startup and invalid requests preserve the saved bytes, and flush updates t
   });
   assert.equal(fs.readFileSync(file, 'utf8'), original);
   reopened.flush();
-  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).updatedAt, now);
+  assert.equal(openSave(file,{now:clock}).get().lastSimTimestamp,now);
 });
 
-test('recovers an unreadable JSON save when a valid action is recorded', t => {
-  const file = testFile(t);
-  fs.writeFileSync(file, '{bad json');
-  const restored = openSave(file, { now: 50 });
-  assert.ok(fs.readdirSync(path.dirname(file)).some(f => f.includes('.rejected-')));
-  assert.equal(restored.dispatch({ type: 'pet' }).ok, true);
-  assert.deepEqual(openSave(file, { now: 50 }).get(), restored.get());
+test('unreadable saves remain in read-only recovery without replacement',t=>{
+  const file=testFile(t);
+  fs.writeFileSync(file,'{bad json');
+  const restored=openSave(file,{now:50});
+  assert.equal(restored.status().readOnly,true);
+  assert.equal(restored.dispatch({type:'pet'}).ok,false);
+  assert.equal(fs.readFileSync(file,'utf8'),'{bad json');
 });
 
 test('v1 saves upgrade on first open and preserve wardrobe and rotation across restarts', t => {
@@ -71,9 +72,10 @@ test('v1 saves upgrade on first open and preserve wardrobe and rotation across r
   };
   fs.writeFileSync(file, JSON.stringify(legacy));
   const store = openSave(file, options);
-  const { dna, economy, ...rest } = store.get();
+  const { dna, economy, lastSimTimestamp, ...rest } = store.get();
   assert.deepEqual(rest, { ...legacy, equipped: {}, wellness: require('./wellness').normalize(), dye: 'Original',
-    settings: require('./behavior').defaultSettings, preferences: 10 });
+    settings: require('./behavior').defaultSettings, preferences: dna.quirks });
+  assert.equal(lastSimTimestamp,10);
   assert.deepEqual(openSave(file, options).get().dna, dna);
   assert.equal(economy.checkins, 0);
   for (const itemId of ['felt-hat', 'knit-scarf']) {
@@ -96,19 +98,17 @@ test('v1 saves upgrade on first open and preserve wardrobe and rotation across r
   assert.deepEqual(openSave(file, options).get(), returned.save);
 });
 
-test('edited wallet and stripped signatures restore the verified mirror', t => {
-  const file = testFile(t);
-  const store = openSave(file, { now: 1 });
-  const expected = store.dispatch({ type: 'pet' }).save;
-  const modified = JSON.parse(fs.readFileSync(file));
-  modified.stats.coins = 999999;
-  fs.writeFileSync(file, JSON.stringify(modified));
-  assert.deepEqual(openSave(file, { now: 1 }).get(), expected);
-  delete modified.checksum;
-  delete modified.dna;
-  delete modified.economy;
-  fs.writeFileSync(file, JSON.stringify(modified));
-  assert.deepEqual(openSave(file, { now: 1 }).get(), expected);
+test('a corrupted journal entry recovers from the verified snapshot',t=>{
+  const file=testFile(t);
+  const store=openSave(file,{now:1});
+  store.dispatch({type:'pet'});
+  const expected=store.flush();
+  const folder=file+'.journal';
+  const last=path.join(folder,fs.readdirSync(folder).sort().at(-1));
+  const modified=JSON.parse(fs.readFileSync(last));
+  modified.state.stats.coins=999999;
+  fs.writeFileSync(last,JSON.stringify(modified));
+  assert.deepEqual(openSave(file,{now:1}).get(),expected);
 });
 
 test('only main presence earns passive income, with fractions surviving restart', t => {

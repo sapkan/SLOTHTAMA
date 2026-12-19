@@ -78,3 +78,38 @@
 @media (prefers-reduced-motion:reduce) {
   #pet-ui .care-actions button, #pet-ui #dna-panel button {transition:none; transform:none!important;}
 }
+
+#save-status {
+  color:#46695a;
+  margin:0 16px 6px;
+  font-size:12px;
+  min-height:17px;
+}
+#save-status.problem {color:#8b482a;font-weight:600;}
+#pet-launcher.save-warning::after {
+  content:'';
+  position:absolute;
+  top:0;
+  right:0;
+  background:#c67740;
+  border:2px solid #fff;
+  border-radius:50%;
+  width:9px;
+  height:9px;
+}
+.recovery-card {border-top:1px solid #dce9e2; margin-top:16px;padding-top:12px;}
+.recovery-card h2 {margin:0 0 8px;font-size:15px;}
+.sloth-name {font-size:18px;font-weight:650;}
+.certificate-id {overflow-wrap:anywhere;font-size:11px;color:#49675c;}
+.recovery-card form {display:flex;align-items:flex-end;gap:7px;margin:8px 0;}
+.recovery-card form label {flex:1;min-width:0;}
+.recovery-card input {display:block;min-height:38px;box-sizing:border-box;width:100%;border:1px solid #dce9e2;border-radius:7px;padding:6px;font:inherit;}
+#pet-ui .recovery-card button {width:auto;padding:7px 9px;background:#fff;font-size:12px;}
+.recovery-card details {margin:8px 0;padding:8px;background:#edf6f0;border-radius:8px;}
+.recovery-card summary {cursor:pointer;min-height:30px;align-content:center;}
+.recovery-code canvas {display:block;margin:6px auto;}
+.recovery-code code {overflow-wrap:anywhere;}
+.backup-buttons {display:flex;flex-wrap:wrap;gap:6px;}
+.backup-reminder {margin-top:9px;padding:7px;border-radius:8px;background:#fff5df;}
+#dna-panel.recovery-only > :not(.recovery-card) {display:none;}
+#dna-panel.recovery-only .recovery-card {border:0;margin:0;padding:0;}

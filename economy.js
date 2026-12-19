@@ -1,4 +1,5 @@
-const { randomBytes, createHash } = require('node:crypto');
+const identity = require('./identity');
+const { createHash } = require('node:crypto');
 
 const TRAITS = ['calmness', 'grumpiness', 'sleepiness', 'boujee', 'clumsiness',
   'affection', 'curiosity', 'stubbornness', 'playfulness', 'charisma'];
@@ -31,10 +32,14 @@ function percentiles() {
 const scores = percentiles();
 
 function profile(now, previous) {
-  const restoring = typeof previous?.seed === 'string' && /^[a-f0-9]{64}$/.test(previous.seed);
-  const seed = restoring ? previous.seed : randomBytes(32).toString('hex');
+  const restoring = typeof previous?.seed === 'string' && /^(?:[a-f0-9]{32}|[a-f0-9]{64})$/.test(previous.seed);
+  const seed = restoring ? previous.seed : identity.newSeed();
   const born = restoring && Number.isSafeInteger(previous.born) && previous.born >= 0 ? previous.born : now;
   const generation = Number.isSafeInteger(previous?.generation) && previous.generation > 0 ? previous.generation : 1;
+  if (restoring && previous.generatorVersion===1 && typeof previous.name==='string' &&
+      TRAITS.every(key=>Number.isInteger(previous.traits?.[key]) && previous.traits[key]>=0 && previous.traits[key]<=100)) {
+    return structuredClone(previous);
+  }
   const traits = {};
   let sum = 0;
   for (const key of TRAITS) {
@@ -48,7 +53,7 @@ function profile(now, previous) {
   }
   const score = scores[sum];
   const tier = score >= 99 ? 'Mythic' : score >= 95 ? 'Epic' : score >= 75 ? 'Rare' : 'Common';
-  return { seed, traits, score, tier, born, generation };
+  return { ...identity.generate(seed,born), seed, traits, score, tier, born, generation };
 }
 
 function ledger(raw) {
@@ -90,9 +95,12 @@ function care(next) {
 function rebirth(next, action) {
   if (action.seed !== next.dna.seed || action.confirmed !== true) throw new Error('Confirm the current DNA reset.');
   if (next.stats.coins < RESET_PRICE) throw new Error('DNA reset costs 3,000 coins.');
+  const archived=structuredClone(next);
+  delete archived.sanctuary;
+  next.sanctuary=[...(next.sanctuary || []),archived];
   next.stats.coins -= RESET_PRICE;
   next.dna = profile(next.updatedAt, { generation: next.dna.generation + 1 });
-  next.preferences = parseInt(next.dna.seed[0], 16);
+  next.preferences = next.dna.quirks;
 }
 
 module.exports = { profile, ledger, rollover, presence, care, rebirth };

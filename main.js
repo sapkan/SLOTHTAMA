@@ -1,5 +1,5 @@
 const { powerMonitor, app, BrowserWindow, dialog, Menu, nativeImage, screen, Tray, ipcMain } = require('electron');
-const { existsSync, readFileSync } = require('node:fs');
+const { existsSync, readFileSync, statSync } = require('node:fs');
 const path = require('node:path');
 const { SAVE_TICK_MS, PATROL_RECT } = require('./config');
 const { startWindowWatcher } = require('./windowWatcher');
@@ -7,7 +7,8 @@ const { clipPose } = require('./pose');
 const { sanitizeClips } = require('./clips');
 const { clipRegions, layoutFor, windowBoundsFor } = require('./display');
 const { isLoginEnabled, setLoginEnabled } = require('./login');
-const { openSave } = require('./save');
+const { openSave, readBundle, writeAtomic } = require('./save');
+const { recoveryCode } = require('./identity');
 const items = require('./items.json');
 
 const APP_NAME = 'Sloth Desktop Pet';
@@ -137,6 +138,7 @@ function showPet() {
 }
 
 function hidePet() {
+  flushSave();
   hidden = true;
   for (const overlay of overlays.values()) {
     overlay.pendingTab = null;
@@ -188,7 +190,7 @@ function createOverlay(display) {
     sendLayout(overlay);
   });
   win.on('focus', () => sendObstacles());
-  win.on('blur', () => sendObstacles());
+  win.on('blur', () => { sendObstacles(); flushSave(); });
   win.on('move', () => sendLayout(overlay));
   win.on('resize', () => sendLayout(overlay));
   win.on('close', (event) => {
@@ -205,6 +207,23 @@ function createOverlay(display) {
   });
   win.webContents.on('will-navigate', (event) => event.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  let crashes=[];
+  win.webContents.on('render-process-gone',(_event,details)=>{
+    if(quitting || win.isDestroyed() || details.reason==='clean-exit') return;
+    overlay.ready=false;
+    clearInput(overlay);
+    flushSave(true);
+    const at=Date.now();
+    crashes=crashes.filter(time=>at-time<60000);
+    crashes.push(at);
+    if(crashes.length<=2) {
+      setTimeout(()=>{if(!quitting && !win.isDestroyed()) win.webContents.reload();},700);
+    } else {
+      void dialog.showMessageBox({type:'warning',title:'Sloth desktop pet',
+        message:'The desktop view could not recover.',
+        detail:'Your saved sloth is on disk. Reopen the app to try again.'});
+    }
+  });
   win.webContents.on('did-start-loading', () => {
     overlay.ready = false;
     overlay.layoutKey = undefined;
@@ -272,9 +291,22 @@ function broadcastSave(save) {
   }
 }
 
+function publishSaveStatus() {
+  const status=store.status();
+  for (const overlay of overlays.values()) {
+    if(overlay.ready && !overlay.win.isDestroyed()) overlay.win.webContents.send('pet:save-status',status);
+  }
+}
+function flushSave(force=false) {
+  if (!store || store.status().readOnly) return;
+  if (!force && !store.status().issue && Date.now()-store.status().lastSaved<5000) return;
+  try { broadcastSave(store.flush()); } catch {}
+  publishSaveStatus();
+}
 function dispatch(action) {
   const result = store.dispatch(action);
   if (result.ok) broadcastSave(result.save);
+  publishSaveStatus();
   return result;
 }
 
@@ -306,6 +338,54 @@ function registerIpc() {
       setShape(overlay, clipRegions(rectangles, overlay.win.getContentBounds()));
     }
   });
+  ipcMain.on('pet:flush',event=>{ if(ownedOverlay(event)) flushSave(); });
+  ipcMain.handle('pet:certificate',(event)=>{
+    if(!activeOverlay(event) || store.status().readOnly) return null;
+    return recoveryCode(store.get().dna);
+  });
+  ipcMain.handle('pet:recovery',async(event,request)=>{
+    if(!activeOverlay(event)) return {error:'Open controls on your active display.'};
+    try {
+      if(request?.type==='export') {
+        const {canceled,filePath}=await dialog.showSaveDialog({
+          title:'Download my sloth',defaultPath:'SLOTHTAMA.sloth',filters:[{name:'Sloth backup',extensions:['sloth']}],
+        });
+        if(canceled) return {};
+        writeAtomic(filePath,JSON.parse(store.bundle()));
+        return {exported:true};
+      }
+      if(request?.type==='import') {
+        const {filePaths,canceled}=await dialog.showOpenDialog({
+          title:'Choose a sloth backup',properties:['openFile'],filters:[{name:'Sloth backup',extensions:['sloth']}],
+        });
+        if(canceled) return {};
+        if(statSync(filePaths[0]).size>8*1024*1024) throw Error('This sloth file is too large.');
+        const {state}=readBundle(readFileSync(filePaths[0],'utf8'));
+        const days=Math.max(0,Math.floor((Date.now()-state.dna.createdAt)/86400000));
+        const choice=await dialog.showMessageBox({
+          type:'question',title:'Preview sloth backup',message:'Meet '+state.dna.name,
+          detail:days+' days together · '+state.stats.coins+' coins. The current sloth is backed up before switching.',
+          buttons:['Cancel','Restore backup'],defaultId:0,cancelId:0,
+        });
+        if(choice.response!==1) return {};
+        broadcastSave(store.importState(state));
+        publishSaveStatus();
+        return {restored:true};
+      }
+      if(request?.type==='identity') {
+        const choice=await dialog.showMessageBox({
+          type:'question',title:'Restore a sloth’s identity',message:'Restore from Recovery Code?',
+          detail:'This restores the original name, traits and appearance. Inventory, coins, bond and care history require a full backup.',
+          buttons:['Cancel','Restore identity'],defaultId:0,cancelId:0,
+        });
+        if(choice.response!==1) return {};
+        broadcastSave(store.restoreIdentity(request.code));
+        publishSaveStatus();
+        return {restored:true};
+      }
+    } catch(error) { return {error:error.message}; }
+    return {};
+  });
   ipcMain.handle('pet:get-data', (event) => {
     if (!ownedOverlay(event)) throw new Error('Unknown sloth overlay.');
     const sounds={};
@@ -313,7 +393,7 @@ function registerIpc() {
       const file='assets/audio/'+name+'.wav';
       if(existsSync(path.join(__dirname,file))) sounds[name]=file;
     }
-    return { save: store.get(), items, clips, sounds };
+    return { save: store.get(), status:store.status(), items, clips, sounds };
   });
   ipcMain.handle('pet:dispatch', (event, action) => {
     if (!ownedOverlay(event)) throw new Error('Unknown sloth overlay.');
@@ -396,7 +476,7 @@ if (!app.requestSingleInstanceLock()) {
     clearInterval(saveTimer);
     stopWatcher?.();
     try {
-      store?.flush();
+      flushSave(true);
     } catch (error) {
       console.error('Could not save sloth state:', error);
     }
@@ -427,8 +507,9 @@ if (!app.requestSingleInstanceLock()) {
         try {
           const next=store.presence(seconds);
           if(next) broadcastSave(next);
+          publishSaveStatus();
         } catch (error) {
-          console.error('Could not save companion time',error);
+          publishSaveStatus();
         }
       }
     },15000);
@@ -457,10 +538,8 @@ if (!app.requestSingleInstanceLock()) {
       windows = next;
       sendObstacles();
     } });
-    saveTimer = setInterval(() => {
-      const result = dispatch({ type: 'tick' });
-      if (!result.ok) console.warn('Could not update sloth state:', result.error);
-    }, SAVE_TICK_MS);
+    saveTimer = setInterval(()=>flushSave(true), Math.min(30000,SAVE_TICK_MS));
+    powerMonitor.on('suspend',()=>flushSave(true));
   }).catch((error) => {
     console.error('Could not start Sloth Desktop Pet:', error);
     app.exit(1);

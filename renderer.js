@@ -13,7 +13,8 @@
   let brain;
   let hud;
   let shop;
-  let save;
+  let save, saveStatus, recovery;
+  let pendingNotes, notesTimer;
   let layout;
   let pointer;
   let slothRect;
@@ -243,6 +244,7 @@
   function setTab(tab) {
     if (tab!=='care') care?.cancel();
     if (tab!=='dna') dialog()?.querySelector('.dna-cancel')?.click();
+    if (saveStatus?.readOnly) tab='dna';
     if (tab==='shop') tab='boutique';
     if(tab!=='boutique') boutique?.clear();
     more(tabs.indexOf(tab)>=3);
@@ -272,6 +274,9 @@
 
   function syncState() {
     if (save) {
+      const savedNotes=save.notes ?? localStorage.getItem('sloth-notes') ?? '';
+      if (pendingNotes===undefined && $('notes')!==document.activeElement) $('notes').value=savedNotes;
+      recovery?.update(save,saveStatus);
       hud?.update(save);
       care?.update(save);
       boutique?.update(save);
@@ -295,7 +300,8 @@
       shop?.setEditMode(false);
     }
     syncState();
-    if (changed) brain?.setLayout(next);
+    if (changed) brain?.setLayout(saveStatus?.readOnly ? {...next,active:false} : next);
+    if (next.active && saveStatus?.readOnly) showSaveStatus(saveStatus);
   }
 
   let audio;
@@ -363,8 +369,28 @@
     queueRegions();
   });
   hint.addEventListener('click',dismissHint);
-  $('notes').value=localStorage.getItem('sloth-notes') || '';
-  $('notes').addEventListener('input',()=>localStorage.setItem('sloth-notes',$('notes').value));
+  async function saveNotes() {
+    clearTimeout(notesTimer);
+    if(pendingNotes===undefined || saveStatus?.readOnly) return;
+    const draft=pendingNotes;
+    const result=await dispatch({type:'notes',text:draft});
+    if(result.ok && pendingNotes===draft) {
+      pendingNotes=undefined;
+      localStorage.removeItem('sloth-notes');
+    }
+  }
+  $('notes').addEventListener('input',()=>{
+    pendingNotes=$('notes').value;
+    clearTimeout(notesTimer);
+    notesTimer=setTimeout(saveNotes,450);
+  });
+  function flushLifecycle() {
+    void saveNotes();
+    petHost.flush();
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden) flushLifecycle();});
+  window.addEventListener('pagehide',flushLifecycle);
+  window.addEventListener('blur',flushLifecycle);
   function more(open) {
     panel.classList.toggle('expanded',open);
     $('more').setAttribute('aria-expanded',String(open));
@@ -424,7 +450,7 @@
     queueRegions();
   }
   function toggleEdit() {
-    if(!layout?.active || !shop) return;
+    if(!layout?.active || !shop || saveStatus?.readOnly) return;
     if(shop.isEditing()) return finishEdit();
     shop.setEditMode(true);
     setTab(save.placed.length ? 'build' : 'items');
@@ -508,7 +534,33 @@
     brain?.setDebug(next.surfaces);
     queueRegions();
   });
-  petHost.onState((next) => { save = next; syncState(); });
+  function showSaveStatus(status) {
+    const recovered=saveStatus?.readOnly && !status.readOnly;
+    saveStatus=status;
+    const away=status.away;
+    const text=status.issue || (away && !sessionStorage.getItem('sloth-away-seen') ?
+      'While you were away · '+away.minutes+' min'+(away.hunger?' · A little hungrier':'') :
+      status.lastSaved ? 'Saved just now' : 'Preparing save…');
+    const label=$('save-status');
+    if(label.textContent!==text) label.textContent=text;
+    label.classList.toggle('problem',!!status.issue);
+    launcher.classList.toggle('save-warning',!!status.issue);
+    if(recovered && layout?.active) brain?.setLayout(layout);
+    if(status.readOnly && layout?.active) {
+      setTab('dna');
+      requestControls('show');
+    }
+    $('dna-panel').classList.toggle('recovery-only',status.readOnly);
+    editButton.disabled=status.readOnly;
+    recovery?.update(save,status);
+  }
+  launcher.addEventListener('click',()=>sessionStorage.setItem('sloth-away-seen','1'));
+  petHost.onSaveStatus(showSaveStatus);
+  petHost.onState((next) => {
+    if(save && save.dna.slothId!==next.dna.slothId) brain?.adopt(next);
+    save=next;
+    syncState();
+  });
   petHost.onOpenTab(tab => {
     setTab(tab);
     requestControls('show');
@@ -556,6 +608,8 @@
       const {x,y,width,height}=slothRect;
       return event.clientX>=x && event.clientX<x+width && event.clientY>=y && event.clientY<y+height;
     },capture=>{held=capture;queueRegions();});
+    recovery=SlothRecovery.create($('dna-panel'),dispatch);
+    showSaveStatus(data.status);
     boutique=SlothBoutique.create({root:$('boutique-panel'),items:data.items,dispatch,preview:item=>{preview=item;mirror.remove();}});
     hud = SlothHud.createHud({ root: $('stats-panel'), dispatch });
     shop = SlothShop.createShop({
@@ -601,7 +655,7 @@
     brain.setObstacles(obstacles);
     brain.setDebug(Boolean(debug.surfaces));
     syncState();
-    if (layout) brain.setLayout(layout);
+    if (layout) brain.setLayout(saveStatus?.readOnly ? {...layout,active:false} : layout);
   }).catch((error) => {
     console.error('Could not load sloth controls:', error);
     $('stats-panel').textContent = 'Could not load sloth controls.';

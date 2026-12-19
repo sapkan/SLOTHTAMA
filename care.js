@@ -195,7 +195,7 @@
       <button class="dna-reset">Reset Sloth DNA · 3,000 coins</button>
       <div role="dialog" aria-labelledby="rebirth-title" hidden>
         <strong id="rebirth-title">Reset Sloth DNA?</strong>
-        <p>Your current personality traits will be permanently lost. A new roll costs 3,000 coins and may be less rare.</p>
+        <p>Your current sloth moves to the Sanctuary and can be restored anytime. A new sloth costs 3,000 coins.</p>
         <p role="status"></p>
         <button class="dna-cancel">Keep this DNA</button>
         <button class="dna-confirm">Continue</button>
@@ -233,7 +233,7 @@
     confirm.onclick = async () => {
       if (!resetSeed) {
         resetSeed = current.dna.seed;
-        status.textContent = 'Final confirmation. This cannot be undone.';
+        status.textContent = 'Confirm adoption and send your current sloth to the Sanctuary.';
         confirm.textContent = 'Spend 3,000 coins and reset';
         cancel.focus();
         return;

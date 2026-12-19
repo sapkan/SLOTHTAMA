@@ -14,10 +14,11 @@
   }
 
   function initialSave(now, raw) {
+    const dna=economy.profile(now,raw?.dna);
     return {
       version: 1,
       updatedAt: now,
-      dna: economy.profile(now, raw?.dna),
+      dna,
       economy: economy.ledger(raw?.economy),
       wellness: wellness.normalize(raw?.wellness),
       dye: 'Original',
@@ -28,7 +29,7 @@
         coins: config.START_COINS,
       },
       settings: { ...defaultSettings },
-      preferences: now & 15,
+      preferences: dna.quirks,
       inventory: {},
       equipped: {},
       placed: [],
@@ -63,16 +64,22 @@
   }
 
   function normalizeSave(raw, now, items = []) {
-    if (raw?.version !== 1) return initialSave(now);
-    const save = initialSave(now, raw);
+    if (raw?.version !== 1) {
+      const save=initialSave(now);
+      save.preferences=save.dna.quirks;
+      return save;
+    }
+    const save = { ...raw, ...initialSave(now, raw) };
 
     if (wellness.colors.some(c=>c.name===raw.dye && c.unlock<=save.wellness.bond)) save.dye=raw.dye;
+    save.preferences=save.dna.quirks;
     if (Number.isFinite(raw.updatedAt) && raw.updatedAt >= 0) save.updatedAt = raw.updatedAt;
     for (const key of ['energy', 'hunger', 'affection']) {
       save.stats[key] = percentage(raw.stats?.[key], save.stats[key]);
     }
     if (Number.isInteger(raw.preferences) && raw.preferences >= 0 && raw.preferences < 16) {
       save.preferences = raw.preferences;
+      if (!raw.dna?.generatorVersion) save.dna.quirks=raw.preferences;
     }
     for (const key of Object.keys(defaultSettings)) {
       if (validSetting(key,raw.settings?.[key])) save.settings[key] = raw.settings[key];
@@ -120,7 +127,7 @@
     economy.rollover(next, now);
     wellness.advance(next.wellness, start, now, next.settings.weather);
     next.updatedAt = now;
-    next.stats.energy = percentage(save.stats.energy - hours * config.ENERGY_PER_HOUR);
+    next.stats.energy = percentage(Math.max(Math.min(25,save.stats.energy),save.stats.energy - hours * config.ENERGY_PER_HOUR));
     const appetite = presets[next.settings.personality].appetite;
     next.stats.hunger = percentage(save.stats.hunger + hours * config.HUNGER_PER_HOUR * (.75 + .5 * appetite));
     return next;
@@ -170,6 +177,26 @@
       case 'rebirth':
         economy.rebirth(next, action);
         return next;
+      case 'notes':
+        if (typeof action.text!=='string' || action.text.length>3000) throw Error('Notes can have up to 3,000 characters.');
+        next.notes=action.text;
+        return next;
+      case 'rename':
+        if (typeof action.name!=='string' || !action.name.trim() || action.name.trim().length>36) {
+          throw Error('Choose a name from 1 to 36 characters.');
+        }
+        next.dna.name=action.name.trim();
+        return next;
+      case 'sanctuary-restore': {
+        const archive=Array.isArray(next.sanctuary) ? next.sanctuary : [];
+        const index=archive.findIndex(entry=>entry.dna?.slothId===action.id);
+        if(index<0 || action.confirmed!==true) throw Error('Choose a sloth from the Sanctuary.');
+        const current={...next};
+        delete current.sanctuary;
+        const restored=normalizeSave(archive[index],next.updatedAt,items);
+        return {...restored,updatedAt:next.updatedAt,
+          sanctuary:[...archive.filter((_,i)=>i!==index),current]};
+      }
       case 'nap':
         next.stats.energy = percentage(next.stats.energy + 10);
         economy.care(next);
