@@ -11,6 +11,7 @@ function pet(personality, options = {}) {
     return seed / 2**32;
   }
   const save = initialSave(123);
+  delete save.dna; // Legacy temperament fixture.
   save.settings = {...defaultSettings, personality, ...options};
   return createBehavior({save,random});
 }
@@ -79,6 +80,7 @@ test('different first-minute reactions, soft attention reach and quiet optional 
 
 test('mid-meal sleepiness follows a sequence, then petting wakes the sloth gently', () => {
   const save = initialSave(0);
+  delete save.dna;
   save.stats.energy = 22;
   const animal = createBehavior({save});
   animal.signal('feed');
@@ -151,4 +153,41 @@ test('interrupted reaches pause through turns and grabs, preserving preferred ha
   assert.ok(animal.step(.1).progress>intent.progress);
   assert.ok(intent.quirks.hold>=2 && intent.quirks.hold<=5);
   assert.equal(intent.quirks.hand,animal.snapshot().quirks.hand);
+});
+
+function seeded(override = {}) {
+  const traits = Object.fromEntries(['calmness','grumpiness','sleepiness','boujee','clumsiness',
+    'affection','curiosity','stubbornness','playfulness','charisma'].map(name=>[name,50]));
+  return { dna:{ seed:'123abc', traits:{ ...traits,...override } } };
+}
+
+test('DNA governs reactions and only a new seed changes personality', () => {
+  const save = seeded({grumpiness:93,boujee:90});
+  const mind = createBehavior({save});
+  mind.signal('approach');
+  assert.equal(mind.step(.1).activity,'shy');
+  mind.signal('feed');
+  assert.equal(mind.step(.1).activity,'sniff');
+  assert.equal(mind.step(6).activity,'feed');
+  const next = seeded({grumpiness:8});
+  assert.equal(mind.step(17,{save:next}).traits.grumpiness,.93);
+  next.dna.seed = 'abc123';
+  mind.signal('approach');
+  assert.equal(mind.step(.1,{save:next}).activity,'happy');
+});
+
+test('idle sleep lasts until presence, voluntary naps respect gentle wake', () => {
+  const mind = createBehavior({save:seeded()});
+  mind.signal('idle');
+  for(let i=0;i<900;i++) mind.step(1);
+  assert.equal(mind.snapshot().activity,'sleep');
+  mind.signal('presence');
+  assert.equal(mind.step(.1).activity,'wake');
+  for(let i=0;i<20;i++) mind.step(1);
+  mind.signal('groom');
+  assert.equal(mind.step(.1).activity,'rake');
+  mind.signal('nap');
+  assert.equal(mind.step(.1).activity,'blink');
+  mind.signal('presence');
+  assert.equal(mind.step(3).activity,'yawn');
 });

@@ -2,8 +2,9 @@
   const config = typeof module === 'object' ? require('./config') : globalThis.SlothConfig;
   const { presets, defaultSettings, weatherOptions } =
     typeof module === 'object' ? require('./behavior') : globalThis.SlothBehavior;
+  const economy = require('./economy');
   const HOUR_MS = 3600000;
-  const WEARABLE_SLOTS = ['hat', 'scarf'];
+  const WEARABLE_SLOTS = ['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura'];
 
   function validSetting(key, value) {
     if (key === 'personality') return typeof value === 'string' && Object.hasOwn(presets,value);
@@ -11,10 +12,12 @@
     return ['sound','weekly','baby'].includes(key) && typeof value === 'boolean';
   }
 
-  function initialSave(now) {
+  function initialSave(now, raw) {
     return {
       version: 1,
       updatedAt: now,
+      dna: economy.profile(now, raw?.dna),
+      economy: economy.ledger(raw?.economy),
       stats: {
         energy: config.START_ENERGY,
         hunger: config.START_HUNGER,
@@ -57,8 +60,8 @@
   }
 
   function normalizeSave(raw, now, items = []) {
-    const save = initialSave(now);
-    if (raw?.version !== 1) return save;
+    if (raw?.version !== 1) return initialSave(now);
+    const save = initialSave(now, raw);
 
     if (Number.isFinite(raw.updatedAt) && raw.updatedAt >= 0) save.updatedAt = raw.updatedAt;
     for (const key of ['energy', 'hunger', 'affection']) {
@@ -94,6 +97,8 @@
   function copySave(save) {
     return {
       ...save,
+      dna: { ...save.dna, traits: { ...save.dna.traits } },
+      economy: { ...save.economy },
       stats: { ...save.stats },
       settings: { ...defaultSettings, ...save.settings },
       inventory: { ...save.inventory },
@@ -107,14 +112,11 @@
     if (!Number.isFinite(now) || now <= save.updatedAt) return next;
     const start = Math.max(save.updatedAt, now - config.OFFLINE_CAP_MS);
     const hours = (now - start) / HOUR_MS;
+    economy.rollover(next, now);
     next.updatedAt = now;
     next.stats.energy = percentage(save.stats.energy - hours * config.ENERGY_PER_HOUR);
     const appetite = presets[next.settings.personality].appetite;
     next.stats.hunger = percentage(save.stats.hunger + hours * config.HUNGER_PER_HOUR * (.75 + .5 * appetite));
-    // Boundaries on a single time axis preserve whole-coin earnings across frequent saves.
-    const coinBucket = time => Math.floor(time / HOUR_MS * config.COINS_PER_HOUR);
-    next.stats.coins = Math.min(Number.MAX_SAFE_INTEGER,
-      save.stats.coins + (coinBucket(now) - coinBucket(start)));
     return next;
   }
 
@@ -148,12 +150,18 @@
   function applyAction(save, action, items, makeId) {
     const next = copySave(save);
     switch (action?.type) {
-      case 'adopt': {
-        const fresh=initialSave(save.updatedAt);
-        next.stats={...fresh.stats,coins:save.stats.coins};
-        next.preferences=(save.preferences+7)%16;
+      case 'rebirth':
+        economy.rebirth(next, action);
         return next;
-      }
+      case 'nap':
+        next.stats.energy = percentage(next.stats.energy + 10);
+        economy.care(next);
+        return next;
+      case 'groom':
+      case 'pet':
+        next.stats.affection = percentage(next.stats.affection + config.PET_AFFECTION);
+        economy.care(next);
+        return next;
       case 'drives':
         if (![action.energy,action.affection].every(validFraction)) throw new Error('Check the sloth drives.');
         next.stats.energy = action.energy*100;
@@ -170,14 +178,12 @@
       }
       case 'tick':
         return next;
-      case 'pet':
-        next.stats.affection = percentage(next.stats.affection + config.PET_AFFECTION);
-        return next;
       case 'feed':
         if (next.stats.hunger === 0) throw new Error('The sloth is already full.');
         if (next.stats.coins < config.FEED_COST) throw new Error('You need more coins to feed the sloth.');
         next.stats.coins -= config.FEED_COST;
         next.stats.hunger = percentage(next.stats.hunger - config.FEED_HUNGER);
+        economy.care(next);
         return next;
       case 'buy': {
         const item = knownItems(items).get(action.itemId);

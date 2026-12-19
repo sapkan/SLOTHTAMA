@@ -6,7 +6,7 @@ const { advance, applyAction, initialSave, normalizeSave } = require('./stats');
 const items = [{ id: 'branch', price: 30 }];
 const HOUR = 3600000;
 
-test('offline catch-up is capped and repeated ticks deliver the same whole coins', () => {
+test('offline catch-up is capped and neither offline time nor ticks mint coins', () => {
   const initial = initialSave(0);
   const capped = advance(initial, config.OFFLINE_CAP_MS + 2 * HOUR);
   const limit = advance(initial, config.OFFLINE_CAP_MS);
@@ -15,7 +15,8 @@ test('offline catch-up is capped and repeated ticks deliver the same whole coins
 
   let ticked = initial;
   for (let now = 30000; now <= HOUR; now += 30000) ticked = advance(ticked, now);
-  assert.equal(ticked.stats.coins, advance(initial, HOUR).stats.coins);
+  assert.equal(ticked.stats.coins, initial.stats.coins);
+  assert.equal(capped.stats.coins, initial.stats.coins);
   assert.ok(Math.abs(ticked.stats.hunger - (config.START_HUNGER + config.HUNGER_PER_HOUR)) < 1e-9);
 });
 
@@ -27,7 +28,7 @@ test('social actions cap affection and feeding charges coins while reducing hung
   assert.equal(initial.stats.affection, 98);
   const fed = applyAction(petted, { type: 'feed' }, items);
   assert.equal(fed.stats.hunger, 0);
-  assert.equal(fed.stats.coins, config.START_COINS - config.FEED_COST);
+  assert.equal(fed.stats.coins, config.START_COINS + 15 - config.FEED_COST);
   assert.throws(() => applyAction(fed, { type: 'feed' }, items), /already full/);
 });
 
@@ -154,4 +155,18 @@ test('duplicate purchases are atomic and flipped items round-trip in a v1 save',
   assert.throws(()=>applyAction(next,{...copy,flipped:'yes'},items),/flip/);
   assert.equal(next.stats.coins,30);
   assert.equal(next.placed.length,1);
+});
+
+test('all six wardrobe slots can be worn simultaneously and survive a reload', () => {
+  const slots = ['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura'];
+  const catalog = slots.map(slot => ({ id: 'test-' + slot, slot, price: 1 }));
+  let save = initialSave(0);
+  for (const { id } of catalog) {
+    save = applyAction(save, { type: 'buy', itemId: id }, catalog);
+    save = applyAction(save, { type: 'equip', itemId: id }, catalog);
+  }
+  assert.deepEqual(Object.keys(save.equipped), slots);
+  assert.deepEqual(normalizeSave(save, 100, catalog), save);
+  for (const slot of slots) save = applyAction(save, { type: 'unequip', slot }, catalog);
+  assert.equal(Object.keys(save.inventory).length, 6);
 });

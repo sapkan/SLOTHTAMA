@@ -14,7 +14,7 @@ test('commits valid actions, detaches snapshots, and reloads inventory', t => {
   const file = testFile(t);
   const options = { items: [{ id: 'branch', price: 20 }], now: () => 10 };
   const store = openSave(file, options);
-  assert.equal(fs.existsSync(file), false);
+  assert.deepEqual(openSave(file, options).get().dna, store.get().dna);
   const result = store.dispatch({ type: 'buy', itemId: 'branch' });
   assert.equal(result.ok, true);
   result.save.inventory.branch = 50;
@@ -23,7 +23,7 @@ test('commits valid actions, detaches snapshots, and reloads inventory', t => {
   assert.equal(placement.ok, true);
   assert.match(placement.save.placed[0].id, /^[\da-f-]{36}$/);
   assert.deepEqual(openSave(file, options).get(), placement.save);
-  assert.deepEqual(fs.readdirSync(path.dirname(file)), ['sloth-save.json']);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), ['sloth-save.json', 'sloth-save.json.bak', 'sloth-save.json.key']);
 });
 
 test('startup and invalid requests preserve the saved bytes, and flush updates time', t => {
@@ -48,12 +48,12 @@ test('recovers an unreadable JSON save when a valid action is recorded', t => {
   const file = testFile(t);
   fs.writeFileSync(file, '{bad json');
   const restored = openSave(file, { now: 50 });
-  assert.equal(fs.readFileSync(file, 'utf8'), '{bad json');
+  assert.ok(fs.readdirSync(path.dirname(file)).some(f => f.includes('.rejected-')));
   assert.equal(restored.dispatch({ type: 'pet' }).ok, true);
-  assert.deepEqual(JSON.parse(fs.readFileSync(file, 'utf8')), restored.get());
+  assert.deepEqual(openSave(file, { now: 50 }).get(), restored.get());
 });
 
-test('v1 saves upgrade on first edit and preserve wardrobe and rotation across restarts', t => {
+test('v1 saves upgrade on first open and preserve wardrobe and rotation across restarts', t => {
   const file = testFile(t);
   const options = {
     items: [
@@ -71,9 +71,11 @@ test('v1 saves upgrade on first edit and preserve wardrobe and rotation across r
   };
   fs.writeFileSync(file, JSON.stringify(legacy));
   const store = openSave(file, options);
-  assert.deepEqual(store.get(), { ...legacy, equipped: {},
+  const { dna, economy, ...rest } = store.get();
+  assert.deepEqual(rest, { ...legacy, equipped: {},
     settings: require('./behavior').defaultSettings, preferences: 10 });
-  assert.equal(fs.readFileSync(file, 'utf8'), JSON.stringify(legacy));
+  assert.deepEqual(openSave(file, options).get().dna, dna);
+  assert.equal(economy.checkins, 0);
   for (const itemId of ['felt-hat', 'knit-scarf']) {
     assert.ok(store.dispatch({ type: 'buy', itemId }).ok);
     assert.ok(store.dispatch({ type: 'equip', itemId }).ok);
@@ -92,4 +94,35 @@ test('v1 saves upgrade on first edit and preserve wardrobe and rotation across r
   const returned = reopened.dispatch({ type: 'unequip', slot: 'hat' });
   assert.deepEqual(returned.save.inventory, { branch: 2, 'felt-hat': 1 });
   assert.deepEqual(openSave(file, options).get(), returned.save);
+});
+
+test('edited wallet and stripped signatures restore the verified mirror', t => {
+  const file = testFile(t);
+  const store = openSave(file, { now: 1 });
+  const expected = store.dispatch({ type: 'pet' }).save;
+  const modified = JSON.parse(fs.readFileSync(file));
+  modified.stats.coins = 999999;
+  fs.writeFileSync(file, JSON.stringify(modified));
+  assert.deepEqual(openSave(file, { now: 1 }).get(), expected);
+  delete modified.checksum;
+  delete modified.dna;
+  delete modified.economy;
+  fs.writeFileSync(file, JSON.stringify(modified));
+  assert.deepEqual(openSave(file, { now: 1 }).get(), expected);
+});
+
+test('only main presence earns passive income, with fractions surviving restart', t => {
+  const file = testFile(t);
+  let time = 0;
+  const options = { now: () => time };
+  let store = openSave(file, options);
+  const initial = store.get();
+  assert.equal(store.dispatch({ type: 'presence', seconds: 1800 }).ok, false);
+  time += 1799000;
+  store.presence(1799);
+  time += 7200000;
+  store = openSave(file, options);
+  assert.equal(store.get().stats.coins, initial.stats.coins);
+  time += 1000;
+  assert.equal(store.presence(1).stats.coins, initial.stats.coins + 5);
 });

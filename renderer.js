@@ -7,7 +7,7 @@
   const editButton = $('pet-edit');
   const editBanner = $('edit-banner');
   const controls = $('placement-controls');
-  const tabs = ['home','stats','clothes','items','build','settings'];
+  const tabs = ['care','boutique','dna','home','stats','items','build','settings'];
   const fake = $('debug-window');
 
   let brain;
@@ -34,13 +34,14 @@
     dwellMs:defaults.DWELL_MS,graceMs:defaults.GRACE_MS,fadeMs:defaults.FADE_MS,
     pinned:false,always:false,reduced:false,alerts:false};
   const hint = $('first-hint');
-  const dialog = $('confirm-adopt');
+  let care, boutique, preview;
+  const dialog = () => panel.querySelector('[role="dialog"]:not([hidden]),dialog[open]');
   const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const storageKey = 'sloth-ui-v1';
   try { Object.assign(prefs,JSON.parse(localStorage.getItem(storageKey))); } catch {}
   let deadline, hintTimer, command, blurred = false, touch = false, keyboard = false;
   let uiPressed = false, settingsReady = false, showHint = !localStorage.getItem('sloth-hint-v1');
-  let activeTab = 'home';
+  let activeTab = 'care';
   let fallback;
   function paintBubble() {
     const ctx=$('portrait').getContext('2d');
@@ -84,7 +85,7 @@
     const focused=panel.contains(document.activeElement) &&
       (keyboard || document.activeElement.matches('input,textarea,select,[contenteditable=true]'));
     const state=reveal.update(now,{...prefs,command,touch,blurred,editing,focused,
-      dialog:!dialog.hidden,dragging:!!(uiPressed || shop?.isPlacing()),point:pointer,rects,
+      dialog:!!dialog(),dragging:!!(uiPressed || shop?.isPlacing()),point:pointer,rects,
       center:{x:box.x+box.width/2,y:box.y+box.height/2},width:layout.area.width,height:layout.area.height});
     command=undefined;
     clearTimeout(deadline);
@@ -99,6 +100,7 @@
       launcher.setAttribute('aria-expanded',String(state.shown));
       if(state.shown && !hint.hidden) dismissHint();
       if(!state.shown) {
+        boutique?.clear();
         $('shortcuts').hidden=true;
         $('help').setAttribute('aria-expanded','false');
       }
@@ -238,7 +240,11 @@
   }
 
   function setTab(tab) {
-    if (tab==='shop') tab='items';
+    if (tab!=='dna') dialog()?.querySelector('.dna-cancel')?.click();
+    if (tab==='shop') tab='boutique';
+    if(tab!=='boutique') boutique?.clear();
+    more(tabs.indexOf(tab)>=3);
+    panel.scrollTop=0;
     if (!tabs.includes(tab)) return;
     activeTab=tab;
     panel.dataset.view=tab;
@@ -248,14 +254,14 @@
       button.tabIndex=name===tab ? 0 : -1;
       button.setAttribute('aria-selected',String(name===tab));
     }
-    for (const name of ['home','stats','shop','settings']) $(name+'-panel').hidden=name!==group;
+    for (const name of ['care','boutique','dna','home','stats','shop','settings']) $(name+'-panel').hidden=name!==group;
     $(group+'-panel').setAttribute('aria-labelledby',tab+'-tab');
     queueRegions();
   }
 
   function closePanel() {
     finishEdit();
-    dialog.hidden=true;
+    dialog()?.querySelector('.dna-cancel')?.click();
     uiPressed=false;
     document.activeElement?.blur();
     requestControls('escape');
@@ -264,6 +270,8 @@
   function syncState() {
     if (save) {
       hud?.update(save);
+      care?.update(save);
+      boutique?.update(save);
       if (layout) shop?.update(save, layout);
     }
     queueRegions();
@@ -288,7 +296,7 @@
 
   let audio;
   function whistle() {
-    if (!save?.settings?.sound || !save.settings.baby || !audio) return;
+    if (SlothAudio.muted || !save?.settings?.sound || !save.settings.baby || !audio) return;
     const call = audio.createOscillator();
     const gain = audio.createGain();
     const t = audio.currentTime;
@@ -310,6 +318,12 @@
       }
       const result = await petHost.dispatch(action);
       if (result.ok && action.type === 'pet') brain?.respondToPet(hand);
+      if(result.ok && ['buy','equip','rebirth','pet','feed','nap','groom'].includes(action.type)) {
+        if(['buy','rebirth'].includes(action.type)) SlothAudio.play('purchase');
+        burst();
+        if(action.type==='rebirth') brain?.adopt(result.save);
+        if(['groom','nap'].includes(action.type)) brain?.signal(action.type);
+      }
       if (result.ok && action.type === 'feed') brain?.signal('feed');
       if (result.ok && action.type === 'settings' && action.settings.sound) {
         whistle();
@@ -343,18 +357,41 @@
   hint.addEventListener('click',dismissHint);
   $('notes').value=localStorage.getItem('sloth-notes') || '';
   $('notes').addEventListener('input',()=>localStorage.setItem('sloth-notes',$('notes').value));
-  $('adopt').addEventListener('click',()=>{ dialog.hidden=false; $('adopt-yes').focus(); queueRegions(); });
-  $('adopt-no').addEventListener('click',()=>{ dialog.hidden=true; queueRegions(); });
-  $('adopt-yes').addEventListener('click',async()=>{
-    $('adopt-yes').disabled=true;
-    const result=await dispatch({type:'adopt'});
-    if(result.ok) {
-      brain.adopt(result.save);
-      dialog.hidden=true;
+  function more(open) {
+    panel.classList.toggle('expanded',open);
+    $('more').setAttribute('aria-expanded',String(open));
+  }
+  $('more').onclick=()=> {
+    if (panel.classList.contains('expanded') && tabs.indexOf(activeTab)>2) setTab('care');
+    else more(!panel.classList.contains('expanded'));
+  };
+  function audioState(){
+    $('mute').setAttribute('aria-pressed',String(SlothAudio.muted));
+    $('mute').title=SlothAudio.muted?'Unmute sounds':'Mute sounds';
+    $('mute').setAttribute('aria-label',$('mute').title);
+  }
+  $('mute').onclick=()=>{SlothAudio.toggle();audioState();};
+  audioState();
+  function burst(){
+    if (ui.classList.contains('reduced') || panel.inert) return;
+    for (let i=0;i<7;i++) {
+      const fleck=document.createElement('span');
+      fleck.className='fleck';
+      fleck.textContent=i%2?'✦':'❧';
+      panel.append(fleck);
+      const flight=fleck.animate([{opacity:0,transform:'translate(0,0)'},{opacity:.95,offset:.24},
+        {opacity:0,transform:'translate('+((i-3)*26)+'px,'+(-38-Math.random()*50)+'px) rotate(45deg)'}],
+        {duration:1150,easing:'ease-out'});
+      flight.onfinish=()=>fleck.remove();
     }
-    $('adopt-yes').disabled=false;
-    queueRegions();
+  }
+  ui.addEventListener('pointerover',event=>{
+    const button=event.target.closest('button:enabled');
+    if(button && !button.contains(event.relatedTarget)) SlothAudio.play('hover');
   });
+  ui.addEventListener('click',event=>{
+    if(event.target.closest('button:enabled')) SlothAudio.play(event.target.closest('[role=tab]')?'tab':'tap');
+  },true);
   for(const control of $('ui-settings').querySelectorAll('input')) {
     control.addEventListener('change',()=>{
       const key=control.id;
@@ -371,7 +408,7 @@
     if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
     event.preventDefault();
     const i=tabs.indexOf(activeTab)+(event.key==='ArrowRight'?1:-1);
-    setTab(event.key==='Home' ? 'home' : event.key==='End' ? 'settings' : tabs[(i+tabs.length)%tabs.length]);
+    setTab(event.key==='Home' ? 'care' : event.key==='End' ? 'settings' : tabs[(i+tabs.length)%tabs.length]);
     $(activeTab+'-tab').focus();
   });
   function finishEdit() {
@@ -393,7 +430,8 @@
     if(event.key==='Escape') {
       event.preventDefault();
       event.stopPropagation();
-      closePanel();
+      if(dialog()) dialog().querySelector('.dna-cancel')?.click();
+      else closePanel();
       return;
     }
     if(event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
@@ -446,13 +484,14 @@
   for(const element of [launcher,panel,controls]) observer.observe(element);
   applySettings();
   paintBubble();
-  setTab('home');
+  setTab('care');
 
   petHost.onLayout(syncLayout);
   petHost.onObstacles(list => {
     obstacles = list;
     brain?.setObstacles(list);
   });
+  petHost.onIdle(idle=>brain?.signal(idle?"idle":"presence"));
   petHost.onCursor(point => { if (!touch) updatePointer(point); });
   petHost.onDebug(next => {
     debug = next;
@@ -468,9 +507,36 @@
     requestAnimationFrame(()=>$(activeTab+'-tab').focus());
   });
 
+  // The dock can cover the real pet. Mirror the same rendered frame in
+  // the selected card, without moving the pet or advancing a second rig.
+  const mirror=document.createElement('canvas');
+  mirror.className='fitting';
+  mirror.width=300;
+  mirror.height=144;
+  mirror.setAttribute('aria-hidden','true');
+  const scene=document.querySelector('body > canvas');
+  function fitPreview() {
+    if (!preview || !slothRect || !layout?.active) return;
+    const selected=panel.querySelector('.bt-preview[aria-pressed=true]');
+    if (!selected) return;
+    if (mirror.parentNode!==selected) selected.querySelector('canvas').after(mirror);
+    const {x,y,width,height}=slothRect;
+    if (!width || !height) return;
+    const ratio=scene.width/innerWidth;
+    const scale=Math.min(mirror.width/width,mirror.height/height);
+    const w=width*scale,h=height*scale;
+    const ctx=mirror.getContext('2d');
+    ctx.clearRect(0,0,mirror.width,mirror.height);
+    ctx.drawImage(scene,x*ratio,y*ratio,width*ratio,height*ratio,
+      (mirror.width-w)/2,(mirror.height-h)/2,w,h);
+  }
   petHost.getData().then((data) => {
     save ??= data.save;
     if (save.settings?.sound && window.AudioContext) audio = new AudioContext();
+    SlothAccessories.configure?.(data.items);
+    SlothAudio.configure(data.sounds || {});
+    care=SlothCare.create({root:$('care-panel'),dnaRoot:$('dna-panel'),dispatch});
+    boutique=SlothBoutique.create({root:$('boutique-panel'),items:data.items,dispatch,preview:item=>{preview=item;mirror.remove();}});
     hud = SlothHud.createHud({ root: $('stats-panel'), dispatch });
     shop = SlothShop.createShop({
       root: $('shop-panel'), stage, controls, items: data.items, dispatch,
@@ -479,7 +545,7 @@
     });
     brain = SlothBrain.createBrain({
       canvas: document.querySelector('canvas[aria-label="Sloth desktop pet"]'),
-      getSave: () => save,
+      getSave: () => preview ? {...save,equipped:{...save.equipped,[preview.slot]:preview.id}} : save,
       onActivity: activity => {
         const indicator = $('pet-activity');
         if (indicator.textContent !== activity) indicator.textContent = activity;
@@ -499,6 +565,8 @@
       reduceMotion:()=>prefs.reduced,
       onIntent: snapshot => {
         hud.live(snapshot);
+        care.live(snapshot);
+        if (preview) requestAnimationFrame(fitPreview);
         const {energy,hunger,affection}=snapshot.drives;
         launcher.classList.toggle('alert',prefs.alerts && (energy<.22 || hunger>.7 || affection<.15));
         if ($('pet-reason').textContent!==snapshot.reason) $('pet-reason').textContent=snapshot.reason;

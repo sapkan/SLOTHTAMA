@@ -15,13 +15,16 @@ The first run can download Electron. The tray menu has **Show sloth**, **Sloth l
 
 ## Try the controls
 
-Use the **✎ Edit** button at the upper left to open item editing. Tap a placed item to move it, or choose Place in Shop. Confirm commits the change. Cancel discards the preview. **Done** exits edit mode in one tap. **E** toggles editing while the pet is focused. **Escape** exits. The button has a 44px minimum hit area.
+Hover over the little portrait at the upper left or tap it to open the dock. Use the speaker to mute all UI taps and whistles. Pin keeps the dock open. The **•••** menu includes Notes, Stats, Items, Build and Settings. The 140 px reveal radius scales with the display. The default hide radius is 190 px, with 100 ms dwell, 900 ms grace and a 200 ms fade. Touch times out after eight seconds. Settings includes reduced motion, pinned and always-visible controls.
+
+- **Care** offers Pet, Feed (5 coins), Groom and Nap. The ring shows the remaining wait for each action. Active desktop time earns five coins per 30 minutes, up to eight times a day. First care earns 15 more, for a maximum of 55 coins per UTC day. The app checks presence every 15 seconds. Hidden, locked, closed and idle time earn nothing. After five minutes of system inactivity the pet can settle to sleep.
+- **Boutique** lets you try a piece on the live pet before buying. Its card mirrors the pet even when it crawls behind the dock. Switch tabs or leave the dock to clear the preview. Buy with earned coins and choose Equip. Use My collection to remove or swap an item. No payment service is used.
+- **DNA** shows ten traits, generation, age and rarity. Traits come from a saved random seed and guide the choice of existing gestures. Rarity measures how unusual the combined trait extremes are. Reset costs 3,000 coins and requires two confirmations. The old personality is lost.
+- Choose **Edit** or press **E** when focused. Use **Items** to buy furniture and **Build** to change placed items. Confirm saves fractional screen positions, Cancel discards changes and Done exits. Undo and Redo are available while editing. **Escape** closes an unpinned dock.
 
 The sloth is an illustrated Canvas 2D rig with a small pale face, dark eye stripes, long forelimbs, shaded fur and three hooked claws per foot. It crawls with its belly low, turns through a front-facing pose and moves one limb at a time. During rests it looks around, blinks, yawns, scratches, stretches or curls up to sleep. Pet it to wake it. Reduced motion limits decorative idles and reactions.
 
 
-- Open **Stats** from the tray or the **Sloth** button. Feed lowers hunger and costs coins. Pet raises affection. Elapsed time updates the stats and earns coins, including up to eight hours while closed. A save file in Electron's user data directory keeps stats, inventory, and placements.
-- Open **Shop**, buy an item, and select **Place**. Click or drag to position it, adjust the angle with **Rotation**, then choose **Confirm** or **Cancel**. For clothes, buy the hat or scarf and choose **Wear**. Choose **Remove** to return it to inventory. The **Move** and **Put away** actions also require confirmation. Placement centers are stored as fractions of the work area, so items follow the sloth to its chosen display.
 - Drag the sloth near an oak branch to let it grip the branch. Drag it near a wall or the ceiling and release to grab the edge. An open-air release settles on the floor. When hanging, the sloth can stretch or scratch during a pause.
 - Pick a monitor under **Sloth lives on:**. Move or resize a display to check that overlays and placements adapt. Click through an empty region of the overlay. X11 uses native rectangular input regions, so the transparent pixels immediately around artwork may still receive your click. Chromium's X11 overlay uses one clipped overscan column to preserve all drawable edges.
 
@@ -29,16 +32,18 @@ Each planted paw stays anchored to its surface while the body shifts or another 
 
 ## Personality and movement
 
-Open **Sloth → Stats** to switch between Curious, Cheerful, Sleepy and Shy, set the weather or enable weekly visits. A temperament change starts a different gesture. Changing temperament preserves the same individual's preferred paw, perch, plush and nap pose. A sleeping sloth wakes when petted. Try **Cheerful** and wait about half a minute for a soft reach. Tap the extended paw for a slow blink. **Feed** buys young leaves. Baby whistles are muted by default and play as quiet synthesized rising tones. Sound cues come from the app.
+Open **••• → Stats** to set weather or enable weekly visits. Pet a sleeping sloth to wake it. Baby whistles are off by default. The UI uses soft, low-pass filtered tones with up to 5% pitch variation. To override a sound, supply a licensed WAV in `assets/audio/` named `hover.wav`, `tap.wav`, `tab.wav` or `purchase.wav`. For new overlay accessories, set the matching entry's `sprite` in `items.json` to a transparent PNG or WebP such as `assets/accessories/crown.png`. The original felt hat and knit scarf use their existing rig drawings.
 
-Use **Shop** to place a sun patch, toy or branch. The patch and branch stay mounted. Loose objects fall, slide and stack using their rotated bounding boxes. Put a patch near the sloth's current path to see it bask. A weekly visit from an isolated branch uses a temporary vine. One simulated week is 84 minutes of active app time. Travel and sleep can delay a visit.
+When moving a profile, quit the app and copy `sloth-save.json`, `sloth-save.json.key` and `sloth-save.json.bak` together from Electron's user data directory. The local signature detects accidental corruption and casual editing. A user with full access to the machine also has access to the key.
+
+Use **Items** to place a sun patch, toy or branch. The patch and branch stay mounted. Loose objects fall, slide and stack using their rotated bounding boxes. Put a patch near the sloth's current path to see it bask. A weekly visit from an isolated branch uses a temporary vine. One simulated week is 84 minutes of active app time. Travel and sleep can delay a visit.
 
 Press **D** with the overlay focused or choose **Debug: surfaces** in the tray. The arrow points down with gravity. The label shows support, activity, decision reason, six drives, travel speed in CSS pixels per second, head roll and joint angles. Green marks locate actual contacts. The head check uses the world-space face axis and a 30° tolerance. Forced transfers have separate speed and acceleration limits.
 
 ### Tuning
 
-- In `config.js`, `BODY_LENGTH` is 105 CSS pixels for a roughly 60 cm adult reference. `TREE_BLPS` and `GROUND_BLPS` are .062 and .036 body lengths per second, with .10 and .06 hard caps. These are movement targets. Stops, forelimb-only ground pulls and temperament reduce the average.
-- `STEP_SECONDS` is 2.6 including `SETTLE_SECONDS` of .5. Four sequential limb transfers take 10.4 seconds. `PIVOT_SECONDS` is 6 and `REVERSE_SECONDS` is 10.4. `PHYSICS_STEP` is 1/120 seconds with interpolated rendering at 30 fps.
+- In `config.js`, `BODY_LENGTH` is 105 CSS pixels for a roughly 60 cm adult reference. `TREE_BLPS` and `GROUND_BLPS` are .028 and .016 body lengths per second, with .042 and .025 hard caps. These are movement targets. Stops, forelimb-only ground pulls and temperament reduce the average.
+- `STEP_SECONDS` is 3.8 including `SETTLE_SECONDS` of .8. Four sequential limb transfers take 15.2 seconds. `PIVOT_SECONDS` is 8 and `REVERSE_SECONDS` is 15.2. `PHYSICS_STEP` is 1/120 seconds with interpolated rendering at 30 fps.
 - `TIME_SCALE` is 120, giving a 12-minute day. Behavior timings, attention reaches and the slow hunger and coin clocks use real seconds. See `behavior.js` for the temperament presets, gesture durations and utility scores.
 - Run `npm test` to check seeded motion, individual grips and frame-rate independence, plus 10,000 simulated hours per temperament.
 

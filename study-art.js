@@ -93,12 +93,14 @@
       ctx.fillRect(-100, 0, 200, 100);
       ctx.restore();
     }
+    globalThis.SlothAccessories?.draw(ctx,rig,options,'back');
     for (const limb of rig.limbs) if (limb.far) SlothCoat.drawLimb(ctx, limb, options);
     SlothCoat.drawBody(ctx, rig, options);
     SlothPortrait.scarf(ctx, rig, options);
     snuggle(ctx, rig, options);
     for (const limb of rig.limbs) if (!limb.far) SlothCoat.drawLimb(ctx, limb, options);
     SlothPortrait.draw(ctx, rig, options);
+    globalThis.SlothAccessories?.draw(ctx,rig,options,'front');
     if (options.debug) skeleton(ctx, rig);
     ctx.restore();
   }

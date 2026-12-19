@@ -36,36 +36,7 @@
     const feedback = document.createElement('p');
     feedback.className = 'sloth-stat-feedback';
     feedback.setAttribute('role', 'status');
-    const actions = document.createElement('div');
-    actions.className = 'sloth-stat-actions';
-    const buttons = [];
-    const feedCost = globalThis.SlothConfig.FEED_COST;
-
-    for (const [type, label, message] of [
-      ['feed', `Feed · ${feedCost} coins`, 'Your sloth had a snack.'],
-      ['pet', 'Pet', 'Your sloth enjoyed the attention.'],
-    ]) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.textContent = label;
-      button.addEventListener('click', async () => {
-        for (const control of buttons) control.disabled = true;
-        feedback.textContent = '';
-        try {
-          const result = await dispatch({ type });
-          if (result?.save) update(result.save);
-          feedback.textContent = result?.ok ? message : result?.error || 'Could not update the sloth.';
-        } catch {
-          feedback.textContent = 'Could not update the sloth.';
-        } finally {
-          for (const control of buttons) control.disabled = false;
-        }
-      });
-      buttons.push(button);
-      actions.append(button);
-    }
-
-    const { presets, defaultSettings, weatherOptions } = globalThis.SlothBehavior;
+    const { defaultSettings, weatherOptions } = globalThis.SlothBehavior;
     const preferences = document.createElement('div');
     preferences.className = 'sloth-preferences';
     const fields = new Map();
@@ -114,14 +85,13 @@
         }
       });
     }
-    preference('personality','Personality',Object.keys(presets));
     preference('weather','Weather',weatherOptions);
     preference('baby','Baby sloth');
     preference('sound','Quiet baby whistles');
     preference('weekly','Weekly ground visits');
 
     root.classList.add('sloth-stats');
-    root.replaceChildren(summary, readings, actions, feedback, preferences);
+    root.replaceChildren(summary, readings, feedback, preferences);
 
     function update(save) {
       if (!save?.stats) return;

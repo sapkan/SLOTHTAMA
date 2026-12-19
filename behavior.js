@@ -28,8 +28,20 @@
   });
   const weatherOptions = ['mild','sunny','cold','rain'];
 
+  // DNA selects existing gestures. Keep the rig's normalized trait interface.
+  function temperament(profile) {
+    const t = Object.fromEntries(Object.entries(profile.traits).map(([key,n])=>[key,clamp(n/100)]));
+    return Object.freeze({
+      ...t,
+      boldness: .55*t.charisma + .45*t.calmness,
+      appetite: 1-.7*t.boujee,
+      tidiness: .6*t.boujee + .4*t.clumsiness,
+    });
+  }
+
   function createBehavior({ random = Math.random, save } = {}) {
     let settings = save?.settings || defaultSettings;
+    let dna = save?.dna, activeProfile, idleNap = false, selectedMeal;
     let traits, quirks, speedFactor;
     let activity = 'look', reason = '', elapsed = 0, length = 1;
     let target, request, whistle = false, weekly = false, sequence = [];
@@ -68,7 +80,8 @@
     }
 
     function setTemperament(name) {
-      traits = presets[name] || presets.Curious;
+      activeProfile = dna?.seed || name;
+      traits = dna ? temperament(dna) : presets[name] || presets.Curious;
       speedFactor = .65 + .22*traits.curiosity + .13*traits.boldness;
       quirks = Object.freeze({
         ...preferences, blinkRate:.8+.65*traits.sleepiness, hold:2+3*traits.affection,
@@ -83,6 +96,22 @@
 
     function signal(type, focus) {
       const focusPoint = point(focus);
+      if (type === 'presence') {
+        if (request?.type === 'idle') request = undefined;
+        if (idleNap && sleeping) wake();
+        idleNap = false;
+        return;
+      }
+      if (type === 'idle' || type === 'nap') {
+        if (type === 'idle' && sleeping) idleNap = true;
+        if (!sleeping && request?.type !== 'feed') request = { type };
+        return;
+      }
+      if (type === 'groom') {
+        drives.comfort = clamp(drives.comfort+.34);
+        if (request?.type !== 'feed') request = {type,focus:focusPoint};
+        return;
+      }
       if (type === 'pet' || type === 'hand' || type === 'feed' || type === 'wake') {
         lastPet = now;
         if (type === 'feed') {
@@ -102,13 +131,15 @@
 
     // A nap and a wake-up are atomic sequences. Gestures run in real seconds;
     // the metabolic clock alone uses the accelerated day.
-    function nap() {
+    function nap(idle = false) {
+      idleNap = idle;
       sleeping = true;
       waking = false;
       sequence = ['yawn','nod','curl','sleep'];
-      start('blink', 'Low energy · heavy eyelids');
+      start('blink', idle ? 'Keeping your place' : 'Heavy eyelids');
     }
     function wake() {
+      idleNap = false;
       waking = true;
       sleeping = false;
       sequence = ['stretch','yawn'];
@@ -148,7 +179,7 @@
       const plush = settings.baby && items.find(item => item.itemId === quirks.plush);
       const sun = items.find(item => item.itemId === 'sun-patch');
       const cool = settings.weather === 'rain' || settings.weather === 'cold';
-      const canMove = now-lastMove > 60 - 20*curiosity;
+      const canMove = now-lastMove > 60 - 20*curiosity + 70*(traits.stubbornness || 0);
       const close = item => !point(context.point) ||
         Math.hypot(item.x-context.point.x,item.y-context.point.y) < 85;
       let best = -Infinity, choice;
@@ -163,6 +194,14 @@
       consider('stretch', .34 + (1-comfort)*.27, 'Loosening the shoulders');
       consider('idleReach', .16 + playfulness*.42, 'Feeling the air');
       consider('sniff', .14 + drives.curiosity*curiosity*.65, 'Following a scent', perch || items[0] || cursor);
+      if (dna) {
+        if (traits.sleepiness > .8) consider('yawn',.48,'Five more minutes…');
+        if (traits.calmness > .8) consider('blink',.49,'All is quiet.');
+        if (traits.clumsiness > .8) consider('rake',.51,'Another leaf in my fur.');
+        if (traits.stubbornness > .8) consider('curl',.51,'This spot is mine.');
+        if (traits.charisma > .8) consider('happy',.52,'Are you watching?');
+        if (traits.playfulness < .2) consider('look',.48,'Just taking it in.',cursor);
+      }
       if (canMove) {
         consider('move', .17+drives.curiosity*.26+curiosity*.38+energy*.05,
           'Exploring the perch', perch);
@@ -201,14 +240,14 @@
     function decide(context) {
       const finished = elapsed >= length;
       if (held || context.turning) return;
-      if (request && sleeping && !['pet','feed'].includes(request.type)) request = undefined;
+      if (request && sleeping && !['pet','feed','groom'].includes(request.type)) request = undefined;
       if (request && sleeping) {
-        if (request.type !== 'feed') request = undefined;
+        if (request.type === 'pet') request = undefined;
         wake();
         return;
       }
       if (sleeping || waking) {
-        if (!finished) return;
+        if (!finished || (idleNap && activity === 'sleep')) return;
         if (sequence.length) {
           const next = sequence.shift();
           const seconds = next === 'sleep' ?
@@ -219,12 +258,26 @@
         if (sleeping) return wake();
         waking = false;
       }
+      if (selectedMeal) {
+        if (!finished) return;
+        const meal = selectedMeal;
+        selectedMeal = undefined;
+        return start('feed','Only the tender tips, please.',meal.focus);
+      }
       if (request) {
         const { type, focus } = request;
         request = undefined;
+        if (type === 'idle' || type === 'nap') return nap(type === 'idle');
+        if (type === 'groom') return start('rake','Smoothing my coat.',focus);
+        if (type === 'feed' && traits.boujee > .8) {
+          selectedMeal = {focus};
+          return start('sniff','Too tough. Any younger leaves?',focus);
+        }
         if (type === 'feed') return start('feed','Eating young leaves',focus);
         if (type === 'pet') return start('happy','Enjoying your touch',focus);
         if (['feed','reach','dig'].includes(activity) && !finished) return;
+        if (type === 'approach' && traits.grumpiness > .8) return start('shy','A little space, please.',focus);
+        if (type === 'approach' && traits.grumpiness < .2) return start('happy','Hello again!',focus);
         if (type === 'approach' && traits.boldness < .3) return start('shy','Taking cover',focus);
         return start(traits.curiosity > .55 ? 'sniff' : 'look',
           type === 'sound' ? 'Listening closely' : 'Investigating nearby movement', focus);
@@ -261,7 +314,8 @@
       whistle = false;
       if (!Number.isFinite(dt) || dt <= 0) return snapshot();
       settings = context.save?.settings || settings;
-      if (traits !== (presets[settings.personality] || presets.Curious)) setTemperament(settings.personality);
+      dna = context.save?.dna || dna;
+      if (activeProfile !== (dna?.seed || settings.personality)) setTemperament(settings.personality);
       if (!settings.weekly) weekly = false;
       if (!settings.baby && activity === 'cling') elapsed = length;
       if (context.held && !held && sleeping) wake();

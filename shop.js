@@ -213,26 +213,13 @@
         oval(x, 15.5, 1.24, 1.38, '#34271e');
         oval(x - .34, 15.1, .31, .33, '#fff3ce');
       }
-    } else if (item.appearance === 'felt-hat') {
-      oval(23, 21, 21, 5.4, shade(1, 18, 43, 25, ['#b9825f', '#805036', '#603821']));
-      const crown = new Path2D('M9 20 L12 6 Q15 3 23 5 Q33 3 35 7 L37 20 Q24 25 9 20 Z');
-      fill(crown, shade(10, 3, 34, 20, ['#cd9673', '#a16b46', '#704128']));
-      texture(crown, false);
-      stroke(new Path2D('M11 16 Q24 20 35 16'), '#50331e', 4);
-    } else if (item.appearance === 'knit-scarf') {
-      const wool = new Path2D('M5 10 Q22 4 40 10 L39 21 L36 22 L40 33 L30 36 L26 23 L9 35 L4 27 L14 21 L5 21 Z');
-      fill(wool, shade(20, 7, 25, 33, ['#a3b196', '#718768', '#485d43', '#869877']));
-      texture(wool, false);
-      const fold = new Path2D('M6 14 Q23 18 40 14');
-      stroke(fold, '#829574', 9);
-      ctx.setLineDash([.5, 2]);
-      stroke(fold, '#bac6ac99', 8);
     }
     return canvas;
   }
 
   function createShop({ root, stage, controls, items, dispatch, onRegionsChanged, onSurfacesChanged, onDone }) {
     const document = root.ownerDocument;
+    items = items.filter(item => !item.slot);
     const catalog = new Map(items.map(item => [item.id, item]));
     let save;
     let layout;
@@ -249,7 +236,6 @@
     let sceneRects = [];
     let preview;
     let drag;
-    const clothesList = document.createElement('ul');
     const catalogList = document.createElement('ul');
     const placedList = document.createElement('ul');
     const coins = document.createElement('p');
@@ -622,71 +608,56 @@
     remove.className = 'shop-delete';
     feedback.setAttribute('role', 'status');
     root.classList.add('sloth-shop');
-    clothesList.className = 'sloth-shop-list group-clothes';
     catalogList.className = 'sloth-shop-list group-items';
     placedList.className = 'sloth-shop-list group-build';
     stage.classList.add('shop-stage');
     coins.className = 'shop-coins';
-    root.append(coins, feedback, heading('Wardrobe', 'group-clothes'), clothesList, heading('Habitat', 'group-items'), catalogList, heading('Placed items', 'group-build'), placedList);
+    root.append(coins, feedback, heading('Habitat', 'group-items'), catalogList, heading('Placed items', 'group-build'), placedList);
 
     function buildList() {
       coins.textContent = `${save.stats.coins} coins`;
       const rows = [];
-      const clothes = [];
       for (const item of items) {
         const row = document.createElement('li');
         const title = document.createElement('strong');
         const description = document.createElement('p');
         const owned = save.inventory[item.id] || 0;
-        const worn = item.slot && save.equipped?.[item.slot] === item.id;
         title.textContent = item.name;
         const count = document.createElement('span');
         count.className = 'shop-stock';
-        count.textContent = worn ? 'Wearing' : `${owned} owned`;
+        count.textContent = `${owned} owned`;
         description.textContent = item.description;
         const buy = button(`Buy · ${item.price} coins`, () => shopAction({ type: 'buy', itemId: item.id }, buy));
         buy.disabled = save.stats.coins < item.price;
         buy.setAttribute('aria-label', `Buy ${item.name} for ${item.price} coins`);
         row.append(art(item, true), title, count, description);
-        if (item.slot) {
-          const action = worn ? { type: 'unequip', slot: item.slot } : { type: 'equip', itemId: item.id };
-          const label = worn ? 'Remove' : 'Wear';
-          const toggle = button(label, () => shopAction(action, toggle));
-          toggle.setAttribute('aria-label', `${label} ${item.name}`);
-          toggle.disabled = !owned && !worn;
-          if (!owned && !worn) row.append(buy);
-          row.append(toggle);
-          clothes.push(row);
-        } else {
-          const place = button('Place', () => begin('place', item.id));
-          place.disabled = !owned;
-          place.setAttribute('aria-label', `Place ${item.name}`);
-          if (owned) {
-            // Transfer capture to the scene only once the drag threshold is
-            // crossed. A normal click still opens the centered draft.
-            let start;
-            place.classList.add('shop-draggable');
-            place.addEventListener('pointerdown', event => {
-              if (event.button !== 0 || pending) return;
-              start = { id:event.pointerId, x:event.clientX, y:event.clientY };
-              place.setPointerCapture?.(start.id);
-            });
-            place.addEventListener('pointermove', event => {
-              if (!start || start.id !== event.pointerId || Math.hypot(event.clientX-start.x,event.clientY-start.y) < 5) return;
-              start = null;
-              begin('place', item.id);
-              startDrag(event, 0, 0);
-              updatePosition({x:event.clientX,y:event.clientY});
-            });
-            for (const event of ['pointerup','pointercancel','lostpointercapture']) {
-              place.addEventListener(event, () => { start = null; });
-            }
+        const place = button('Place', () => begin('place', item.id));
+        place.disabled = !owned;
+        place.setAttribute('aria-label', `Place ${item.name}`);
+        if (owned) {
+          // Transfer capture to the scene only once the drag threshold is
+          // crossed. A normal click still opens the centered draft.
+          let start;
+          place.classList.add('shop-draggable');
+          place.addEventListener('pointerdown', event => {
+            if (event.button !== 0 || pending) return;
+            start = { id:event.pointerId, x:event.clientX, y:event.clientY };
+            place.setPointerCapture?.(start.id);
+          });
+          place.addEventListener('pointermove', event => {
+            if (!start || start.id !== event.pointerId || Math.hypot(event.clientX-start.x,event.clientY-start.y) < 5) return;
+            start = null;
+            begin('place', item.id);
+            startDrag(event, 0, 0);
+            updatePosition({x:event.clientX,y:event.clientY});
+          });
+          for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+            place.addEventListener(event, () => { start = null; });
           }
-          row.append(buy, place);
-          rows.push(row);
         }
+        row.append(buy, place);
+        rows.push(row);
       }
-      clothesList.replaceChildren(...clothes);
       catalogList.replaceChildren(...rows);
       const placements = [];
       for (const placement of save.placed) {

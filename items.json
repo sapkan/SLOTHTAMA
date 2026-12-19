@@ -8,8 +8,14 @@
     "height": 45,
     "appearance": "branch",
     "surface": {
-      "start": { "x": 0.14, "y": 0.76 },
-      "end": { "x": 0.86, "y": 0.76 },
+      "start": {
+        "x": 0.14,
+        "y": 0.76
+      },
+      "end": {
+        "x": 0.86,
+        "y": 0.76
+      },
       "angle": 0
     }
   },
@@ -59,23 +65,113 @@
     "appearance": "sun-patch"
   },
   {
+    "id": "leaf-bow",
+    "name": "Leaf bow",
+    "description": "A folded pair of fresh leaves.",
+    "rarity": "Common",
+    "price": 120,
+    "width": 34,
+    "height": 20,
+    "appearance": "leaf-bow",
+    "slot": "hat"
+  },
+  {
     "id": "felt-hat",
     "name": "Felt hat",
     "description": "Chestnut felt with a woven band.",
-    "price": 10,
+    "price": 150,
     "width": 46,
     "height": 29,
     "appearance": "felt-hat",
-    "slot": "hat"
+    "slot": "hat",
+    "rarity": "Common"
   },
   {
     "id": "knit-scarf",
     "name": "Knit scarf",
     "description": "A soft sage wool scarf.",
-    "price": 10,
+    "price": 180,
     "width": 46,
     "height": 40,
     "appearance": "knit-scarf",
-    "slot": "scarf"
+    "slot": "scarf",
+    "rarity": "Common"
+  },
+  {
+    "id": "glasses",
+    "name": "Reading glasses",
+    "description": "Round frames for quiet afternoons.",
+    "rarity": "Rare",
+    "price": 450,
+    "width": 51,
+    "height": 21,
+    "appearance": "glasses",
+    "slot": "eyes"
+  },
+  {
+    "id": "coffee",
+    "name": "Iced coffee",
+    "description": "A tiny cup of cold brew.",
+    "rarity": "Rare",
+    "price": 600,
+    "width": 22,
+    "height": 32,
+    "appearance": "coffee",
+    "slot": "held"
+  },
+  {
+    "id": "headphones",
+    "name": "Tiny headphones",
+    "description": "A cushioned pair for listening in.",
+    "rarity": "Rare",
+    "price": 750,
+    "width": 70,
+    "height": 46,
+    "appearance": "headphones",
+    "slot": "hat"
+  },
+  {
+    "id": "halo",
+    "name": "Floating halo",
+    "description": "A ring of warm light above the fur.",
+    "rarity": "Epic",
+    "price": 2500,
+    "width": 62,
+    "height": 18,
+    "appearance": "halo",
+    "slot": "aura"
+  },
+  {
+    "id": "velvet-hammock",
+    "name": "Velvet hammock",
+    "description": "A plush sling for hanging from a branch.",
+    "rarity": "Epic",
+    "price": 3200,
+    "width": 165,
+    "height": 68,
+    "appearance": "velvet-hammock",
+    "slot": "habitat"
+  },
+  {
+    "id": "crown",
+    "name": "Golden crown",
+    "description": "A little royal finery.",
+    "rarity": "Mythic",
+    "price": 4500,
+    "width": 42,
+    "height": 28,
+    "appearance": "crown",
+    "slot": "hat"
+  },
+  {
+    "id": "aurora",
+    "name": "Aurora",
+    "description": "A holographic shimmer that follows your sloth.",
+    "rarity": "Mythic",
+    "price": 5000,
+    "width": 180,
+    "height": 132,
+    "appearance": "aurora",
+    "slot": "aura"
   }
 ]

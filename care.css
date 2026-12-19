@@ -1,0 +1,38 @@
+#care-panel, #dna-panel {color:#203f36; font-size:13px; font-variant-numeric:tabular-nums;}
+.care-top {display:flex; align-items:center; justify-content:space-between; gap:6px;}
+.care-top strong {font-size:15px;}
+.care-top b {color:#98651c; background:#fff5dc; padding:5px 10px; border-radius:20px; font-size:12px;}
+.care-thought {position:relative; margin:12px 0 18px; padding:12px 14px; background:#edf6f0; border-radius:16px 16px 16px 4px;}
+.care-thought::after {content:''; position:absolute; bottom:-6px; left:14px; width:12px; height:12px; transform:rotate(45deg); background:inherit;}
+.care-actions {display:grid; grid-template-columns:repeat(4,1fr); gap:6px;}
+#pet-ui .care-actions button, #pet-ui #dna-panel button {
+  position:relative; background:white; color:#21654f; font-weight:600;
+  border:1px solid #dce9e2; border-radius:15px; padding:9px 2px;
+  transition:background .2s, transform .2s;
+}
+#pet-ui .care-actions button:hover:enabled, #pet-ui #dna-panel button:hover:enabled {background:#edf6f0; transform:translateY(-2px);}
+#pet-ui .care-actions button:disabled {opacity:.65;}
+.care-actions svg {display:block; width:40px; margin:0 auto 5px; stroke:currentColor; stroke-linecap:round; stroke-linejoin:round; stroke-width:1.8; fill:none;}
+.care-actions circle {stroke:#a4ceb8; stroke-width:2; fill:#f5faf7; stroke-dasharray:100; transform:rotate(-90deg); transform-origin:center;}
+.care-actions :disabled circle {stroke:#21654f;}
+.care-actions small {position:absolute; top:5px; right:4px; background:#fff5dc; border-radius:8px; padding:1px 4px; color:#98651c; font-size:10px;}
+.care-progress, .dna-profile, #dna-panel [role=dialog] {padding:14px; border-radius:16px; background:#edf6f0; line-height:1.6;}
+.care-progress {margin-top:14px;}
+.care-progress strong {font-size:13px;}
+.care-streak,.care-next,.dna-lineage,.dna-list small {font-size:12px; color:#49675c;}
+.dna-lineage {margin-top:5px;}
+.care-progress progress,.dna-list progress {display:block; width:100%; appearance:none; height:6px; margin:9px 0;}
+:is(.care-progress,.dna-list) progress::-webkit-progress-bar {background:#dce9e2; border-radius:8px;}
+:is(.care-progress,.dna-list) progress::-webkit-progress-value {background:#42876e; border-radius:8px;}
+.dna-list:not([hidden]) {display:grid; gap:11px; margin:14px 0;}
+.dna-list label {display:grid; grid-template-columns:auto 1fr 2em; align-items:baseline; gap:4px; font-weight:600;}
+.dna-list small {text-align:right; font-weight:400;}
+.dna-list b {text-align:right;}
+.dna-list progress {grid-column:1/-1; margin:0; height:4px;}
+#pet-ui #dna-panel button {width:100%; margin-top:6px;}
+#pet-ui #dna-panel .dna-confirm {color:white; background:#21654f;}
+#pet-ui #dna-panel .dna-confirm:hover:enabled {background:#174433;}
+#dna-panel [role=dialog] {margin-top:10px;}
+@media (prefers-reduced-motion:reduce) {
+  #pet-ui .care-actions button, #pet-ui #dna-panel button {transition:none; transform:none!important;}
+}

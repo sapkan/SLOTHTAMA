@@ -1,5 +1,5 @@
-const { app, BrowserWindow, dialog, Menu, nativeImage, screen, Tray, ipcMain } = require('electron');
-const { readFileSync } = require('node:fs');
+const { powerMonitor, app, BrowserWindow, dialog, Menu, nativeImage, screen, Tray, ipcMain } = require('electron');
+const { existsSync, readFileSync } = require('node:fs');
 const path = require('node:path');
 const { SAVE_TICK_MS, PATROL_RECT } = require('./config');
 const { startWindowWatcher } = require('./windowWatcher');
@@ -308,7 +308,12 @@ function registerIpc() {
   });
   ipcMain.handle('pet:get-data', (event) => {
     if (!ownedOverlay(event)) throw new Error('Unknown sloth overlay.');
-    return { save: store.get(), items, clips };
+    const sounds={};
+    for(const name of ['hover','tap','tab','purchase']){
+      const file='assets/audio/'+name+'.wav';
+      if(existsSync(path.join(__dirname,file))) sounds[name]=file;
+    }
+    return { save: store.get(), items, clips, sounds };
   });
   ipcMain.handle('pet:dispatch', (event, action) => {
     if (!ownedOverlay(event)) throw new Error('Unknown sloth overlay.');
@@ -406,6 +411,28 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     // Click-through regions do not emit pointermove on Linux. Pass only
     // changed display-local positions to the active pet.
+    let idle=false, lastOverlay;
+    let lastPresence=performance.now();
+    const presenceTimer=setInterval(()=>{
+      const now=performance.now();
+      const seconds=Math.min(15,(now-lastPresence)/1000);
+      lastPresence=now;
+      const overlay=overlays.get(activeDisplay);
+      if(hidden || !overlay?.ready || overlay.win.isDestroyed()) return;
+      const absent=powerMonitor.getSystemIdleTime()>=300;
+      if(absent!==idle || overlay!==lastOverlay) overlay.win.webContents.send('pet:idle',absent);
+      lastOverlay=overlay;
+      idle=absent;
+      if(!idle && overlay.win.isVisible() && powerMonitor.getSystemIdleState(300)!=='locked'){
+        try {
+          const next=store.presence(seconds);
+          if(next) broadcastSave(next);
+        } catch (error) {
+          console.error('Could not save companion time',error);
+        }
+      }
+    },15000);
+    app.once('will-quit',()=>clearInterval(presenceTimer));
     let lastCursor;
     const cursorTimer = setInterval(() => {
       const overlay = overlays.get(activeDisplay);

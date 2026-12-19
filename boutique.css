@@ -1,0 +1,118 @@
+.sloth-boutique {
+  color: #203f36;
+  font-size: 13px;
+}
+
+.sloth-boutique .bt-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sloth-boutique .bt-coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff5de;
+  color: #855618;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  border-radius: 20px;
+  padding: 6px 10px;
+}
+
+.sloth-boutique .bt-coins::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border: 1px solid #ce962b;
+  border-radius: 50%;
+  background: linear-gradient(140deg, #fff3bc, #eab148);
+  box-shadow: inset 0 0 0 2px #fff2b2;
+}
+
+.sloth-boutique .bt-filter {
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid #dce9e2;
+  border-radius: 12px;
+  margin-top: 12px;
+  padding: 0 10px;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sloth-boutique .bt-status {
+  margin: 10px 0;
+  font-size: 12px;
+  color: #476857;
+}
+
+.sloth-boutique .bt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
+  gap: 10px;
+}
+
+.sloth-boutique .bt-card {
+  background: white;
+  border: 1px solid #dce9e2;
+  box-shadow: 0 3px 8px #203f3607;
+  border-radius: 16px;
+  padding: 5px;
+  text-align: center;
+}
+
+.sloth-boutique .bt-card:has([aria-pressed=true]) {
+  border-color: #21654f;
+  box-shadow: 0 0 0 1px #21654f;
+}
+
+.sloth-boutique .bt-card button {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 11px;
+  font: inherit;
+  color: inherit;
+  padding: 6px;
+  cursor: pointer;
+}
+
+.sloth-boutique .bt-preview {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  background: linear-gradient(#f4f8f6, #fff);
+}
+.sloth-boutique .bt-preview canvas { width: 90px; max-width: 100%; height: auto; }
+.sloth-boutique .bt-locked canvas { filter: brightness(0) opacity(.27); }
+.sloth-boutique .bt-badge {
+  border-radius: 16px;
+  padding: 3px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .03em;
+}
+.sloth-boutique .bt-Common { color: #30674e; background: #dfeee4; }
+.sloth-boutique .bt-Rare { color: #295e84; background: #dfeffb; }
+.sloth-boutique .bt-Epic { color: #744789; background: #efe3f6; }
+.sloth-boutique .bt-Mythic { color: #805313; background: linear-gradient(110deg,#ffe4a8,#fff4d6,#ffdf99); }
+.sloth-boutique .bt-caption { color: #21654f; font-size: 12px; font-weight: 600; }
+.sloth-boutique .bt-card .bt-action { color: white; background: #21654f; font-weight: 650; }
+.sloth-boutique .bt-preview:is(:hover,[aria-pressed=true]) { background: #edf6f0; }
+.sloth-boutique .bt-action:enabled:hover { background: #174d3c; }
+#pet-ui .sloth-boutique .bt-card button.bt-preview:disabled { opacity: 1; cursor: default; }
+#pet-ui .sloth-boutique .bt-card button.bt-action:disabled { opacity: 1; background: #edf2ef; color: #53685e; cursor: default; }
+.sloth-boutique :focus-visible { outline: 2px solid #21654f; outline-offset: 1px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sloth-boutique .bt-preview canvas { transition: filter .28s, transform .28s; }
+  .sloth-boutique .bt-preview:hover:enabled canvas { transform: translateY(-2px); }
+}
+.sloth-boutique .bt-preview:has(.fitting) canvas:first-of-type { display: none; }
+.sloth-boutique .bt-preview canvas.fitting { width: 150px; height: 72px; object-fit: contain; }

@@ -110,16 +110,35 @@ test('inactive displays clear placement, hit regions and committed surfaces', ()
   assert.deepEqual(actions, []);
 });
 
-test('wardrobe uses inventory actions and equips by slot without creating placements', async () => {
-  const { shop, root, actions, save, layout } = shopFixture();
-  const inventory = { 'felt-hat': 1, 'knit-scarf': 1 };
-  assert.equal(root.findLabel('Place Felt hat'), undefined);
-  assert.equal(root.findLabel('Wear Knit scarf').disabled, true);
-  await root.findLabel('Buy Knit scarf for 10 coins').fire('click');
-  shop.update({ ...save, inventory }, layout);
-  await root.findLabel('Wear Knit scarf').fire('click');
-  shop.update({ ...save, equipped: { scarf: 'knit-scarf' }, inventory: { 'felt-hat': 1 } }, layout);
-  await root.findLabel('Wear Felt hat').fire('click');
+test('boutique previews freely, keeps furniture separate and equips purchased items by slot', async t => {
+  const { shop, root: furniture, save } = shopFixture();
+  const root = new Element(furniture.ownerDocument);
+  const previews = [];
+  const actions = [];
+  const { create } = require('./boutique');
+  globalThis.SlothAccessories = { icon: () => new Element(root.ownerDocument) };
+  t.after(() => { delete globalThis.SlothAccessories; });
+  const boutique = create({
+    root, items, preview: item => previews.push(item?.id || null),
+    dispatch: async action => { actions.push(action); return { ok: true }; },
+  });
+  boutique.update(save);
+  assert.equal(furniture.findLabel('Place Felt hat'), undefined);
+  assert.equal(furniture.findLabel('Buy Knit scarf for 180 coins'), undefined);
+  assert.equal(root.findLabel('Preview Oak branch'), undefined);
+  const buy = root.findLabel('Buy Knit scarf for 180 coins');
+  assert.equal(buy.disabled, true);
+  root.findLabel('Preview Golden crown').fire('click');
+  boutique.clear();
+  assert.deepEqual(previews, ['crown', null]);
+  assert.deepEqual(actions, []);
+  boutique.update({ ...save, stats: { coins: 180 } });
+  assert.equal(buy.disabled, false);
+  await buy.fire('click');
+  boutique.update({ ...save, inventory: { 'felt-hat': 1, 'knit-scarf': 1 } });
+  await root.findLabel('Equip Knit scarf').fire('click');
+  boutique.update({ ...save, equipped: { scarf: 'knit-scarf' }, inventory: { 'felt-hat': 1 } });
+  await root.findLabel('Equip Felt hat').fire('click');
   await root.findLabel('Remove Knit scarf').fire('click');
   assert.deepEqual(actions, [
     { type: 'buy', itemId: 'knit-scarf' },
@@ -129,6 +148,17 @@ test('wardrobe uses inventory actions and equips by slot without creating placem
   ]);
   assert.equal(shop.isEditing(), false);
   assert.deepEqual(shop.getSurfaces(), []);
+});
+
+test('cosmetics cover each slot and meet the price bands', () => {
+  const bands = { Common: [120, 180], Rare: [450, 750], Epic: [2500, 5000], Mythic: [2500, Infinity] };
+  const catalog = items.filter(item => item.slot);
+  assert.deepEqual(new Set(catalog.map(item => item.slot)), new Set(['hat','scarf','eyes','held','habitat','aura']));
+  assert.deepEqual(new Set(catalog.map(item => item.rarity)), new Set(Object.keys(bands)));
+  for (const item of catalog) {
+    const [low, high] = bands[item.rarity];
+    assert.ok(item.price >= low && item.price <= high, item.id);
+  }
 });
 
 test('rotation updates grip endpoints, keeps art within bounds and cancels cleanly', async () => {

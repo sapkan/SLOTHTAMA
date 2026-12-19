@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; media-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; media-src 'self'; img-src 'self'">
   <title>Sloth Desktop Pet</title>
   <link rel="stylesheet" href="pet.css">
   <link rel="stylesheet" href="hud.css">
@@ -24,6 +24,12 @@
   <script defer src="desktop-rig.js"></script>
   <script defer src="pet.js"></script>
   <script defer src="reveal.js"></script>
+  <link rel="stylesheet" href="care.css">
+  <link rel="stylesheet" href="boutique.css">
+  <script defer src="accessories.js"></script>
+  <script defer src="audio.js"></script>
+  <script defer src="care.js"></script>
+  <script defer src="boutique.js"></script>
   <script defer src="renderer.js"></script>
 </head>
 <body>
@@ -45,6 +51,7 @@
         </button>
         <button id="undo" aria-label="Undo placement" title="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M4 11h9q8 0 8 8"/></svg></button>
         <button id="redo" aria-label="Redo placement" title="Redo" disabled><svg viewBox="0 0 24 24"><path d="m15 5 6 6-6 6m5-6h-9q-8 0-8 8"/></svg></button>
+        <button id="mute" title="Mute sounds" aria-label="Mute sounds"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m16 9 6 6m0-6-6 6"/></svg></button>
         <button id="pin" title="Pin controls" aria-label="Pin controls" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M15 3 21 9l-3 1-4 5-1 4-8-8 4-1 5-4zM9 15l-6 6"/></svg></button>
         <button id="help" aria-label="Shortcuts" aria-expanded="false">?</button>
         <button id="pet-close" type="button" aria-label="Close sloth controls">×</button>
@@ -52,22 +59,23 @@
       <p id="shortcuts" hidden><kbd>E</kbd> Edit · <kbd>Esc</kbd> Close · <kbd>D</kbd> Physics<br><kbd>←</kbd> <kbd>→</kbd> Switch tabs or nudge an item</p>
       <p id="edit-banner" hidden>Choose an object to move or rotate.</p>
       <div class="pet-tabs" role="tablist" aria-label="Sloth controls">
-        <button id="home-tab" role="tab" aria-controls="home-panel" aria-selected="false">Home</button>
-        <button id="stats-tab" role="tab" aria-controls="stats-panel" aria-selected="false">Stats</button>
-        <button id="clothes-tab" role="tab" aria-controls="shop-panel" aria-selected="false">Clothes</button>
-        <button id="items-tab" role="tab" aria-controls="shop-panel" aria-selected="false">Items</button>
-        <button id="build-tab" role="tab" aria-controls="shop-panel" aria-selected="false">Build</button>
-        <button id="settings-tab" role="tab" aria-controls="settings-panel" aria-selected="false">Settings</button>
+        <button id="care-tab" role="tab" title="Care and interact" aria-controls="care-panel"><svg viewBox="0 0 24 24"><path d="M12 21 3 12C-2 4 7 1 12 7c5-6 14-3 9 5z"/></svg>Care</button>
+        <button id="boutique-tab" role="tab" title="Boutique and accessories" aria-controls="boutique-panel"><svg viewBox="0 0 24 24"><path d="M4 8h16l1 13H3zM8 10V7a4 4 0 0 1 8 0v3"/></svg>Boutique</button>
+        <button id="dna-tab" role="tab" title="Sloth DNA" aria-controls="dna-panel"><svg viewBox="0 0 24 24"><path d="M5 3c0 11 14 7 14 18M19 3C19 14 5 10 5 21M6 5h12M7 18h10"/></svg>DNA</button>
+        <button id="more" title="More controls" aria-label="More controls" aria-expanded="false">•••</button>
+        <button class="extra" id="home-tab" role="tab" aria-controls="home-panel">Notes</button>
+        <button class="extra" id="stats-tab" role="tab" aria-controls="stats-panel">Stats</button>
+        <button class="extra" id="items-tab" role="tab" aria-controls="shop-panel">Items</button>
+        <button class="extra" id="build-tab" role="tab" aria-controls="shop-panel">Build</button>
+        <button class="extra" id="settings-tab" role="tab" aria-controls="settings-panel">Settings</button>
       </div>
+      <section id="care-panel" role="tabpanel" aria-labelledby="care-tab"></section>
+      <section id="boutique-panel" role="tabpanel" aria-labelledby="boutique-tab" hidden></section>
+      <section id="dna-panel" role="tabpanel" aria-labelledby="dna-tab" hidden></section>
       <section id="home-panel" role="tabpanel" aria-labelledby="home-tab">
         <div class="welcome"><div><strong id="pet-activity">Resting</strong><div id="pet-reason"></div></div></div>
         <label for="notes">Keeper’s notes</label>
         <textarea id="notes" rows="2" maxlength="3000" placeholder="Add an observation…"></textarea>
-        <button id="adopt">Adopt a new sloth</button>
-        <div id="confirm-adopt" role="alertdialog" aria-label="Confirm adoption" hidden>
-          <p>Start with a new sloth and fresh needs? Your coins, items and notes stay with you.</p>
-          <button id="adopt-yes">Adopt</button> <button id="adopt-no">Cancel</button>
-        </div>
       </section>
       <section id="stats-panel" role="tabpanel" aria-labelledby="stats-tab" hidden></section>
       <section id="shop-panel" role="tabpanel" hidden></section>
