@@ -275,7 +275,7 @@
   function syncState() {
     if (save) {
       const savedNotes=save.notes ?? localStorage.getItem('sloth-notes') ?? '';
-      if (pendingNotes===undefined && $('notes')!==document.activeElement) $('notes').value=savedNotes;
+      if (!pendingNotes && $('notes')!==document.activeElement) $('notes').value=savedNotes;
       recovery?.update(save,saveStatus);
       hud?.update(save);
       care?.update(save);
@@ -296,6 +296,10 @@
       fakeDrag = null;
       debugRegions = [];
       pointer = undefined;
+      interactive = false;
+      uiPressed = false;
+      touch = false;
+      lastPanelReport = '';
       lastShape = '';
       shop?.setEditMode(false);
     }
@@ -339,7 +343,6 @@
       if(result.ok && ['buy','equip','rebirth','pet','feed','nap','groom'].includes(action.type)) {
         if(['buy','rebirth'].includes(action.type)) SlothAudio.play('purchase');
         burst();
-        if(action.type==='rebirth') brain?.adopt(result.save);
         if(['groom','nap'].includes(action.type)) brain?.signal(action.type);
       }
       if (result.ok && action.type === 'feed') brain?.signal('feed');
@@ -375,16 +378,17 @@
   hint.addEventListener('click',dismissHint);
   async function saveNotes() {
     clearTimeout(notesTimer);
-    if(pendingNotes===undefined || saveStatus?.readOnly) return;
+    if(!pendingNotes || saveStatus?.readOnly) return;
     const draft=pendingNotes;
-    const result=await dispatch({type:'notes',text:draft});
+    const result=await dispatch({type:'notes',...draft});
     if(result.ok && pendingNotes===draft) {
       pendingNotes=undefined;
       localStorage.removeItem('sloth-notes');
     }
   }
   $('notes').addEventListener('input',()=>{
-    pendingNotes=$('notes').value;
+    if (!save) return;
+    pendingNotes={slothId:save.dna.slothId,text:$('notes').value};
     clearTimeout(notesTimer);
     notesTimer=setTimeout(saveNotes,450);
   });
@@ -563,8 +567,13 @@
   }
   launcher.addEventListener('click',()=>sessionStorage.setItem('sloth-away-seen','1'));
   petHost.onSaveStatus(showSaveStatus);
-  petHost.onState((next) => {
-    if(save && save.dna.slothId!==next.dna.slothId) brain?.adopt(next);
+  petHost.onState((next, restored) => {
+    if(restored || (save && save.dna.slothId!==next.dna.slothId)) {
+      clearTimeout(notesTimer);
+      pendingNotes=undefined;
+      $('notes').value=next.notes || '';
+      brain?.adopt(next);
+    }
     save=next;
     syncState();
   });

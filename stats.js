@@ -184,6 +184,9 @@
         economy.rebirth(next, action);
         return next;
       case 'notes':
+        if (action.slothId !== undefined && action.slothId !== next.dna.slothId) {
+          throw Error('Open the sloth whose notes you were editing.');
+        }
         if (typeof action.text!=='string' || action.text.length>3000) throw Error('Notes can have up to 3,000 characters.');
         next.notes=action.text;
         return next;

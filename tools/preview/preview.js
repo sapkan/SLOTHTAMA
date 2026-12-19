@@ -46,7 +46,8 @@
     previous=now;
     pose=world.advance(seconds,{save,cursor:point,reducedMotion:motion.matches})||pose;
     const {n,d,rig,route,point:origin}=pose;
-    const mode=route.state==='held'?'carry':route.edge.kind==='branch'?'branch':route.edge.kind==='floor'?'ground':'';
+    const mode=route.state==='held'?'carry':route.state==='fall'?''
+      :route.edge.kind==='branch'?'branch':route.edge.kind==='floor'?'ground':'';
     for (const button of modes) {
       const pressed=String(mode===button.dataset.place);
       if(button.getAttribute('aria-pressed')!==pressed) button.setAttribute('aria-pressed',pressed);
@@ -90,6 +91,7 @@
     }
     $('health').textContent=selected==='medicine'?'Sniffles':wellness.recoveringUntil?'Recovering':'Bond '+wellness.bond;
     canvas.style.cursor=selected ? SlothTending.cursor(selected) : '';
+    canvas.setAttribute('aria-label',selected ? tools[selected].prompt : 'Pet your sloth');
   }
   function choose(tool) {
     // Preview one optional event on demand, without waiting for desktop time.
@@ -134,6 +136,13 @@
     $('tools').append(b);
   }
   SlothTending.bind(canvas,()=>selected,use,hit);
+  canvas.addEventListener('keydown',event=>{
+    if (!['Enter',' '].includes(event.key)) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (selected) use();
+    else spendTime('pet');
+  });
   canvas.addEventListener('pointerdown',event=>{
     if (event.button!==0 || !hit(event) || drag) return;
     point=local(event);

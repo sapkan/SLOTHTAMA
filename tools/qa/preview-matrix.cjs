@@ -30,7 +30,7 @@ async function check() {
     await tap('Groom');
     assert.equal(await page.locator('#health').textContent(),'Bond 3');
     await tap(/Water A cool sip/);
-    await page.locator('#animal').click();
+    await page.getByRole('button',{name:'Offer a sip',exact:true}).press('Enter');
     assert.equal(await page.locator('#health').textContent(),'Bond 4');
     await tap(/Medicine Sniffles/);
     await page.locator('#animal').click();

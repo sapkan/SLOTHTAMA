@@ -1,4 +1,4 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, dialog, Menu } = require('electron');
 const path = require('node:path');
 const os = require('node:os');
 const assert = require('node:assert/strict');
@@ -17,6 +17,17 @@ const saveFile=mockHome+"/sloth-save.json";
 const initTime=Date.now()-2*3600000;
 fs.writeFileSync(saveFile,JSON.stringify({version:1,updatedAt:initTime,wellness:{leaves:3},stats:{energy:95,hunger:20,affection:0,coins:305}}));
 require(project+"/save").openSave(saveFile,{now:initTime});
+const backupPath=path.join(mockHome,'exported.sloth');
+dialog.showSaveDialog=async()=>({canceled:false,filePath:backupPath});
+dialog.showOpenDialog=async()=>({canceled:false,filePaths:[backupPath]});
+dialog.showMessageBox=async()=>({response:1});
+let trayMenu;
+const buildMenu=Menu.buildFromTemplate;
+Menu.buildFromTemplate=function(template) {
+  const menu=buildMenu.call(this,template);
+  if(menu.items.some(item=>item.label==='Show sloth')) trayMenu=menu;
+  return menu;
+};
 require(project+'/main.js');
 
 async function until(check, ms=12500) {
@@ -94,6 +105,25 @@ app.whenReady().then(async()=>{
    assert.equal(before.slothId,after.slothId);
    assert.ok(fs.readdirSync(saveFile+'.journal').length>=2);
    console.log('certificate, recovery QR, rename, and durable journal verified');
+   await click('.backup-out');
+   await until(()=>run('document.querySelector(".recovery-feedback").textContent==="Backup downloaded."'));
+   const {readBundle}=require(project+'/save');
+   assert.equal(readBundle(fs.readFileSync(backupPath,'utf8')).state.dna.name,'Almond');
+   await run('petHost.dispatch({type:"rename",name:"Juniper"})');
+   await click('.backup-in');
+   await until(()=>run('document.querySelector(".recovery-feedback").textContent==="Your sloth is ready."'));
+   assert.equal((await snapshot()).dna.name,'Almond');
+   console.log('backup exported and restored through Electron IPC');
+   await run('window.cursorUpdates=0; petHost.onCursor(()=>window.cursorUpdates++); void 0;');
+   await delay(120);
+   const updates=await run('window.cursorUpdates');
+   win.close();
+   await until(()=>!win.isVisible());
+   assert.equal(await run('petHost.dispatch({type:"pet"}).then(result=>result.ok)'),false);
+   trayMenu.items.find(item=>item.label==='Show sloth').click();
+   await until(()=>win.isVisible());
+   await until(()=>run('window.cursorUpdates > '+updates));
+   console.log('close-to-tray and stationary-cursor tracking after reopening verified');
    const loaded=new Promise(resolve=>win.webContents.once('did-finish-load',resolve));
    win.webContents.forcefullyCrashRenderer();
    await Promise.race([loaded,delay(7000).then(()=>{throw Error('Renderer did not recover');})]);

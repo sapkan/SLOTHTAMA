@@ -39,7 +39,7 @@ Open **••• → Stats** to set weather or enable weekly visits. Pet a sleep
 
 The **Adoption Certificate** in **DNA** shows your Sloth ID and offers a Recovery Code and QR. Keep a **Download my sloth** backup if you want to move the full profile. Import shows the sloth's name, age, and coin balance before switching, and writes a rescue copy of the current profile first. A Recovery Code restores the generated identity, with a new inventory and progress. Renames and other edits are included in full backups.
 
-The desktop app keeps its journal, alternating snapshots, pointer and four rotating backups in Electron's user data folder. To make a raw copy, quit the app and copy the entire folder together. Every record has a checksum for corruption detection. There is no cloud sync. If the app cannot find a valid save, the Recovery screen lets you restore a backup or an identity; the original files are preserved.
+The desktop app keeps its journal, alternating snapshots, pointer and four rotating backups in Electron's user data folder. It resumes from the newest verified copy. To make a raw copy, quit the app and copy the entire folder together. Every record has a checksum for corruption detection. There is no cloud sync. If the app cannot find a valid save, the Recovery screen lets you restore a backup or an identity; the original files are preserved.
 
 Use **Items** to place a sun patch, toy or branch. The patch and branch stay mounted. Loose objects fall, slide and stack using their rotated bounding boxes. Put a patch near the sloth's current path to see it bask. A weekly visit from an isolated branch uses a temporary vine. One simulated week is 84 minutes of active app time. Travel and sleep can delay a visit.
 
@@ -58,7 +58,7 @@ The [limb kinetics study](https://pmc.ncbi.nlm.nih.gov/articles/PMC10263148/) de
 
 The live Electron preview uses the procedural Canvas renderer. For photorealistic source art, use a licensed, rigged brown-throated three-toed sloth with a fur groom, facial controls and markers at each paw contact. Pack fur and skin materials, including color, roughness and normal textures, into `sloth.blend` next to `package.json`. Add the model's action names in `tools/clips.json`. The pipeline in `tools/README.md` writes its assets to `app/assets/sloth/`. Live model integration would need to bind the paw markers to the surface contacts.
 
-Run `npm test` for the Node tests. See `CONTRACTS.md` for the module boundaries, IPC, and data schemas.
+Run `npm test` for the Node tests. Run `npx electron tools/qa/desktop` in a desktop session for an isolated smoke test. See `QA.md` for verified platforms and `CONTRACTS.md` for the module boundaries, IPC and data schemas.
 
 ## Window-aware patrol
 
@@ -79,4 +79,4 @@ debug window still work. Wayland does not expose other apps' windows.
 
 ## Browser preview
 
-Build with `node tools/build-preview.js` and serve `build/preview` with any local static web server. Use **Branch**, **Ground** and **Pick up** to compare poses. The care and wardrobe controls in this preview use a temporary profile.
+Build with `node tools/build-preview.js` and serve `build/preview` with any local static web server. Use **Branch**, **Ground** and **Pick up** to compare poses. Focus the sloth and press **Enter** or **Space** to pet it or use the selected tool. Care and wardrobe changes use a temporary profile.

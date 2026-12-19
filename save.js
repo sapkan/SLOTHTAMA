@@ -8,7 +8,7 @@ const identity = require('./identity');
 const appVersion = require('./package.json').version;
 const SNAPSHOT_ACTIONS = 12;
 const BACKUPS = 4;
-const MAX_IMPORT = 8 * 1024 * 1024;
+const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
 const sha = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const exists = name => fs.existsSync(name);
 const stamp = seq => String(seq).padStart(16,'0');
@@ -66,7 +66,7 @@ function recordAt(file) {
   if (value?.format===1 && Number.isSafeInteger(value.seq) && value.seq>=0 && validState(value.state)) return value;
 }
 function readBundle(content) {
-  if(typeof content!=='string' || Buffer.byteLength(content)>MAX_IMPORT) throw Error('This sloth file is too large.');
+  if(typeof content!=='string' || Buffer.byteLength(content)>MAX_BACKUP_BYTES) throw Error('This sloth file is too large.');
   let bundle;
   try { bundle=unseal(JSON.parse(content)); } catch {}
   if(bundle?.type!=='SLOTHTAMA' || bundle.version!==1 || !validState(bundle.state) ||
@@ -92,11 +92,10 @@ function openSave(file, { items = [], now = Date.now, fault } = {}) {
   if (!recovered) slot=1;
   // Records store after-images so replay is independent of the current
   // catalogue, random number generator, and wall clock.
-  for (const name of records) {
+  for (const name of [...records, ...archives]) {
     const entry=recordAt(name);
     if (entry && (!recovered || entry.seq>recovered.seq)) recovered=entry;
   }
-  if (!recovered) recovered=archives.map(recordAt).filter(Boolean).at(-1);
   function legacy() {
     let key;
     try { key=fs.readFileSync(file+'.key'); } catch {}
@@ -118,7 +117,7 @@ function openSave(file, { items = [], now = Date.now, fault } = {}) {
   if (!issue && recovered && recovered.seq<Math.max(anchor?.seq ?? 0,Number(path.basename(records.at(-1) || '0','.json')))) {
     issue='Recovered an earlier verified save. A newer copy could not be read.';
   }
-  let seq=Math.max(recovered?.seq ?? -1,...records.map(name=>Number(path.basename(name,'.json'))));
+  let seq=Math.max(recovered?.seq ?? -1,...[...records,...archives].map(name=>Number(path.basename(name,'.json'))));
   let checkpointSeq=anchor?.seq ?? -1;
   let lastSaved=recovered?.savedAt ?? 0;
   const previous=recovered?.state || old;
@@ -206,8 +205,20 @@ function openSave(file, { items = [], now = Date.now, fault } = {}) {
   }
   function bundle() {
     if(readOnly) throw Error(issue);
-    return JSON.stringify(seal({type:'SLOTHTAMA',version:1,appVersion,state:get(),
-      journal:list(folder).slice(-64).filter(recordAt).map(read)}));
+    const body = {type:'SLOTHTAMA',version:1,appVersion,state:get(),journal:[]};
+    // Full save states can contain a large Sanctuary. Include as many
+    // recent records as will fit, preserving the entire current state.
+    let bytes = Buffer.byteLength(JSON.stringify(seal(body))) + 1; // writeAtomic appends a newline
+    if (bytes > MAX_BACKUP_BYTES) throw Error('This sloth’s current save is too large for a portable backup.');
+    for (const name of list(folder).slice(-64).reverse()) {
+      const record = read(name);
+      if (!validState(unseal(record)?.state)) continue;
+      bytes += Buffer.byteLength(JSON.stringify(record)) + Number(body.journal.length > 0);
+      if (bytes > MAX_BACKUP_BYTES) break;
+      body.journal.push(record);
+    }
+    body.journal.reverse();
+    return JSON.stringify(seal(body));
   }
   function importState(state) {
     if (!validState(state) || state.dna.generatorVersion!==1) throw Error('This sloth file is unsupported.');
@@ -240,4 +251,4 @@ function openSave(file, { items = [], now = Date.now, fault } = {}) {
   return {get,status,dispatch,flush,presence,bundle,importState,restoreIdentity};
 }
 
-module.exports = {openSave,readBundle,writeAtomic};
+module.exports = {openSave,readBundle,writeAtomic,MAX_BACKUP_BYTES};

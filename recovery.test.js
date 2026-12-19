@@ -166,3 +166,44 @@ test('rotating backups restore a profile when both snapshots and the journal are
   for(const suffix of ['','.slot-b','.current','.journal']) fs.rmSync(filename+suffix,{force:true,recursive:true});
   assert.deepEqual(openSave(filename,{now:3000}).get(),store.get());
 });
+
+test('the newest verified backup wins when a stale snapshot is still readable',t=>{
+  const filename=file(t);
+  const store=openSave(filename,{items,now:6000});
+  store.dispatch({type:'rename',name:'Clover'});
+  const expected=store.flush();
+  const pointer=JSON.parse(fs.readFileSync(filename+'.current','utf8'));
+  const latestSlot=pointer.slot===0 ? filename : filename+'.slot-b';
+  fs.rmSync(latestSlot);
+  fs.rmSync(filename+'.journal',{recursive:true});
+  assert.deepEqual(openSave(filename,{items,now:6000}).get(),expected);
+});
+
+test('a large backup keeps the full profile and fits the import limit',t=>{
+  const filename=file(t);
+  const store=openSave(filename,{items,now:6000});
+  const current=store.get();
+  // Large but valid after-images stress the history budget. Multibyte
+  // text verifies that the export limit counts UTF-8 bytes.
+  current.sanctuary=Array.from({length:28},()=>({...current,notes:'🌿'.repeat(1400),sanctuary:[]}));
+  current.sanctuary.forEach(entry=>delete entry.sanctuary);
+  store.importState(current);
+  for(let i=0;i<55;i++) assert.ok(store.dispatch({type:'notes',text:'Entry '+i}).ok);
+  const content=store.bundle();
+  const parsed=readBundle(content+'\n');
+  assert.deepEqual(parsed.state,store.get());
+  assert.ok(parsed.journal.length>0 && parsed.journal.length<55);
+  assert.equal(parsed.journal.at(-1).state.notes,'Entry 54');
+  assert.ok(parsed.journal.every((record,index)=>!index || record.seq>parsed.journal[index-1].seq));
+});
+
+test('delayed notes cannot be applied to a different sloth after switching profiles',t=>{
+  const store=openSave(file(t),{items,now:6000});
+  const previous=store.get();
+  const current=openSave(file(t),{items,now:6000}).get();
+  store.importState(current);
+  const delayed=store.dispatch({type:'notes',text:'Draft for the first sloth',slothId:previous.dna.slothId});
+  assert.equal(delayed.ok,false);
+  assert.equal(store.get().notes,undefined);
+  assert.ok(store.dispatch({type:'notes',text:'A shared moment',slothId:current.dna.slothId}).ok);
+});

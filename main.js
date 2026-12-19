@@ -7,7 +7,7 @@ const { clipPose } = require('./pose');
 const { sanitizeClips } = require('./clips');
 const { clipRegions, layoutFor, windowBoundsFor } = require('./display');
 const { isLoginEnabled, setLoginEnabled } = require('./login');
-const { openSave, readBundle, writeAtomic } = require('./save');
+const { openSave, readBundle, writeAtomic, MAX_BACKUP_BYTES } = require('./save');
 const { recoveryCode } = require('./identity');
 const items = require('./items.json');
 
@@ -46,6 +46,8 @@ function setShape(overlay, rectangles) {
 }
 
 function clearInput(overlay) {
+  overlay.cursor = undefined;
+  overlay.shopRect = undefined;
   setInteractive(overlay, false);
   setShape(overlay, []);
 }
@@ -63,6 +65,7 @@ function sendLayout(overlay) {
   const key = JSON.stringify(layout);
   if (key === overlay.layoutKey) return;
   overlay.layoutKey = key;
+  overlay.cursor = undefined;
   overlay.win.webContents.send('pet:layout', layout);
   if (active) {
     sendDebug(overlay);
@@ -283,10 +286,10 @@ function activeOverlay(event) {
   return !hidden && overlay?.display.id === activeDisplay ? overlay : null;
 }
 
-function broadcastSave(save) {
+function broadcastSave(save, restored = false) {
   for (const overlay of overlays.values()) {
     if (overlay.ready && !overlay.win.isDestroyed()) {
-      overlay.win.webContents.send('pet:state', save);
+      overlay.win.webContents.send('pet:state', save, restored);
     }
   }
 }
@@ -359,7 +362,7 @@ function registerIpc() {
           title:'Choose a sloth backup',properties:['openFile'],filters:[{name:'Sloth backup',extensions:['sloth']}],
         });
         if(canceled) return {};
-        if(statSync(filePaths[0]).size>8*1024*1024) throw Error('This sloth file is too large.');
+        if(statSync(filePaths[0]).size>MAX_BACKUP_BYTES) throw Error('This sloth file is too large.');
         const {state}=readBundle(readFileSync(filePaths[0],'utf8'));
         const days=Math.max(0,Math.floor((Date.now()-state.dna.createdAt)/86400000));
         const choice=await dialog.showMessageBox({
@@ -368,18 +371,18 @@ function registerIpc() {
           buttons:['Cancel','Restore backup'],defaultId:0,cancelId:0,
         });
         if(choice.response!==1) return {};
-        broadcastSave(store.importState(state));
+        broadcastSave(store.importState(state), true);
         publishSaveStatus();
         return {restored:true};
       }
       if(request?.type==='identity') {
         const choice=await dialog.showMessageBox({
           type:'question',title:'Restore a sloth’s identity',message:'Restore from Recovery Code?',
-          detail:'This restores the original name, traits and appearance. Inventory, coins, bond and care history require a full backup.',
+          detail:'This restores the adoption name, traits and appearance. A custom name, inventory, coins, bond and care history require a full backup.',
           buttons:['Cancel','Restore identity'],defaultId:0,cancelId:0,
         });
         if(choice.response!==1) return {};
-        broadcastSave(store.restoreIdentity(request.code));
+        broadcastSave(store.restoreIdentity(request.code), true);
         publishSaveStatus();
         return {restored:true};
       }
@@ -514,15 +517,14 @@ if (!app.requestSingleInstanceLock()) {
       }
     },15000);
     app.once('will-quit',()=>clearInterval(presenceTimer));
-    let lastCursor;
     const cursorTimer = setInterval(() => {
       const overlay = overlays.get(activeDisplay);
       if (!overlay?.ready || hidden || overlay.win.isDestroyed()) return;
       const p = screen.getCursorScreenPoint();
       const bounds = overlay.win.getContentBounds();
       const x = p.x-bounds.x, y = p.y-bounds.y;
-      if (lastCursor?.x === x && lastCursor.y === y && lastCursor.id === activeDisplay) return;
-      lastCursor = {x,y,id:activeDisplay};
+      if (overlay.cursor?.x === x && overlay.cursor?.y === y) return;
+      overlay.cursor = {x,y};
       overlay.win.webContents.send('pet:cursor',{x,y});
     },33);
     app.once('will-quit', () => clearInterval(cursorTimer));
