@@ -71,7 +71,8 @@ test('v1 saves upgrade on first edit and preserve wardrobe and rotation across r
   };
   fs.writeFileSync(file, JSON.stringify(legacy));
   const store = openSave(file, options);
-  assert.deepEqual(store.get(), { ...legacy, equipped: {} });
+  assert.deepEqual(store.get(), { ...legacy, equipped: {},
+    settings: require('./behavior').defaultSettings, preferences: 10 });
   assert.equal(fs.readFileSync(file, 'utf8'), JSON.stringify(legacy));
   for (const itemId of ['felt-hat', 'knit-scarf']) {
     assert.ok(store.dispatch({ type: 'buy', itemId }).ok);

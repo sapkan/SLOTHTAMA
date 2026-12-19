@@ -195,6 +195,36 @@
     ctx.restore();
   }
 
+  // These locks share the texture's dorsal contour. Only their ends
+  // bend, so there is no shearing or sliding at the roots.
+  function guardHairs(ctx, rear, front, thickness, lag) {
+    const dx = front.x-rear.x, dy = front.y-rear.y;
+    ctx.save();
+    ctx.translate(rear.x,rear.y);
+    ctx.rotate(Math.atan2(dy,dx));
+    ctx.scale(Math.hypot(dx,dy)/coats.torso.length,thickness);
+    ctx.lineCap = 'round';
+    const drift = Math.sin(lag)*21;
+    const colors = ['#44382d87','#bea98c97','#8a775db8','#deccb66f'];
+    for (let i = 0; i < 18; i++) {
+      const x = i*7-9;
+      const { centre, radius } = section(coats.torso.profile,x);
+      const y = centre+radius-6;
+      const length = 9+3*Math.sin(i*4.2);
+      const sweep = -length*.54+drift+2.4*Math.cos(i*.89);
+      for (let j = 0; j < 6; j++) {
+        ctx.strokeStyle = colors[(i+j)%4];
+        ctx.lineWidth = j === 0 ? 1.38 : .63;
+        ctx.beginPath();
+        ctx.moveTo(x+j*.8,y);
+        ctx.quadraticCurveTo(x+j*.64+sweep*.28,y+length*.68,
+          x+j*.48+sweep,y+length+Math.sin(i+j)*1.9);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   function drawBody(ctx, rig, options) {
     const [pelvis,,,chest,,head] = rig.spine;
     const { breath, curl } = rig.view;
@@ -206,7 +236,9 @@
     const padding = Math.max(0, 82-dx)*.5;
     const rear = { x: pelvis.position.x-padding, y: pelvis.position.y+frontal*7 };
     const front = { x: chest.position.x+padding, y: chest.position.y+frontal*7 };
-    segment(ctx,coats.torso,rear,front,options,false,1+expansion+(curl || 0)*.08);
+    const thickness = 1+expansion+(curl || 0)*.08;
+    segment(ctx,coats.torso,rear,front,options,false,thickness);
+    guardHairs(ctx,rear,front,thickness,rig.view.furLag ?? 0);
     segment(ctx,coats.nape,chest.position,head.position,options,false);
   }
 
@@ -221,8 +253,15 @@
     // The middle hook passes through the exact IK contact. The turned-in
     // tips and rounded ends leave the claws wrapped around the support.
     for (const index of [-1,0,1]) {
-      const x = index*5.5;
-      const end = index === 0 ? 0 : .9;
+      // The digits wrap in succession. The last digit to close is the
+      // first to lift. Keep the middle shaft pinned while it bears weight.
+      const hook = limb.hook ?? 1;
+      const phase = Math.max(0, Math.min(1, (hook-(index+1)*.27)/.46));
+      const closed = phase*phase*(3-2*phase);
+      const free = 1-closed;
+      const x = index*6;
+      const tip = x+free*(index*1.8+2.4);
+      const end = index === 0 ? 0 : .9+free*2.7;
       const keratin = ctx.createLinearGradient(x-2,13,x+2,-4);
       keratin.addColorStop(0,limb.far ? '#44382f' : '#57483b');
       keratin.addColorStop(.66,limb.far ? '#65594d' : '#847566');
@@ -231,18 +270,18 @@
       ctx.lineWidth = 4.25;
       ctx.beginPath();
       ctx.moveTo(x+1,14);
-      ctx.bezierCurveTo(x-1,10,x-2,3,x,end);
+      ctx.bezierCurveTo(x-1,10,tip-2,3,tip,end);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(x,end);
-      ctx.quadraticCurveTo(x+3,end-5.7,x+7.4,end-1.4);
+      ctx.moveTo(tip,end);
+      ctx.quadraticCurveTo(tip+3,end-5.7+free*3.1,tip+7.4+free*1.3,end-1.4+free*4.2);
       ctx.lineWidth = 2.55;
       ctx.stroke();
       ctx.strokeStyle = '#cbb89461';
       ctx.lineWidth = .85;
       ctx.beginPath();
       ctx.moveTo(x-.6,12);
-      ctx.bezierCurveTo(x-1.5,9,x-2.4,3,x-.9,1);
+      ctx.bezierCurveTo(x-1.5,9,tip-2.4,3,tip-.9,end+1);
       ctx.stroke();
     }
     ctx.restore();
@@ -259,8 +298,10 @@
       ctx.arc(root.x, root.y, 31, 0, Math.PI*2);
       ctx.fill();
     }
-    segment(ctx,limb.fore ? coats.upper : coats.thigh,root,elbow,options,limb.far);
-    segment(ctx,coats.lower,elbow,wrist,options,limb.far,limb.fore ? 1 : 1.05);
+    const tension = (limb.load ?? .5)-.5;
+    const flex = 1+tension*(limb.fore ? .11 : .05);
+    segment(ctx,limb.fore ? coats.upper : coats.thigh,root,elbow,options,limb.far,flex);
+    segment(ctx,coats.lower,elbow,wrist,options,limb.far,limb.fore ? 1+tension*.045 : 1.05);
     // A short projected forearm still has a rounded palm at the claw roots.
     const angle = Math.atan2(wrist.y-elbow.y, wrist.x-elbow.x);
     const palm = ctx.createLinearGradient(wrist.x, wrist.y-9, wrist.x, wrist.y+9);

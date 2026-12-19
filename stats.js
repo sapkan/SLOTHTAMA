@@ -1,7 +1,15 @@
 (() => {
   const config = typeof module === 'object' ? require('./config') : globalThis.SlothConfig;
+  const { presets, defaultSettings, weatherOptions } =
+    typeof module === 'object' ? require('./behavior') : globalThis.SlothBehavior;
   const HOUR_MS = 3600000;
   const WEARABLE_SLOTS = ['hat', 'scarf'];
+
+  function validSetting(key, value) {
+    if (key === 'personality') return typeof value === 'string' && Object.hasOwn(presets,value);
+    if (key === 'weather') return weatherOptions.includes(value);
+    return ['sound','weekly','baby'].includes(key) && typeof value === 'boolean';
+  }
 
   function initialSave(now) {
     return {
@@ -13,6 +21,8 @@
         affection: config.START_AFFECTION,
         coins: config.START_COINS,
       },
+      settings: { ...defaultSettings },
+      preferences: now & 15,
       inventory: {},
       equipped: {},
       placed: [],
@@ -53,6 +63,12 @@
     for (const key of ['energy', 'hunger', 'affection']) {
       save.stats[key] = percentage(raw.stats?.[key], save.stats[key]);
     }
+    if (Number.isInteger(raw.preferences) && raw.preferences >= 0 && raw.preferences < 16) {
+      save.preferences = raw.preferences;
+    }
+    for (const key of Object.keys(defaultSettings)) {
+      if (validSetting(key,raw.settings?.[key])) save.settings[key] = raw.settings[key];
+    }
     save.stats.coins = count(raw.stats?.coins, save.stats.coins);
     const catalog = knownItems(items);
     save.inventory = Object.fromEntries(
@@ -78,6 +94,7 @@
     return {
       ...save,
       stats: { ...save.stats },
+      settings: { ...defaultSettings, ...save.settings },
       inventory: { ...save.inventory },
       equipped: { ...save.equipped },
       placed: save.placed.map(item => ({ ...item })),
@@ -91,7 +108,8 @@
     const hours = (now - start) / HOUR_MS;
     next.updatedAt = now;
     next.stats.energy = percentage(save.stats.energy - hours * config.ENERGY_PER_HOUR);
-    next.stats.hunger = percentage(save.stats.hunger + hours * config.HUNGER_PER_HOUR);
+    const appetite = presets[next.settings.personality].appetite;
+    next.stats.hunger = percentage(save.stats.hunger + hours * config.HUNGER_PER_HOUR * (.75 + .5 * appetite));
     // Boundaries on a single time axis preserve whole-coin earnings across frequent saves.
     const coinBucket = time => Math.floor(time / HOUR_MS * config.COINS_PER_HOUR);
     next.stats.coins = Math.min(Number.MAX_SAFE_INTEGER,
@@ -126,6 +144,20 @@
   function applyAction(save, action, items, makeId) {
     const next = copySave(save);
     switch (action?.type) {
+      case 'drives':
+        if (![action.energy,action.affection].every(validFraction)) throw new Error('Check the sloth drives.');
+        next.stats.energy = action.energy*100;
+        next.stats.affection = action.affection*100;
+        return next;
+      case 'settings': {
+        const patch = action.settings;
+        if (!patch || typeof patch !== 'object' || Array.isArray(patch) ||
+            !Object.entries(patch).every(([key,value]) => validSetting(key,value))) {
+          throw new Error('Check the sloth settings.');
+        }
+        Object.assign(next.settings,patch);
+        return next;
+      }
       case 'tick':
         return next;
       case 'pet':

@@ -137,3 +137,98 @@ test('rotated branch supports stretching, scratching, yawning, sleep and waking'
   }
   assert.deepEqual(visited,new Set(['hang','stretch','scratch','yawn','awake']));
 });
+
+const { STEP_SECONDS, TREE_BLPS, BODY_LENGTH } = require('./config');
+const ticks = Math.round(STEP_SECONDS/dt);
+
+function support(surface, position, direction=1, reversing) {
+  return {
+    mode:'DESKTOP', state:reversing == null ? 'travel':'turn', edge:surface,
+    point:surface.point(position), distance:position, surfaces:[surface],
+    n:surface.n, d:{x:surface.d.x*direction,y:surface.d.y*direction},
+    direction, reversing, travel:position, squash:0,
+  };
+}
+
+test('a complete lateral cycle unloads, unhooks, advances and reloads each grip separately', () => {
+  const ceiling=perimeter(area)[2];
+  const solver=createDesktopRig(()=>.5);
+  const lifts=[];
+  let last;
+  let previous=[];
+  for (let i=0;i<4*ticks;i++) {
+    const phase=(i%ticks)/ticks;
+    const index=Math.floor(i/ticks);
+    const view=support(ceiling,600+BODY_LENGTH*TREE_BLPS*i*dt);
+    const pose=solver.step(view,dt,{intent:{activity:'move'},gait:{index,phase,moving:true}});
+    const count=verify(pose,[ceiling]);
+    const limb=pose.rig.limbs[index];
+    if (count===3 && last!==index) {
+      lifts.push(index);
+      last=index;
+    }
+    if (phase>.25 && phase<.6) {
+      assert.equal(limb.hook,0);
+      assert.equal(limb.load,0);
+      assert.equal(count,3);
+    }
+    if (phase>.85) {
+      assert.equal(count,4);
+      assert.equal(limb.hook,1);
+      assert.ok(limb.load>.5);
+    }
+    previous=pose.rig.limbs.map((leg,j)=>{
+      const hand=pose.toWorld(leg.end.position);
+      if (previous[j]) {
+        const change=gap(hand,previous[j].hand);
+        assert.ok(change<1.3,'no wrist jump in swing');
+        if (leg.planted && previous[j].fixed) assert.ok(change<.001);
+      }
+      return {hand, fixed:leg.planted};
+    });
+  }
+  assert.deepEqual(lifts,[0,1,2,3]);
+});
+
+test('rotating through a frontal view changes support one foot at a time', () => {
+  const ceiling=perimeter(area)[2];
+  const solver=createDesktopRig(()=>.5);
+  let previous=[];
+  for (let i=0;i<ticks*4;i++) {
+    const turn=i/(4*ticks);
+    const view=support(ceiling,700,turn<.5 ? 1:-1,turn);
+    const gait={index:Math.floor(i/ticks),phase:(i%ticks)/ticks,moving:true};
+    const pose=solver.step(view,dt,{intent:{activity:'move'},gait});
+    verify(pose,[ceiling]);
+    previous=pose.rig.limbs.map((limb,j)=>{
+      const hand=pose.toWorld(limb.end.position);
+      if (previous[j]) {
+        const delta=gap(previous[j].hand,hand);
+        if (previous[j].fixed && limb.planted) assert.ok(delta<.001);
+        assert.ok(delta<2.5,'turn keeps even a released hand continuous');
+      }
+      return {hand, fixed:limb.planted};
+    });
+  }
+});
+
+test('interrupted social reach returns smoothly while all other grips hold', () => {
+  const floor=perimeter(area)[0];
+  const solver=createDesktopRig(()=>.5);
+  let prior;
+  for (let i=0;i<120*11;i++) {
+    const time=i*dt;
+    const activity=time<9 ? 'reach' : 'happy';
+    const view=support(floor,800);
+    const pose=solver.step(view,dt,{intent:{activity,progress:time/16,quirks:{hand:'left',hold:3}}});
+    const count=verify(pose,[floor]);
+    const hand=pose.toWorld(pose.rig.limbs[3].end.position);
+    if (prior) assert.ok(gap(hand,prior)<1);
+    if (time>7 && time<9) {
+      assert.equal(count,3);
+      assert.ok(hand.x>view.point.x+80);
+    }
+    if (time>10.75) assert.equal(count,4);
+    prior=hand;
+  }
+});

@@ -8,6 +8,8 @@
   <link rel="stylesheet" href="hud.css">
   <link rel="stylesheet" href="shop.css">
   <script defer src="config.js"></script>
+  <script defer src="behavior.js"></script>
+  <script defer src="item-physics.js"></script>
   <script defer src="physics.js"></script>
   <script defer src="surfaces.js"></script>
   <script defer src="pose.js"></script>
@@ -33,7 +35,7 @@
   <div id="pet-ui" hidden>
     <button id="pet-edit" type="button" aria-pressed="false" aria-keyshortcuts="E" title="Edit items (E when the pet is focused)"><span aria-hidden="true">✎</span> <span id="edit-label">Edit</span></button>
     <p id="edit-banner" role="status" hidden>Tap a placed item to move or rotate it.</p>
-    <button id="pet-launcher" type="button" aria-controls="pet-panel" aria-expanded="false">Sloth</button>
+    <button id="pet-launcher" type="button" title="Sloth controls · D toggles physics while focused" aria-controls="pet-panel" aria-expanded="false">Sloth</button>
     <section id="pet-panel" aria-label="Sloth controls" hidden>
       <header class="panel-header">
         <strong>Sloth</strong>

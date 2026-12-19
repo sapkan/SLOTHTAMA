@@ -2,7 +2,6 @@
   const node = typeof module === 'object';
   const config = node ? require('./config') : globalThis.SlothConfig;
   const S = node ? require('./surfaces') : globalThis.SlothSurfaces;
-  const P = node ? require('./pose') : globalThis.SlothPose;
   const F = node ? require('./physics') : globalThis.SlothPhysics;
   const { URGENT_MULT, CORNER_SECONDS, WINDOW_STABLE_MS, SWITCH_STABLE_MS,
     RECT_SMOOTH_MS, ALERT_MS, LAND_PAUSE_MS, BODY_THICKNESS, GRAB_DISTANCE, SLEEP_MS } = config;
@@ -52,6 +51,17 @@
     let squash = 0;
     let airborneFloor;
     let phaseTime = now;
+    let request;
+    let trip;
+
+    // An isolated placed perch has no wall. Give it a continuous route
+    // down a hanging vine and back via the very same three supports.
+    function vineRoute(branch) {
+      const foot={x:branch.end.x,y:area.y+area.height};
+      return [branch,
+        S.surface('vine',branch.end,foot,S.LEFT,1,'wall'),
+        S.surface('vine-floor',foot,{x:area.x,y:foot.y},S.UP,1,'floor')];
+    }
 
     function setEdge(next, s) {
       edge = next;
@@ -67,7 +77,8 @@
       area = next;
       display = nextDisplay;
       edges = S.perimeter(area);
-      const replacement = (mode === 'WINDOW' && smoothed ? arch(smoothed) : [...edges, ...branches])
+      if (trip) trip=vineRoute(trip[0]);
+      const replacement = (mode === 'WINDOW' && smoothed ? arch(smoothed) : trip || [...edges, ...branches])
         .find(item => item.id === edge?.id);
       if (replacement && !body && state !== 'held') setEdge(replacement, distance);
       else if (!replacement && mode === 'DESKTOP' && edges.length && !body && state !== 'held') {
@@ -77,6 +88,13 @@
 
     function setBranches(next) {
       branches = S.fromPlaced(next);
+      if (trip) {
+        const perch=branches.find(b=>b.id===trip[0].id);
+        if (!perch) return beginFall(phaseTime);
+        trip=vineRoute(perch);
+        if (state!=='turn') setEdge(trip.find(s=>s.id===edge.id),distance);
+        return;
+      }
       if (edge?.kind !== 'branch' || state === 'held' || state === 'fall') return;
       const replacement = branches.find(item => item.id === edge.id);
       if (replacement) setEdge(replacement, distance);
@@ -111,7 +129,7 @@
     }
 
     function beginFall(now, destination = 'floor', vx = 0, vy = 0) {
-      turn = reversal = gesture = undefined;
+      trip = turn = reversal = gesture = undefined;
       sleepAfterRest = false;
       airNormal = n;
       airDirection = d;
@@ -156,7 +174,7 @@
         target = latest;
         const t = 1 - Math.exp(-dt * 1000 / RECT_SMOOTH_MS);
         for (const key of ['x', 'y', 'width', 'height']) smoothed[key] = mix(smoothed[key], latest[key], t);
-      } else if (mode === 'DESKTOP' && !reversal && edge?.kind !== 'branch' && usable && now - candidateSince >= WINDOW_STABLE_MS && !['held', 'land', 'turn'].includes(state)) {
+      } else if (!trip && (!request || request.speed > 0 && !request.weekly) && mode === 'DESKTOP' && !reversal && edge?.kind !== 'branch' && usable && now - candidateSince >= WINDOW_STABLE_MS && !['held', 'land', 'turn'].includes(state)) {
         beginUrgent(usable, now);
       }
       if (!usable || pendingTarget?.id !== usable.id) pendingTarget = null;
@@ -165,7 +183,7 @@
     // Fold from profile to a frontal view while the feet step around.
     // Change the tangent when it has no projected length, then unfold.
     function reverse() {
-      reversal = { start: direction, elapsed: 0, duration: 3.6 };
+      reversal = { start: direction, elapsed: 0, duration: request ? config.REVERSE_SECONDS : 3.6 };
     }
 
     function rest(now) {
@@ -212,8 +230,8 @@
         activeTurn.time += dt;
         const fraction = Math.min(1, activeTurn.time / activeTurn.seconds);
         const eased = fraction * fraction * (3 - 2 * fraction);
-        n = P.rotate(activeTurn.fromN, activeTurn.delta * eased);
-        d = P.rotate(activeTurn.fromD, activeTurn.delta * eased);
+        n = F.rotateToward(activeTurn.fromN, activeTurn.delta, eased);
+        d = F.rotateToward(activeTurn.fromD, activeTurn.delta, eased);
         if (fraction === 1) {
           const next = route.find(item => item.id === activeTurn.nextId);
           turn = null;
@@ -227,7 +245,7 @@
       const limit = direction > 0 ? current.length : 0;
       // Turn inward with feet still spaced on the branch or open ledge.
       const index = route.indexOf(current) + direction;
-      const openEnd = current.kind === 'branch' || (mode === 'WINDOW' && (index < 0 || index === route.length));
+      const openEnd = trip ? !trip[index] : current.kind === 'branch' || (mode === 'WINDOW' && !route[index]);
       let end = openEnd ? limit - direction * Math.min(current.length * .31, 45) : limit;
       if (openEnd && (end - distance) * direction < 0) end = distance;
       const urgent = mode === 'URGENT_CLIMB';
@@ -242,7 +260,7 @@
           return;
         }
       }
-      const speed = (speedFor?.(current, area.width) || current.speed) * (urgent ? URGENT_MULT : 1);
+      const speed = request ? request.speed : (speedFor?.(current, area.width) || current.speed) * (urgent ? URGENT_MULT : 1);
       const advance = Math.min(Math.abs(end - distance), speed * dt);
       setEdge(current, distance + advance * direction);
       travel += advance;
@@ -252,9 +270,9 @@
           reverse();
         } else {
           const next = route[(index + route.length) % route.length];
-          turnTo(next, CORNER_SECONDS, direction > 0 ? 0 : next.length);
+          turnTo(next, request ? config.PIVOT_SECONDS : CORNER_SECONDS, direction > 0 ? 0 : next.length);
         }
-      } else if (!urgent && now >= wanderAt) {
+      } else if (!request && !urgent && now >= wanderAt) {
         if (random() < .24 && current.kind !== 'branch') {
           reverse();
           wanderAt = now + 12000;
@@ -271,16 +289,9 @@
       const t = Math.min(1, airTime / Math.max(.16, full * .55));
       const delta = Math.atan2(airNormal.x * S.UP.y - airNormal.y * S.UP.x,
         airNormal.x * S.UP.x + airNormal.y * S.UP.y);
-      n = P.rotate(airNormal, delta * t);
-      d = P.rotate(airDirection, delta * t);
-      let landed;
-      if (top) {
-        body.vy += area.height * 1.65 * dt;
-        body.y += body.vy * dt;
-        landed = body.y >= floor;
-      } else {
-        landed = F.fall(body, area.height, floor, dt);
-      }
+      n = F.rotateToward(airNormal, delta, t);
+      d = F.rotateToward(airDirection, delta, t);
+      const landed = F.fall(body,area.height,floor,dt,!request && !top);
       body.x = clamp(body.x, area.x, area.x + area.width);
       point = { x: body.x, y: Math.min(floor, body.y) };
       if (!landed) return;
@@ -296,10 +307,20 @@
       setEdge(landing, landing.project(point));
     }
 
-    function step(now, dt, obstacles = []) {
+    function step(now, dt, obstacles = [], motion) {
+      request = motion;
       phaseTime = now;
       if (!edges.length) return snapshot();
       updateTarget(obstacles, now, dt);
+      if (request && !body && state === 'travel' && !reversal && mode !== 'URGENT_CLIMB') {
+        if (request.weekly && mode === 'WINDOW') beginFall(now);
+        else if (request.weekly === true && edge.kind === 'branch' && !trip) {
+          trip=vineRoute(edge);
+          if (direction<0) reverse();
+        } else if (trip && !request.weekly && edge.kind==='branch' && distance<edge.length-20) trip=null;
+        else if (trip && !request.weekly && edge.kind!=='branch' && direction>0) reverse();
+        else if (request.sign && request.sign !== direction && request.speed > 0) reverse();
+      }
       if (state === 'held') return snapshot();
       if (body) advanceFall(dt, now);
       else if (reversal && state !== 'alert') {
@@ -333,31 +354,37 @@
         }
       } else {
         const route = mode === 'WINDOW' && smoothed ? arch(smoothed) :
-          edge?.kind === 'branch' ? branches : edges;
+          trip || (edge?.kind === 'branch' ? branches : edges);
         walk(route, dt, now);
       }
       return snapshot();
     }
 
-    function hold(anchor) {
-      if (state !== 'held') heldMode = target ? 'WINDOW' : 'DESKTOP';
-      turn = body = reversal = gesture = undefined;
+    let handSide;
+    function hold(anchor, side) {
+      if (state !== 'held') {
+        heldMode = mode === 'WINDOW' && target ? 'WINDOW' : 'DESKTOP';
+        if (heldMode === 'DESKTOP') pendingTarget = target = smoothed = null;
+      }
+      trip = turn = body = reversal = gesture = undefined;
       sleepAfterRest = false;
       state = 'held';
-      point = anchor;
+      point = {...anchor};
+      handSide=side;
       n = S.DOWN;
-      d = S.RIGHT;
+      d = side===-1 ? S.LEFT : S.RIGHT;
     }
 
     function release(anchor, velocity = {}) {
-      point = anchor;
+      point = {...anchor};
       const window = heldMode === 'WINDOW' && smoothed;
-      const route = window ? [...arch(smoothed), ...branches] : [...edges.slice(1), ...branches];
+      const route = [...(window ? arch(smoothed) : []), ...branches, ...edges.slice(1)];
       const grip = F.nearestGrip(route, anchor, GRAB_DISTANCE);
       if (grip) {
         const s = grip.surface.project(anchor);
         const branch = grip.surface.kind === 'branch';
-        mode = window && !branch ? 'WINDOW' : 'DESKTOP';
+        mode = window && grip.surface.id.startsWith('window-') ? 'WINDOW' : 'DESKTOP';
+        if (mode === 'DESKTOP') pendingTarget = target = smoothed = null;
         if (branch) {
           pendingTarget = target = smoothed = null;
           restCount = 0;
@@ -365,17 +392,23 @@
         } else wanderAt = phaseTime + 8500;
         state = 'travel';
         direction = branch && s > grip.surface.length * .65 ? -1 : 1;
+        // Retain handedness through a grab. A reversal is an explicit
+        // four-step exchange, never a mirror on a single tick.
+        if (handSide) {
+          const {n,d}=grip.surface;
+          direction=handSide*Math.sign(d.x*n.y-d.y*n.x);
+        }
         setEdge(grip.surface, s);
       } else beginFall(phaseTime, 'floor', velocity.vx || 0, velocity.vy || 0);
     }
 
     function snapshot() {
-      return { mode, state: reversal && state === 'travel' ? 'turn' : state,
+      return { mode, trip, state: reversal && state === 'travel' ? 'turn' : state,
         reversing: reversal && reversal.elapsed / reversal.duration,
         corner: turn && turn.time / turn.seconds, gesture,
         edge, distance, direction, travel, point, n, d, squash,
         obstacle: target, gripSurfaces: mode === 'WINDOW' && target ? arch(target) : [],
-        surfaces: mode === 'WINDOW' && smoothed ? arch(smoothed) : [...edges, ...branches] };
+        surfaces: mode === 'WINDOW' && smoothed ? arch(smoothed) : trip || [...edges, ...branches] };
     }
 
     return { step, snapshot, setArea, setBranches, hold, release, wake };

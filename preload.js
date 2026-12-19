@@ -10,6 +10,8 @@ function subscribe(channel, callback) {
 
 contextBridge.exposeInMainWorld('petHost', {
   onObstacles: callback => subscribe('obstacles:update', callback),
+  onCursor: callback => subscribe('pet:cursor', callback),
+  toggleDebug: () => ipcRenderer.send('pet:toggle-debug'),
   onDebug: callback => subscribe('pet:debug', callback),
   reportPanel: rect => ipcRenderer.send('obstacles:panel', rect),
   moveFake: rect => ipcRenderer.send('obstacles:fake', rect),

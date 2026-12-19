@@ -1,27 +1,27 @@
 (() => {
-  const { FRAME_MS, STEP_DISTANCE, BODY_THICKNESS } = SlothConfig;
-  const { STEP, pendulum, swing, drag, gripImpulse } = SlothPhysics;
-  const { createDesktopRig, SCALE } = SlothDesktopRig;
+  const { FRAME_MS } = SlothConfig;
+  const { SCALE } = SlothDesktopRig;
   const TAU = Math.PI * 2;
 
   const activityLabels = {
     crawl: 'Crawling', climb: 'Climbing', hang: 'Hanging', sleep: 'Sleeping', look: 'Looking around',
     stretch: 'Reaching', scratch: 'Scratching', yawn: 'Yawning', held: 'Being held', turn: 'Turning',
+    blink: 'Blinking', nod: 'Nodding off', curl: 'Curling up', wake: 'Waking up', reach: 'Reaching out',
+    idleReach: 'Stretching', happy: 'Content', shy: 'Feeling shy', sniff: 'Sniffing', rake: 'Grooming',
+    lick: 'Grooming', feed: 'Eating leaves', bask: 'Basking', cling: 'Cuddling', dig: 'Digging',
     land: 'Settling', fall: 'Dropping', alert: 'Alert', pause: 'Resting',
   };
 
-  function createBrain({ canvas, setRect, setCapture, onPet, getPlacedSurfaces, getSave = () => ({}), onActivity }) {
+  function createBrain({ canvas, setRect, setCapture, onPet, getPlacedSurfaces, getSave = () => ({}), onActivity, onIntent, stepItems, getItems, onWhistle }) {
     const ctx = canvas.getContext('2d');
     const motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    const desktopRig = createDesktopRig();
-    const swingBody = pendulum();
+    let nextHud = 0;
     let animation, spriteRect, cursor;
-    let layout, patrol, frameTimer, previous, accumulator, held;
+    let layout, world, frameTimer, previous, held;
     let obstacles = [];
     let debug = false;
     let dirtyKey = '';
     let dirty = [];
-    let happyUntil = 0;
     let elapsed = 0;
     let lastActivity;
 
@@ -40,7 +40,6 @@
       frameTimer = undefined;
       layout = next;
       cancelHold();
-      desktopRig.reset();
       animation = undefined;
       spriteRect = undefined;
       dirty = [];
@@ -55,20 +54,16 @@
       }
       const area = next.patrol || next.area;
       const display = next.display || area;
-      if (!patrol) {
-        patrol = SlothPatrol.createPatrol({
-          area, display, now: performance.now(), thickness: BODY_THICKNESS,
-        });
-      } else patrol.setArea(area, display);
+      if (!world) world = SlothPhysics.createWorld({area, display, save:getSave(), stepItems, onWhistle});
+      else world.setArea(area, display);
       refreshSurfaces();
       resizeCanvas();
       previous = performance.now();
-      accumulator = 0;
       frameTimer = setTimeout(frame, 0);
     }
 
     function refreshSurfaces() {
-      if (layout?.active && patrol) patrol.setBranches(getPlacedSurfaces());
+      if (layout?.active && world) world.setBranches(getPlacedSurfaces());
     }
 
     function ellipse(x, y, rx, ry, fill, stroke) {
@@ -100,7 +95,15 @@
       const grips = animation.rig.limbs.filter(limb => limb.planted).length;
       const { rig } = animation;
       const degrees = angle => Math.round(angle / SlothRig.RAD) + '°';
+      const { drives, reason } = animation.intent;
+      const percent = key => Math.round(drives[key]*100);
       const lines = [
+        animation.support + '   ·   ' + animation.speed.toFixed(2) + ' px/s',
+        'Head ↑ ' + (animation.worldUp ? 'PASS' : 'CHECK') + '   Roll ' + degrees(rig.view.roll),
+        reason,
+        `Energy ${percent('energy')}   Hunger ${percent('hunger')}   Warmth ${percent('warmth')}`,
+        `Affection ${percent('affection')}   Curiosity ${percent('curiosity')}   Comfort ${percent('comfort')}`,
+
         `${view.mode} / ${rig.view.activity} / ${grips} grips`,
         `Neck yaw ${degrees(rig.view.yaw)}    Pitch ${degrees(rig.view.pitch)}`,
         ...rig.limbs.map(limb => {
@@ -111,7 +114,7 @@
         }),
       ];
       const label = { x: area.x + 12, y: area.y + 68,
-        width: Math.max(...lines.map(text => ctx.measureText(text).width)) + 20, height: 18 * lines.length + 14 };
+        width: Math.max(...lines.map(text => ctx.measureText(text).width)) + 44, height: 18 * lines.length + 14 };
       ctx.fillStyle = '#182623ed';
       ctx.fillRect(label.x, label.y, label.width, label.height);
       ctx.fillStyle = '#d8fff0';
@@ -138,6 +141,15 @@
           y: tip.y - edge.n.y * 7 + edge.d.y * sign * 5,
         });
       }
+      ctx.strokeStyle = '#ffc77e';
+      const origin = {x:label.x+label.width-20,y:label.y+8};
+      const tip = {x:origin.x,y:origin.y+27};
+      line(origin,tip);
+      for (const dx of [-5,5]) line(tip,{x:tip.x+dx,y:tip.y-7});
+      for (const limb of rig.limbs) if (limb.contact) {
+        const grip = animation.toWorld(limb.contact.point);
+        ellipse(grip.x,grip.y,3,3,'#93ffe1','#165649');
+      }
       ellipse(animation.point.x, animation.point.y, 4, 4, '#ffcb81');
       return regions;
     }
@@ -158,11 +170,22 @@
         ctx.clip('evenodd');
       }
 
+      let vine;
+      if (view.trip) {
+        const { start, end } = view.trip[1];
+        const bark=ctx.createLinearGradient(start.x-4,0,start.x+4,0);
+        bark.addColorStop(0,'#483924');
+        bark.addColorStop(.37,'#9b8455');
+        bark.addColorStop(1,'#4a472c');
+        vine={x:Math.floor(start.x)-1,y:Math.floor(start.y),width:9,height:Math.ceil(end.y-start.y)+2};
+        ctx.fillStyle=bark;
+        ctx.fillRect(start.x,start.y,6,end.y-start.y);
+      }
       const { point, d, n, rig } = animation;
       ctx.translate(point.x, point.y);
       ctx.transform(d.x*SCALE, d.y*SCALE, n.x*SCALE, n.y*SCALE, 0, 0);
       SlothArt.draw(ctx, rig, {
-        debug, d, n, time: elapsed, state: view.state, kind: view.edge?.kind,
+        debug, d, n, intent: animation.intent, time: elapsed, state: view.state, kind: view.edge?.kind,
         reducedMotion: motionPreference?.matches, equipped: getSave().equipped,
       });
       ctx.restore();
@@ -170,6 +193,7 @@
       const sprite = boundsFor(animation, area);
       spriteRect = sprite;
       const debugRegions = debug ? drawDebug(view, area) : [];
+      if (vine) debugRegions.push(vine);
       dirty = [sprite, ...debugRegions];
       const key = JSON.stringify(dirty);
       if (key !== dirtyKey) {
@@ -181,28 +205,19 @@
     function frame() {
       if (!layout.active) return;
       const now = performance.now();
-      accumulator += Math.min((now - previous) / 1000, .12);
+      const seconds = (now-previous)/1000;
       previous = now;
-      let view = patrol.snapshot();
-      while (accumulator >= STEP) {
-        const old = view;
-        view = patrol.step(now, STEP, obstacles);
-        if (held?.dragging) {
-          held.anchor = drag(held, held.anchor, held.pointer, held.swing);
-          patrol.hold(held.anchor);
-          view = patrol.snapshot();
-        }
-        elapsed += STEP;
-        if ((view.edge?.kind === 'ceiling' || view.edge?.kind === 'branch') && ['travel', 'pause', 'turn', 'alert'].includes(view.state)) {
-          gripImpulse(swingBody, old.travel, view.travel - old.travel, STEP_DISTANCE);
-          swing(swingBody, Math.sin(elapsed * 2.2) * .15);
-        } else {
-          swingBody.angle = 0;
-          swingBody.velocity = 0;
-        }
-        animation = desktopRig.step(view, STEP, { cursor, stats: getSave().stats, pleased: now < happyUntil, reducedMotion: motionPreference?.matches,
-          sway: (held?.swing.angle || swingBody.angle)*46 });
-        accumulator -= STEP;
+      animation = world.advance(seconds, { cursor, obstacles, save:getSave(), items:getItems?.(),
+        reducedMotion:motionPreference?.matches });
+      if (!animation) {
+        frameTimer = setTimeout(frame, FRAME_MS);
+        return;
+      }
+      const view=animation.route;
+      elapsed=animation.time;
+      if (elapsed >= nextHud) {
+        onIntent?.(animation.intent);
+        nextHud=elapsed+.25;
       }
       const pose = animation?.rig.view;
       if (pose && pose.activity !== lastActivity) {
@@ -212,27 +227,36 @@
       if (debug) {
         canvas.dataset.mode = view.mode;
         canvas.dataset.state = view.state;
+        canvas.dataset.activity = pose.activity;
+        canvas.dataset.support = animation.support;
+        canvas.dataset.upright = String(animation.worldUp);
+        canvas.dataset.speed = animation.speed.toFixed(3);
         canvas.dataset.surface = view.edge?.id || '';
         canvas.dataset.grips = String(animation?.rig.limbs.filter(limb => limb.planted).length || 0);
       } else if (canvas.dataset.mode) {
         delete canvas.dataset.mode;
-        delete canvas.dataset.state;
+        for (const key of ['state','activity','support','upright','speed']) delete canvas.dataset[key];
         delete canvas.dataset.surface;
         delete canvas.dataset.grips;
       }
       draw(view);
-      const settled = view.state === 'sleep' && pose?.curl >= .999 && view.mode !== 'WINDOW' && !held;
-      frameTimer = setTimeout(frame, settled ? 400 : FRAME_MS);
+      const settled = pose.activity === 'sleep' && pose?.curl >= .999 && view.mode !== 'WINDOW' && !held;
+      frameTimer = setTimeout(frame, settled ? 160 : FRAME_MS);
     }
 
     function localPoint(event) {
       return { x: event.clientX, y: event.clientY };
     }
 
-    function respondToPet() {
-      const now = performance.now();
-      happyUntil = now + 2400;
-      patrol?.wake(now);
+    function respondToPet(hand=false) {
+      world?.signal(hand ? 'hand' : 'pet', cursor);
+    }
+
+    function track(point) {
+      if (!layout?.active || !point) return;
+      const distance = p => Math.hypot(p.x-animation.point.x,p.y-animation.point.y);
+      if (animation && distance(point)<115 && (!cursor || distance(cursor)>115)) world.signal('approach',point);
+      cursor = point;
     }
 
     function onDown(event) {
@@ -240,29 +264,33 @@
       const pointer = localPoint(event);
       if (!spriteRect || pointer.x < spriteRect.x || pointer.x >= spriteRect.x + spriteRect.width ||
           pointer.y < spriteRect.y || pointer.y >= spriteRect.y + spriteRect.height) return;
-      if (patrol.snapshot().state === 'sleep') {
-        patrol.wake(performance.now());
+      if (animation.intent.activity === 'sleep') {
         clearTimeout(frameTimer);
         frameTimer = setTimeout(frame, 0);
       }
-      held = { id: event.pointerId, start: pointer, pointer, anchor: pointer,
-        dragging: false, vx: 0, vy: 0, swing: pendulum() };
+      cursor = pointer;
+      const hand = animation.rig.limbs.some(limb => {
+        const p = animation.toWorld(limb.end.position);
+        return limb.fore && !limb.planted && Math.hypot(pointer.x-p.x,pointer.y-p.y)<17;
+      });
+      held = { id:event.pointerId, start:pointer, pointer, dragging:false, hand };
       canvas.setPointerCapture(event.pointerId);
       setCapture(true);
     }
 
     function onMove(event) {
-      cursor = localPoint(event);
+      track(localPoint(event));
       if (held?.id !== event.pointerId) return;
       held.pointer = localPoint(event);
       if (Math.hypot(held.pointer.x - held.start.x, held.pointer.y - held.start.y) > 5) held.dragging = true;
+      if (held.dragging) world.hold(held.pointer);
     }
 
     function cancelHold() {
       if (!held) return;
       const grab = held;
       held = null;
-      if (grab.dragging) patrol.release(grab.anchor, grab);
+      if (grab.dragging) world.release(grab.pointer);
       if (canvas.hasPointerCapture(grab.id)) canvas.releasePointerCapture(grab.id);
       setCapture(false);
     }
@@ -270,11 +298,9 @@
     function onRelease(event) {
       if (held?.id !== event.pointerId) return;
       const pet = !held.dragging && event.type === 'pointerup';
+      const hand = held.hand;
       cancelHold();
-      if (pet) {
-        respondToPet();
-        onPet();
-      }
+      if (pet) onPet(hand);
     }
 
     canvas.addEventListener('pointerdown', onDown);
@@ -292,8 +318,9 @@
       setRect(null, []);
     }
 
-    return { setLayout, refreshSurfaces, respondToPet, destroy, setObstacles(next) { obstacles = next; },
-      setDebug(value) { debug = value; }, snapshot: () => patrol?.snapshot() };
+    return { setLayout, refreshSurfaces, respondToPet, destroy, track,
+      signal(type,point) { world?.signal(type,point); }, setObstacles(next) { obstacles = next; },
+      setDebug(value) { debug = value; }, snapshot: () => world?.snapshot()?.route };
   }
 
   globalThis.SlothBrain = { createBrain };

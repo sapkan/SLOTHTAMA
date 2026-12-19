@@ -1,7 +1,8 @@
 (() => {
   'use strict';
   const RAD = Math.PI / 180;
-  const STEP = 1 / 120;
+  const { MAX_HEAD_RATE, PHYSICS_STEP:STEP } =
+    typeof module === 'object' ? require('./config') : SlothConfig;
   const mix = (a,b,t) => a+(b-a)*t;
   const add = (a,b) => ({x:a.x+b.x,y:a.y+b.y});
   const sub = (a,b) => ({x:a.x-b.x,y:a.y-b.y});
@@ -70,6 +71,12 @@
       limb.maxReach=Math.hypot(limb.upper+limb.lower*Math.cos(angle),limb.lower*Math.sin(angle));
     }
     let clock = 0;
+    let progress = 0;
+    let eyeLead = 0;
+    let chew = 0;
+    let breathing = 0;
+    let tuckStrength = 1;
+    let fidget = 0;
     let bodyX = 0;
     let bodyVX = 0;
     let bodyY = 43;
@@ -91,11 +98,11 @@
 
     function updateSpine(dt, depth, sway, reducedMotion) {
       const movement = reducedMotion ? 0 : 1-curl*.92;
-      const restX = movement*Math.sin(clock*.63)*1.8+sway;
-      bodyVX += ((restX-bodyX)*18-bodyVX*7.5)*dt;
+      const restX = movement*Math.sin(clock*.63)*1.3+sway+fidget;
+      bodyVX=clamp(bodyVX+clamp((restX-bodyX)*18-bodyVX*7.5,-225,225)*dt,-54,54);
       bodyX += bodyVX*dt;
       const restY = depth + movement*(impact*1.6+Math.sin(clock*.65)*.9);
-      bodyVY += ((restY-bodyY)*17-bodyVY*7.8)*dt;
+      bodyVY=clamp(bodyVY+clamp((restY-bodyY)*17-bodyVY*7.8,-440,440)*dt,-96,96);
       bodyY += bodyVY*dt;
       // In suspension the hind legs keep the hips nearer the branch.
       // Let the shoulders hang lower on the longer upper limbs.
@@ -147,8 +154,8 @@
         const p=particles[i];
         // Project the turn through a frontal view, preserving full link
         // lengths in the underlying spine even at mid-turn.
-        const tuck = i<3 ? 0 : (i-2)*curl*.11;
-        spine[i].position={x:p.x*profile*(1-tuck),y:p.y+curl*(i===5 ? 16 : 0)};
+        const tuck = (i/5)**2*curl*tuckStrength*.64;
+        spine[i].position={x:p.x*profile*(1-tuck),y:p.y+curl*(i===5 ? 14-14*suspension : 0)};
         if (i) spine[i].rotation=Math.atan2(p.y-particles[i-1].y,p.x-particles[i-1].x);
       }
     }
@@ -156,7 +163,9 @@
     function limbRoot(limb) {
       const body = spine[limb.fore?3:0].position;
       const along = limb.fore ? (limb.far?8:1) : (limb.far?10:-5);
-      return add(body,{x:along*profile,y:limb.far?-7:2});
+      // The shoulder starts forward while the claws are unloading.
+      const lead = (limb.fore ? 11 : 4)*limb.advance;
+      return add(body,{x:(along+lead)*profile,y:(limb.far?-7:2)-lead*.35});
     }
 
     function translateBody(error) {
@@ -245,8 +254,9 @@
         const freeAngle=forearm+limb.wrist;
         // Uncurl a little at the top of the arc, matching the supporting
         // normal exactly on release and just before re-attachment.
-        const turn=freeAngle-hookAngle;
-        limb.handAngle=normal ? hookAngle+Math.atan2(Math.sin(turn),Math.cos(turn))*limb.lift : freeAngle;
+        // A bounded flex in the forward direction avoids crossing the
+        // atan2 seam when an elbow folds past the tip of the wrist.
+        limb.handAngle=normal ? hookAngle+limb.lift*(limb.fore ? .48 : .22)*profile : freeAngle;
         for (const [i,claw] of limb.claws.entries()) {
           claw.position=add(solved.end,{x:(i-1)*5,y:0});
           claw.rotation=limb.handAngle;
@@ -258,15 +268,29 @@
       const { targets, depth, sway, gaze, landed, reducedMotion } = pose;
       clock+=dt;
       activity=pose.activity;
+      progress=pose.progress || 0;
+      const traits=pose.intent?.traits;
+      const quirks=pose.intent?.quirks;
+      tuckStrength=quirks?.nap==='loose' ? .7 : 1;
+      const envelope=Math.sin(progress*Math.PI)**2;
+      const sniff=activity==='sniff' ? envelope*Math.sin(progress*Math.PI*6) : 0;
+      const wiggle=activity==='dig' ? envelope*Math.sin(progress*Math.PI*8) : 0;
+      const lean=activity==='bask' ? envelope*4 : 0;
+      fidget=reducedMotion ? 0 : sniff*3+wiggle*4+lean;
+      chew=activity==='feed' && progress>.55 && progress<.8 ?
+        Math.sin((progress-.55)*Math.PI*12)**2 : 0;
       profile=pose.profile;
       suspension=pose.suspension;
       if (!initialized) bodyY=depth;
       curl=pose.curl;
-      yawn=reducedMotion ? 0 : pose.yawn;
+      yawn+=clamp((!reducedMotion ? pose.yawn : 0)-yawn,-dt*1.6,dt*1.6);
       for (let i=0;i<limbs.length;i++) {
         const limb=limbs[i];
         const { target, contact }=targets[i];
         if (contact && !limb.planted) impact=.7;
+        limb.hook=targets[i].hook ?? (contact ? 1 : .45);
+        limb.load=(targets[i].load ?? (contact ? 1 : 0))*.75;
+        limb.advance=targets[i].advance || 0;
         limb.reaching=targets[i].reaching;
         limb.reachNormal=targets[i].reachNormal;
         limb.lift=targets[i].lift || 0;
@@ -276,31 +300,44 @@
       }
       if (landed) impact=1;
       impact*=Math.exp(-dt*5);
-      breath=reducedMotion ? 0 : Math.sin(clock*1.15)*(1-.8*curl);
+      breathing+=dt*mix(1.08,.57,curl);
+      breath=reducedMotion ? 0 : Math.sin(breathing)*(1-.67*curl);
       updateSpine(dt,depth,sway,reducedMotion);
       solveLimbs(dt);
       const head=spine[5].position;
-      const look=gaze ? clamp(Math.atan2(gaze.x-head.x,160),-.37,1.1) : .55;
+      const looking=['look','sniff','reach','happy','shy'].includes(activity);
+      const look=gaze ? clamp(1.65*Math.atan2(gaze.x-head.x,95),-135*RAD,135*RAD) : .55;
       const pitchGoal=gaze ? Math.atan2(gaze.y-head.y,Math.hypot(gaze.x-head.x,200)) : .02;
-      const glance=(activity==='look' || activity==='scratch') ? .05 : .55;
-      const idleTurn=reducedMotion ? 0 : .18*Math.sin(clock*.44)+.09*Math.sin(clock*.81);
-      const desiredYaw=(mix(glance,look,gaze && !reducedMotion ? .45 : 0)+idleTurn)*(1-curl);
-      yawVelocity+=((desiredYaw-yaw)*4-yawVelocity*4.2)*dt;
-      yaw+=yawVelocity*dt;
-      const desiredPitch=clamp((reducedMotion ? 0 : .48*pitchGoal)+.14*yawn-.22*curl,-.30,.30);
-      pitchVelocity+=((desiredPitch-pitch)*5-pitchVelocity*4.4)*dt;
+      const glance=looking || activity==='scratch' ? .05 : .62;
+      const curious=traits?.curiosity ?? .5;
+      const nervous=1-(traits?.boldness ?? .5);
+      const idleTurn=reducedMotion ? 0 : (.12+.12*curious)*Math.sin(clock*.44)+.08*Math.sin(clock*.81);
+      const attention=looking ? .76+.24*curious : .12;
+      const focus=activity==='shy' ? -.65 : mix(glance,look,gaze && !reducedMotion ? attention : 0);
+      const desiredYaw=clamp((focus+idleTurn+wiggle*nervous*.72)*(1-curl),-135*RAD,135*RAD);
+      eyeLead+=clamp(desiredYaw-yaw-eyeLead,-dt*3,dt*3);
+      eyeLead=clamp(eyeLead,-1,1);
+      yawVelocity=clamp(yawVelocity+clamp((desiredYaw-yaw)*4-yawVelocity*4.2,-1.7,1.7)*dt,-MAX_HEAD_RATE,MAX_HEAD_RATE);
+      yaw=clamp(yaw+yawVelocity*dt,-135*RAD,135*RAD);
+      const nod=activity==='nod' ? -.29*Math.sin(progress*Math.PI*2)**2 : 0;
+      const desiredPitch=clamp((reducedMotion ? 0 : .48*pitchGoal)+.14*yawn-.22*curl+nod+sniff*.08,-.34,.30);
+      pitchVelocity=clamp(pitchVelocity+clamp((desiredPitch-pitch)*8-pitchVelocity*5,-1.8,1.8)*dt,-MAX_HEAD_RATE,MAX_HEAD_RATE);
       pitch+=pitchVelocity*dt;
       for (let i=3;i<=5;i++) {
         spine[i].pitch=pitch*[.18,.29,.53][i-3];
         spine[i].yaw=yaw*profile*[.23,.35,.42][i-3];
       }
-      if (clock>blinkAt+.8) blinkAt=clock+5+random()*6;
-      const eyelids=clock>=blinkAt ? Math.sin(clamp((clock-blinkAt)/.8,0,1)*Math.PI)**2 : 0;
-      blink=Math.max(curl,yawn*.85,reducedMotion ? 0 : eyelids);
+      const blinkRate=quirks?.blinkRate || 1;
+      if (clock>blinkAt+blinkRate) blinkAt=clock+(5+random()*6)/blinkRate;
+      const eyelids=clock>=blinkAt ? Math.sin(clamp((clock-blinkAt)/blinkRate,0,1)*Math.PI)**2 : 0;
+      const slowBlink=activity==='reach' ? Math.sin(Math.PI*clamp(progress/.12,0,1))**2 :
+        ['happy','blink','nod','wake'].includes(activity) ? envelope : 0;
+      const closed=Math.max(curl,yawn*.85,reducedMotion ? 0 : Math.max(eyelids,slowBlink));
+      blink+=clamp(closed-blink,-dt*3.6,dt*3.6);
     }
 
     return {spine,limbs,step,
-      get view(){return {breath,blink,yaw:yaw*profile,pitch,curl,yawn,activity,profile};}};
+      get view(){return {breath,blink,yaw:yaw*profile,pitch,curl,yawn,activity,profile,progress,eyeLead,chew};}};
   }
 
   const api={STEP,RAD,solveIK,createRig};

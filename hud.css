@@ -113,3 +113,43 @@
 }
 
 .sloth-stat-feedback:empty { margin: 0; }
+
+.sloth-preferences {
+  display: grid;
+  gap: 4px;
+  margin-top: 15px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.sloth-preferences label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.sloth-preferences select {
+  box-sizing: border-box;
+  min-height: 44px;
+  background: #f8efe0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  padding: 4px 9px;
+  cursor: pointer;
+  font: inherit;
+  width: 48%;
+}
+
+.sloth-preferences input {
+  accent-color: #3e6353;
+  width: 20px;
+  height: 20px;
+  margin: 0 9px;
+  cursor: pointer;
+}
+
+.sloth-preferences label:has(:disabled) { opacity: .6; }

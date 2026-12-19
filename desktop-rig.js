@@ -1,13 +1,84 @@
 (() => {
   'use strict';
   const { createRig } = typeof module === 'object' ? require('./study-rig') : SlothRig;
+  const { STEP_SECONDS, SETTLE_SECONDS, BODY_LENGTH, GROUND_BLPS, TREE_BLPS } =
+    typeof module === 'object' ? require('./config') : SlothConfig;
   const SCALE = .48;
   const WRIST_OFFSET = 12;
-  const STRIDE_ORDER = [1, 2, 3, 0];
+  const STRIDE_ORDER = [0, 1, 2, 3];
+  const GESTURES = new Set(['reach','idleReach','stretch','scratch','rake','dig','cling','feed']);
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const distance = (a, b) => Math.hypot(a.x-b.x, a.y-b.y);
   const smooth = t => t*t*t*(10+t*(-15+6*t));
   const lerp = (a, b, t) => a+(b-a)*t;
+
+  const ease = (t, start, end) => smooth(clamp((t-start)/(end-start), 0, 1));
+  const blend = (a,b,t) => ({x:lerp(a.x,b.x,t), y:lerp(a.y,b.y,t)});
+  const pulse = (t,a,b,c,d) => ease(t,a,b)*(1-ease(t,c,d));
+
+  // Each foot stays on the rail while unloading and curling the claws.
+  // The two halves of the air path meet at low velocity to feel for the bark.
+  function strideTarget(contact, end, from, to, t, fore, ground) {
+    const travel = clamp((t-.20)/.43,0,1);
+    const midpoint = travel < .5 ? .5*smooth(2*travel) : .5+.5*smooth(2*travel-1);
+    const arc = lerp(smooth(travel),midpoint,.68);
+    const lift = Math.sin(arc*Math.PI);
+    const load = 1-pulse(t,0,.10,.74,.82);
+    const hook = 1-pulse(t,.09,.20,.66,.76);
+    const planted = t<=.20 ? contact : t>=.63 ? end : null;
+    const reachNormal = blend(contact.normal,end.normal,arc);
+    const target = blend(from,to,arc);
+    const clearance = fore ? 19 : ground ? 6 : 12;
+    target.x+=reachNormal.x*lift*clearance;
+    target.y+=reachNormal.y*lift*clearance;
+    return {target, load, hook, contact:planted, reaching:!planted, reachNormal,
+      lift, advance:Math.sin(Math.PI*ease(t,.10,.64))};
+  }
+
+  function gestureTarget(action,from,rig,t,look,down) {
+    const chest=rig.spine[3].position;
+    const head=rig.spine[5].position;
+    const wave=Math.sin(t*Math.PI*6);
+    let lift=pulse(t,.08,.40,.59,.94);
+    let goal={x:chest.x+146,y:chest.y-5};
+    switch(action) {
+      case 'reach': {
+        // The behavior clock already stretches the .46–.65 hold
+        // interval to match this individual's patience.
+        lift=pulse(t,.12,.46,.65,1);
+        const dx = clamp((look?.x ?? goal.x)-chest.x,50,156);
+        const dy = clamp((look?.y ?? goal.y)-chest.y,-78,106);
+        const scale = 157/Math.hypot(dx,dy);
+        goal={x:chest.x+dx*scale,y:Math.max(23,chest.y+dy*scale)};
+        break;
+      }
+      case 'idleReach':
+        goal={x:from.x+45,y:from.y+39};
+        break;
+      case 'scratch':
+      case 'rake': {
+        const length=action==='rake' ? 38 : 8;
+        goal={x:chest.x-30+wave*length,y:chest.y-10+Math.cos(t*Math.PI*6)*7};
+        break;
+      }
+      case 'dig':
+        goal={x:chest.x+64+wave*16,y:18+Math.cos(t*Math.PI*6)*6};
+        break;
+      case 'cling':
+        lift=pulse(t,.03,.31,.78,.99);
+        goal={x:chest.x+22,y:chest.y-38};
+        break;
+      case 'feed': {
+        lift=pulse(t,.03,.25,.80,1);
+        const mouth={x:head.x+44+down.x*14,y:head.y+down.y*14};
+        goal=blend(goal,mouth,ease(t,.25,.55));
+        break;
+      }
+    }
+    const target=blend(from,goal,lift);
+    target.y+=Math.sin(lift*Math.PI)*14;
+    return {target,lift,hook:1-lift*.67,load:1-clamp(lift*4,0,1),advance:lift};
+  }
 
   function samePoint(a, b) {
     return distance(a, b) < .01;
@@ -60,8 +131,10 @@
     return {point:origin,d:forward,n:dorsal};
   }
 
-  function createDesktopRig() {
-    const rig = createRig();
+  function createDesktopRig(random = Math.random) {
+    const rig = createRig(random);
+    let lastGait;
+    let aim;
     let routeKey;
     let contacts = [];
     let reach;
@@ -78,6 +151,7 @@
     let gestured = false;
 
     function reset() {
+      lastGait = aim = undefined;
       routeKey = undefined;
       contacts = [];
       reach = undefined;
@@ -88,7 +162,7 @@
       curlProgress = restTime = settleUntil = 0;
     }
 
-    function step(view, dt, { cursor, sway = 0, pleased = false, reducedMotion = false, stats } = {}) {
+    function step(view, dt, { cursor, sway = 0, pleased = false, reducedMotion = false, stats, intent, gait } = {}) {
       clock += dt;
       const { edge, state, direction } = view;
       let {d,n} = view;
@@ -100,8 +174,11 @@
         gestured = false;
       }
       restTime += dt;
-      const sleepy = state === 'sleep';
-      curlProgress = clamp(curlProgress + dt*(sleepy ? .45 : -.47),0,1);
+      const cue = intent?.activity;
+      const progress=clamp(intent?.progress || 0,0,1);
+      const sleepy = cue==='sleep' || state==='sleep';
+      const tuck = sleepy || cue==='curl' ? 1 : cue==='shy' ? .57 : cue==='cling' ? .39 : 0;
+      curlProgress += clamp(tuck-curlProgress, -dt*.39, dt*(intent ? .33 : .45));
       const curl = smooth(curlProgress);
       const hanging = edge?.kind === 'branch' || edge?.kind === 'ceiling';
       const ground = edge?.kind === 'floor' || edge?.kind === 'window-top';
@@ -110,8 +187,8 @@
         suspension = n.y>0 ? lerp(.63,1,n.y) : lerp(.63,0,-n.y);
       }
       const windowRoute = view.mode === 'WINDOW';
-      const route = windowRoute ? view.gripSurfaces :
-        view.surfaces.filter(surface => edge?.kind === 'branch' ? surface.id === edge.id : surface.kind !== 'branch');
+      const route = view.trip || (windowRoute ? view.gripSurfaces :
+        view.surfaces.filter(surface => edge?.kind === 'branch' ? surface.id === edge.id : surface.kind !== 'branch'));
       const activeIndex = route.findIndex(surface => surface.id === edge?.id);
       const attached = activeIndex >= 0 && state !== 'fall' && state !== 'held';
       const speed = Math.max(0, (view.travel-(previousTravel ?? view.travel))/dt);
@@ -124,7 +201,7 @@
         ({point,d,n} = cornerPose(view,route,position,point,profile,d,n));
         suspension = n.y>0 ? lerp(.63,1,n.y) : lerp(.63,0,-n.y);
       }
-      const key = attached && (windowRoute ? 'window' : edge.kind === 'branch' ? edge.id : 'desktop');
+      const key = attached && (view.trip ? view.trip[0].id : windowRoute ? 'window' : edge.kind === 'branch' ? edge.id : 'desktop');
       const acquired = key !== routeKey || (attached && (!lastAnchor ||
         !windowRoute && distance(point, lastAnchor) > 75 || contacts.some(ref => !route.some(surface => surface.id === ref.id)) ||
         (reach && !route.some(surface => surface.id === reach.next.id))));
@@ -133,6 +210,7 @@
         settleUntil = clock;
         reach = undefined;
         order = 0;
+        lastGait = undefined;
       }
       lastAnchor = point;
       const local = v => ({ x: (v.x*d.x+v.y*d.y)/SCALE, y: (v.x*n.x+v.y*n.y)/SCALE });
@@ -147,13 +225,13 @@
           x: surface.n.x*SCALE, y: surface.n.y*SCALE,
         }) };
       }
-      function restGrip(limb, lead = 0) {
+      function restGrip(limb, lead = 0, projection = profile*direction) {
         // Gather the feet at outside corners, where the grips are on
         // opposite sides of a convex angle. Reach out again after the pivot.
         const cornerDistance = Math.min(position, active.length-position);
         const gather = windowRoute ? .53+.47*smooth(clamp(cornerDistance/68,0,1)) : 1;
-        const spread = (limb.offset+(limb.fore ? 13*(1-suspension) : 0))*profile;
-        return along(route,activeIndex,position+spread*SCALE*direction*gather+lead);
+        const spread = (limb.offset+(limb.fore ? 13*(1-suspension) : 0))*projection;
+        return along(route,activeIndex,position+spread*SCALE*gather+lead);
       }
       function wrist(contact) {
         const { point, normal } = contact;
@@ -161,7 +239,36 @@
       }
 
       if (attached && acquired) contacts = rig.limbs.map(limb => restGrip(limb));
-      if (attached && !reach && clock>=settleUntil && ['travel', 'turn'].includes(state)) {
+      const target = intent?.target || cursor;
+      const tracking = target && Number.isFinite(target.x) && Number.isFinite(target.y);
+      if (tracking) aim=aim ? blend(aim,target,1-Math.exp(-dt*3)) : {...target};
+      const gaze = tracking && (intent?.target || distance(aim,point)<280) ? toLocal(aim) : undefined;
+      if (intent) {
+        if (reach?.gesture && reach.pose?.lift===0 && (cue!==reach.gesture || gait?.moving)) {
+          reach=undefined;
+        }
+        // A command can change during a swing. Finish the outstanding
+        // transfer or retract a gesture before unlocking a second hand.
+        const eligible = attached && !reach && clock>=settleUntil;
+        const newStep = gait?.moving && (lastGait?.index!==gait.index || gait.phase<lastGait.phase);
+        if (eligible && newStep && gait.phase<.12) {
+          const index=gait.index;
+          const lead=BODY_LENGTH*(ground ? GROUND_BLPS : TREE_BLPS)*STEP_SECONDS*1.25;
+          const limb=rig.limbs[index];
+          const facing = view.reversing < .5 ? -direction : direction;
+          const next=view.reversing != null ? restGrip(limb,0,facing) :
+            restGrip(limb,view.corner!=null ? 0 : lead*direction);
+          reach={index,next,age:0,duration:STEP_SECONDS,walking:true};
+        } else if (eligible && !gait?.moving && GESTURES.has(cue) && progress<.4) {
+          const index=intent.quirks?.hand==='right' ? 1 : 3;
+          reach={index,next:contacts[index],gesture:cue,pose:null,age:0,look:gaze};
+        }
+        lastGait=gait?.moving ? {index:gait.index,phase:gait.phase} : undefined;
+        if (reach?.gesture && (cue!==reach.gesture || gait?.moving) && !reach.returning) {
+          reach.returning=true;
+          reach.age=0;
+        }
+      } else if (attached && !reach && clock>=settleUntil && ['travel', 'turn'].includes(state)) {
         // Only advance one limb at a time. A planted limb keeps its exact
         // anchor until the next release, regardless of torso motion.
         for (let i = 0; i < STRIDE_ORDER.length; i++) {
@@ -187,7 +294,14 @@
         gestured = true;
       }
 
-      if (reach) {
+      if (intent && reach) {
+        reach.age+=dt;
+        if ((reach.walking && reach.age>=reach.duration-SETTLE_SECONDS) || (reach.returning && reach.age>=1.7)) {
+          contacts[reach.index]=reach.next;
+          settleUntil=clock+.32;
+          reach=undefined;
+        }
+      } else if (reach) {
         // A moving surface can interrupt rest. Shorten the return phase
         // enough to finish replanting before starting the next stride.
         if (state === 'travel' && lastSpeed>0) {
@@ -212,6 +326,29 @@
         if (reach?.index !== index) return { target: from, contact };
         const end = resolve(reach.next);
         const to = wrist(end);
+        if (intent && reach.walking) {
+          return strideTarget(contact,end,from,to,reach.age/reach.duration,limb.fore,ground);
+        }
+        if (intent) {
+          if (reach.returning) {
+            const t=ease(reach.age,0,1.7);
+            const previous=reach.pose;
+            return {target:blend(toLocal(previous.world),from,t),load:lerp(previous.load,1,t),
+              hook:lerp(previous.hook,1,t),lift:previous.lift*(1-t),reachNormal:contact.normal};
+          }
+          const pose=gestureTarget(cue,from,rig,progress,reach.look,{x:d.y,y:n.y});
+          // A gesture can be accepted after its request began. Ramp in
+          // from the planted contact even when its clock is mid-gesture.
+          const enter=ease(reach.age,0,1.8);
+          pose.target=blend(from,pose.target,enter);
+          pose.lift*=enter;
+          pose.advance*=enter;
+          pose.hook=lerp(1,pose.hook,enter);
+          pose.load=lerp(1,pose.load,enter);
+          reach.pose={...pose,world:toWorld(pose.target)};
+          if (pose.lift===0) pose.contact=contact;
+          return {...pose,reachNormal:contact.normal};
+        }
         const t = clamp(reach.age/reach.duration, 0, 1);
         const lift = Math.sin(Math.PI*t)**2;
         const reachNormal = {
@@ -234,17 +371,22 @@
         } };
       });
       const depth = (state === 'held' ? 62 : state === 'fall' ? 55 : lerp(43,109,suspension)) -
-        view.squash*4 - suspension*curl*20;
-      const yawn = view.gesture === 'yawn' ? Math.sin(Math.PI*clamp((restTime-.4)/4.5,0,1))**2 : 0;
+        view.squash*4 - suspension*curl*28 - (cue==='bask' ? 7*Math.sin(progress*Math.PI) : 0);
+      const yawn = cue==='yawn' ? pulse(progress,.02,.43,.56,.98) :
+        view.gesture === 'yawn' ? Math.sin(Math.PI*clamp((restTime-.4)/4.5,0,1))**2 : 0;
       const travelActivity = hanging ? 'hang' : ground ? 'crawl' : 'climb';
-      const activity = state === 'travel' ? travelActivity :
+      const activity = cue && cue!=='move' ? cue : state === 'travel' ? travelActivity :
         state === 'pause' ? view.gesture || 'look' : state;
-      const gaze = cursor && distance(cursor,point)<280 ? toLocal(cursor) : undefined;
+
       // Paw release shifts a little weight onto the other three limbs.
-      const balance = reach ? (rig.limbs[reach.index].fore ? -1 : 1)*Math.sin(Math.PI*reach.age/reach.duration)**2 : 0;
+      const unloaded = reach ? 1-(targets[reach.index].load ?? 1) : 0;
+      const balance = reach ? (rig.limbs[reach.index].fore ? -1 : 1)*unloaded : 0;
+      for (const [index,target] of targets.entries()) {
+        if (index!==reach?.index && target.contact) target.load=1+unloaded/3;
+      }
       const interest = clamp((stats?.affection ?? 30)/100,0,1);
-      rig.step(dt, { targets, depth, reducedMotion, gaze, suspension, curl, yawn, profile,
-        activity: pleased && !sleepy ? 'look' : activity,
+      rig.step(dt, { targets, depth, reducedMotion, gaze, suspension, curl, yawn, profile, progress, intent,
+        activity: !intent && pleased && !sleepy ? 'look' : activity,
         sway: reducedMotion ? 0 : (sway*.5+balance*3+Number(pleased)*interest*2)*profile,
         landed: acquired && state === 'land' });
       return { rig, point, d, n, toWorld };

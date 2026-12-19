@@ -1,8 +1,280 @@
 (() => {
-  function createBehavior({random, save}) {
-    return { step(dt,context) {}, signal(type,point) {}, snapshot() {} };
+  'use strict';
+
+  const config = typeof module === 'object' ? require('./config') : globalThis.SlothConfig;
+  const { TIME_SCALE, STEP_SECONDS } = config;
+  const HOUR = 3600 / TIME_SCALE;
+  const WEEK = 7 * 24 * HOUR;
+  const clamp = value => Math.min(1, Math.max(0, value));
+  const point = p => Number.isFinite(p?.x) && Number.isFinite(p?.y) ? p : undefined;
+
+  // Temperaments are starting points in the same continuous trait space.
+  const presets = {
+    Curious:  { sleepiness:.12, curiosity:.98, boldness:.71, affection:.66, appetite:.50, playfulness:.67, tidiness:.40 },
+    Cheerful: { sleepiness:.07, curiosity:.68, boldness:.96, affection:.98, appetite:.65, playfulness:.94, tidiness:.56 },
+    Shy:      { sleepiness:.36, curiosity:.42, boldness:.09, affection:.40, appetite:.42, playfulness:.27, tidiness:.90 },
+    Sleepy:   { sleepiness:.98, curiosity:.32, boldness:.43, affection:.59, appetite:.32, playfulness:.19, tidiness:.38 },
+  };
+  for (const traits of Object.values(presets)) Object.freeze(traits);
+  Object.freeze(presets);
+
+  const duration = {
+    look:7, sniff:6, blink:2.8, yawn:4.8, nod:3.8, curl:5.5, wake:5,
+    stretch:7, idleReach:10, happy:5, shy:6, scratch:8, rake:10, lick:6,
+    feed:16, bask:18, cling:17, dig:12, move:STEP_SECONDS*4,
+  };
+  const defaultSettings = Object.freeze({
+    personality:'Curious', baby:true, weather:'mild', weekly:false, sound:false,
+  });
+  const weatherOptions = ['mild','sunny','cold','rain'];
+
+  function createBehavior({ random = Math.random, save } = {}) {
+    let settings = save?.settings || defaultSettings;
+    let traits, quirks, speedFactor;
+    let activity = 'look', reason = '', elapsed = 0, length = 1;
+    let target, request, whistle = false, weekly = false, sequence = [];
+    let now = 0, nextVisit = WEEK, lastPet = 0, lastCall = -Infinity;
+    let lastMove = -Infinity, lastReach = -Infinity, lastApproach = -Infinity;
+    let lastCare = -Infinity, careIndex = 0, lastMeal = -Infinity;
+    let held = false, sleeping = false, waking = false;
+    const drives = {
+      energy: (save?.stats?.energy ?? 80)/100, hunger:(save?.stats?.hunger ?? 20)/100,
+      affection:(save?.stats?.affection ?? 30)/100, warmth:.66, curiosity:.65, comfort:.72,
+    };
+    // Keep the same individual preferences through a change of temperament.
+    const preferenceBits = save?.preferences ?? Math.floor(16*random());
+    const preferences = {
+      hand:preferenceBits & 1 ? 'left' : 'right',
+      perch:preferenceBits & 2 ? 'oak-branch' : 'moss-cushion',
+      plush:preferenceBits & 4 ? 'moss-plush' : 'honey-plush',
+      nap:preferenceBits & 8 ? 'tucked' : 'loose',
+    };
+    function start(name, why, focus, seconds = duration[name]) {
+      activity = name;
+      elapsed = 0;
+      length = seconds;
+      reason = why;
+      target = point(focus);
+      if (name === 'move') lastMove = now;
+      if (name === 'reach') {
+        lastReach = now;
+        length = 13 + quirks.hold;
+        if (settings.sound && settings.baby && drives.affection < .5 && now-lastCall > 80) {
+          whistle = true;
+          lastCall = now;
+        }
+      }
+      if (name === 'feed') lastMeal = now;
+    }
+
+    function setTemperament(name) {
+      traits = presets[name] || presets.Curious;
+      speedFactor = .65 + .22*traits.curiosity + .13*traits.boldness;
+      quirks = Object.freeze({
+        ...preferences, blinkRate:.8+.65*traits.sleepiness, hold:2+3*traits.affection,
+      });
+      if (sleeping || waking || weekly || activity === 'feed') return;
+      if (traits.sleepiness > .8) start('yawn', 'Drowsy after resting');
+      else if (traits.boldness < .2) start('shy', 'Taking a quiet moment to settle in');
+      else if (traits.playfulness > .8) start('idleReach', 'Trying out a playful reach');
+      else start('sniff', 'Exploring the surroundings');
+    }
+    setTemperament(settings.personality);
+
+    function signal(type, focus) {
+      const focusPoint = point(focus);
+      if (type === 'pet' || type === 'hand' || type === 'feed' || type === 'wake') {
+        lastPet = now;
+        if (type === 'feed') {
+          drives.hunger = Math.max(0, drives.hunger-config.FEED_HUNGER/100);
+          request = { type, focus:focusPoint };
+        } else {
+          drives.affection = clamp(drives.affection + (type === 'hand' ? .35 : .16));
+          if (request?.type !== 'feed') request = { type:'pet', focus:focusPoint };
+        }
+      } else if (['approach','item','sound'].includes(type)) {
+        if (sleeping || waking || request || (type === 'approach' && now-lastApproach < 12)) return;
+        if (type === 'approach') lastApproach = now;
+        drives.curiosity = clamp(drives.curiosity + .22*traits.curiosity);
+        request = { type, focus:focusPoint };
+      }
+    }
+
+    // A nap and a wake-up are atomic sequences. Gestures run in real seconds;
+    // the metabolic clock alone uses the accelerated day.
+    function nap() {
+      sleeping = true;
+      waking = false;
+      sequence = ['yawn','nod','curl','sleep'];
+      start('blink', 'Low energy · heavy eyelids');
+    }
+    function wake() {
+      waking = true;
+      sleeping = false;
+      sequence = ['stretch','yawn'];
+      drives.energy = Math.max(drives.energy,.41);
+      start('wake','Sleepy after waking');
+    }
+
+    function recoveryRate() {
+      return .79 / (3.45 + 4.55*traits.sleepiness);
+    }
+    function metabolism(dt) {
+      const hours = dt/HOUR;
+      const { sleepiness, appetite, affection, curiosity, tidiness } = traits;
+      const recovery = recoveryRate();
+      const fatigue = .65 / (4.25 - 1.65*sleepiness);
+      const energyRate = activity === 'sleep' ? recovery : sleeping || waking ? 0 : -fatigue;
+      drives.energy = clamp(drives.energy + hours*energyRate);
+      drives.hunger = clamp(drives.hunger + dt/3600*config.HUNGER_PER_HOUR/100*(.75+appetite*.5));
+      drives.affection = clamp(drives.affection - hours*(.035+.07*affection));
+      const cold = settings.weather === 'cold' || settings.weather === 'rain';
+      const warm = ['bask','curl','sleep','cling'].includes(activity);
+      const climate = warm ? .95 : cold ? .08 : settings.weather === 'sunny' ? .81 : .63;
+      drives.warmth += (climate-drives.warmth)*(1-Math.exp(-hours*.85));
+      const exploring = ['sniff','look','move'].includes(activity);
+      drives.curiosity = clamp(drives.curiosity + hours*(exploring ? -.56 : .14+.25*curiosity));
+      const grooming = ['lick','scratch','rake','cling'].includes(activity);
+      drives.comfort = clamp(drives.comfort + hours*(grooming ? .93 : -.08-.13*tidiness));
+    }
+
+    function choose(context) {
+      const { cursor, items = [], kind } = context;
+      const { curiosity, boldness, playfulness, affection, tidiness, appetite } = traits;
+      const { warmth, comfort, energy, hunger } = drives;
+      const recent = now-lastPet;
+      const attentionDelay = 64 - 28*affection - 17*boldness;
+      const perch = items.find(item => item.itemId === quirks.perch);
+      const plush = settings.baby && items.find(item => item.itemId === quirks.plush);
+      const sun = items.find(item => item.itemId === 'sun-patch');
+      const cool = settings.weather === 'rain' || settings.weather === 'cold';
+      const canMove = now-lastMove > 44 - 18*curiosity;
+      const close = item => !point(context.point) ||
+        Math.hypot(item.x-context.point.x,item.y-context.point.y) < 85;
+      let best = -Infinity, choice;
+      function consider(name, score, why, focus, seconds) {
+        const utility = score + random()*.23 - (name === activity ? .25 : 0);
+        if (utility > best) {
+          best = utility;
+          choice = [name,why,focus,seconds];
+        }
+      }
+      consider('look', .36 + curiosity*.17, 'Watching quietly', cursor);
+      consider('stretch', .34 + (1-comfort)*.27, 'Loosening the shoulders');
+      consider('idleReach', .16 + playfulness*.42, 'Feeling the air');
+      consider('sniff', .14 + drives.curiosity*curiosity*.65, 'Following a scent', perch || items[0] || cursor);
+      if (canMove) {
+        consider('move', .17+drives.curiosity*.26+curiosity*.38+energy*.05,
+          'Exploring the perch', perch);
+      }
+      if (now-lastCare > 18) {
+        consider(['scratch','rake','lick'][careIndex%3], .1+tidiness*.27+(1-comfort)*.7,
+          'Grooming the coat');
+      }
+      if (recent > attentionDelay && now-lastReach > attentionDelay+24) {
+        consider('reach', .6 + (1-drives.affection)*affection*.52 + boldness*.18,
+          'Looking for company', cursor);
+      }
+      if (hunger > .52 && now-lastMeal > 110) {
+        consider('sniff', .28 + hunger*appetite, 'Looking for young leaves', items.find(i=>i.itemId==='potted-fern'));
+      }
+      if (cool || warmth < .4) consider('curl', warmScore(warmth), 'Conserving warmth', undefined, 17);
+      if (sun || settings.weather === 'sunny') {
+        const score = .53+(1-warmth)*.73;
+        if (!sun || close(sun)) consider('bask',score,'Warming up in the sun',sun);
+        else if (canMove) consider('move',score,'Seeking sunlight',sun);
+      }
+      if (plush && (drives.affection < .52 || comfort < .5)) {
+        const score = .58 + (1-drives.affection)*.37;
+        if (close(plush)) consider('cling', score, 'Holding a favorite plush', plush);
+        else if (canMove && kind==='floor') consider('move',score,'Looking for a familiar toy',plush);
+      }
+      start(...choice);
+      if (['scratch','rake','lick'].includes(activity)) {
+        lastCare = now;
+        careIndex++;
+      }
+    }
+
+    function warmScore(warmth) { return .64+(1-warmth)*.67; }
+
+    function decide(context) {
+      const finished = elapsed >= length;
+      if (held || context.turning) return;
+      if (request && sleeping && !['pet','feed'].includes(request.type)) request = undefined;
+      if (request && sleeping) {
+        if (request.type !== 'feed') request = undefined;
+        wake();
+        return;
+      }
+      if (sleeping || waking) {
+        if (!finished) return;
+        if (sequence.length) {
+          const next = sequence.shift();
+          const seconds = next === 'sleep' ?
+            Math.max(5,(.92-drives.energy)*HOUR/recoveryRate()) : undefined;
+          start(next, sleeping ? 'Recovering energy' : 'Waking up slowly', undefined, seconds);
+          return;
+        }
+        if (sleeping) return wake();
+        waking = false;
+      }
+      if (request) {
+        const { type, focus } = request;
+        request = undefined;
+        if (type === 'feed') return start('feed','Eating young leaves',focus);
+        if (type === 'pet') return start('happy','Enjoying your touch',focus);
+        if (['feed','reach','dig'].includes(activity) && !finished) return;
+        if (type === 'approach' && traits.boldness < .3) return start('shy','Taking cover',focus);
+        return start(traits.curiosity > .55 ? 'sniff' : 'look',
+          type === 'sound' ? 'Listening closely' : 'Investigating nearby movement', focus);
+      }
+      if (drives.energy <= .22 && (finished || activity === 'feed' && elapsed > 7)) return nap();
+      if (!finished) return;
+      if (settings.weekly && now >= nextVisit && !weekly) weekly = true;
+      if (weekly === true) {
+        if (activity === 'dig') {
+          weekly = 'return';
+          nextVisit = now + WEEK;
+        } else if (context.kind === 'floor') {
+          return start('dig', 'Checking the ground',undefined,12+4*(1-traits.boldness));
+        } else return start('move','Climbing down for a weekly visit');
+      }
+      if (weekly === 'return') {
+        if (!['ceiling','branch'].includes(context.kind)) return start('move','Returning to the canopy');
+        weekly = false;
+      }
+      choose(context);
+    }
+
+    function progress() {
+      if (activity !== 'reach') return clamp(elapsed/length);
+      if (elapsed <= 7.5) return .46*elapsed/7.5;
+      if (elapsed <= 7.5+quirks.hold) return .46+.19*(elapsed-7.5)/quirks.hold;
+      return .65+.35*clamp((elapsed-7.5-quirks.hold)/5.5);
+    }
+    function snapshot() {
+      return { activity, progress:progress(), drives:{...drives}, reason, traits,
+        quirks, target, speedFactor, whistle, weekly };
+    }
+    function step(dt, context = {}) {
+      whistle = false;
+      if (!Number.isFinite(dt) || dt <= 0) return snapshot();
+      settings = context.save?.settings || settings;
+      if (traits !== (presets[settings.personality] || presets.Curious)) setTemperament(settings.personality);
+      if (!settings.weekly) weekly = false;
+      if (!settings.baby && activity === 'cling') elapsed = length;
+      if (context.held && !held && sleeping) wake();
+      held = !!context.held;
+      now += dt;
+      if (!held && !context.turning) elapsed += dt;
+      metabolism(dt);
+      decide(context);
+      return snapshot();
+    }
+    return { step, signal, snapshot };
   }
-  const api = { createBehavior };
+  const api = { createBehavior, presets, defaultSettings, weatherOptions, duration };
   if (typeof module === 'object') module.exports = api;
   else globalThis.SlothBehavior = api;
 })();

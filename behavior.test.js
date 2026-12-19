@@ -1,0 +1,154 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { createBehavior, defaultSettings } = require('./behavior');
+const { TIME_SCALE } = require('./config');
+const { initialSave } = require('./stats');
+
+function pet(personality, options = {}) {
+  let seed = 357;
+  function random() {
+    seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+    return seed / 2**32;
+  }
+  const save = initialSave(123);
+  save.settings = {...defaultSettings, personality, ...options};
+  return createBehavior({save,random});
+}
+
+test('10,000 sloth-hours per personality give different sleep and exploration budgets', t => {
+  const hoursPerProfile = 10000;
+  const ticks = Math.round(hoursPerProfile*3600/TIME_SCALE);
+  function budget(personality) {
+    const animal = pet(personality);
+    let sleeping = 0, moving = 0;
+    const visited = new Set();
+    for (let i=0;i<ticks;i++) {
+      const { activity } = animal.step(1,{kind:'branch'});
+      visited.add(activity);
+      if (activity === 'move') moving++;
+      if (activity === 'sleep') sleeping++;
+    }
+    const sleepHours = sleeping/ticks*24;
+    const awakeMotion = moving/(ticks-sleeping);
+    t.diagnostic(personality+' sleeps '+sleepHours.toFixed(2)+' h/day and moves '+
+      (100*awakeMotion).toFixed(1)+'% of awake time');
+    assert.ok(awakeMotion < .35);
+    for (const action of ['reach','blink','yawn','nod','curl','wake','stretch','rake','scratch','lick']) {
+      assert.ok(visited.has(action),action);
+    }
+    return { sleepHours,awakeMotion };
+  }
+  const curious = budget('Curious');
+  const cheerful = budget('Cheerful');
+  const sleepy = budget('Sleepy');
+  const shy = budget('Shy');
+  assert.ok(curious.sleepHours > 8.5 && curious.sleepHours < 11);
+  assert.ok(sleepy.sleepHours > 14 && sleepy.sleepHours < 16.5);
+  assert.ok(sleepy.sleepHours > Math.max(curious.sleepHours, cheerful.sleepHours)+3);
+  assert.ok(curious.awakeMotion > shy.awakeMotion);
+});
+
+test('different first-minute reactions, soft attention reach and quiet optional baby call', () => {
+  const shy = pet('Shy');
+  const curious = pet('Curious');
+  const cursor = {x:50,y:150};
+  for (const animal of [shy,curious]) animal.signal('approach',cursor);
+  assert.equal(shy.step(.1).activity,'shy');
+  assert.equal(curious.step(.1).activity,'sniff');
+  for (const [baby,sound] of [[false,true],[true,false],[true,true]]) {
+    const animal = pet('Cheerful',{baby,sound});
+    let calls = 0, first, reach;
+    for (let i=0;i<600;i++) {
+      const intent = animal.step(.1,{cursor});
+      if (intent.whistle) calls++;
+      if (intent.activity === 'reach') {
+        first ??= i;
+        if (intent.progress > .46) {
+          reach = i;
+          assert.deepEqual(intent.target,cursor);
+          break;
+        }
+      }
+    }
+    assert.ok(reach-first >= 74);
+    assert.equal(calls,Number(baby && sound));
+    animal.signal('hand',cursor);
+    assert.equal(animal.step(.01).activity,'happy');
+  }
+});
+
+test('mid-meal sleepiness follows a sequence, then petting wakes the sloth gently', () => {
+  const save = initialSave(0);
+  save.stats.energy = 22;
+  const animal = createBehavior({save});
+  animal.signal('feed');
+  const sequence = [];
+  for (let i=0;i<400;i++) {
+    const { activity } = animal.step(.1);
+    if (activity !== sequence.at(-1)) sequence.push(activity);
+    if (activity === 'sleep') break;
+  }
+  assert.deepEqual(sequence,['feed','blink','yawn','nod','curl','sleep']);
+  animal.signal('wake');
+  assert.equal(animal.step(.1).activity,'wake');
+  assert.equal(animal.step(5).activity,'stretch');
+  assert.equal(animal.step(7).activity,'yawn');
+});
+
+test('weather and favorite plush influence intent while position stays under physics control', () => {
+  function activities(animal,items) {
+    const seen = new Set();
+    for(let i=0;i<95;i++) {
+      const intent = animal.step(1,{kind:'floor',items,point:{x:5,y:5}});
+      seen.add(intent.activity);
+    }
+    return seen;
+  }
+  const petWithToy = pet('Shy');
+  const toy = {x:5,y:5,itemId:petWithToy.snapshot().quirks.plush};
+  assert.ok(activities(petWithToy,[toy]).has('cling'));
+  assert.ok(!activities(pet('Shy',{baby:false}),[toy]).has('cling'));
+  assert.ok(activities(pet('Shy',{weather:'rain'}),[]).has('curl'));
+  assert.ok(activities(pet('Shy',{weather:'sunny'}),[]).has('bask'));
+});
+
+test('weekly visits request a descent, dig only on the floor and end on return', () => {
+  const animal = pet('Curious',{weekly:true});
+  let intent;
+  for (let i=0;i<7*24*3600/TIME_SCALE+500;i++) {
+    intent = animal.step(1,{kind:'ceiling'});
+    if (intent.weekly) break;
+  }
+  assert.equal(intent.weekly,true);
+  assert.equal(intent.activity,'move');
+  for (let i=0;i<20;i++) {
+    intent = animal.step(1,{kind:'floor'});
+    if (intent.activity==='dig') break;
+  }
+  assert.equal(intent.activity,'dig');
+  for (let i=0;i<20;i++) {
+    intent = animal.step(1,{kind:'floor'});
+    if (intent.weekly==='return') break;
+  }
+  assert.equal(intent.weekly,'return');
+  for (let i=0;i<20;i++) {
+    intent = animal.step(1,{kind:'ceiling'});
+    if (!intent.weekly) break;
+  }
+  assert.equal(intent.weekly,false);
+});
+
+test('interrupted reaches pause through turns and grabs, preserving preferred hand and hold time', () => {
+  const animal = pet('Cheerful');
+  let intent;
+  for (let i=0;i<600;i++) {
+    intent = animal.step(.1);
+    if (intent.activity==='reach' && intent.progress>.35) break;
+  }
+  assert.equal(intent.activity,'reach');
+  assert.equal(animal.step(1,{turning:true}).progress,intent.progress);
+  assert.equal(animal.step(1,{held:true}).progress,intent.progress);
+  assert.ok(animal.step(.1).progress>intent.progress);
+  assert.ok(intent.quirks.hold>=2 && intent.quirks.hold<=5);
+  assert.equal(intent.quirks.hand,animal.snapshot().quirks.hand);
+});

@@ -101,7 +101,7 @@
     ctx.restore();
   }
 
-  function eye(ctx, yaw, side, blink) {
+  function eye(ctx, yaw, side, blink, lead) {
     const longitude = yaw + side * .375;
     const visible = clamp((1.53 - Math.abs(longitude)) * 3.5);
     if (!visible) return;
@@ -123,7 +123,8 @@
       ctx.scale(1, open);
       oval(ctx, 0, 0, 3.9, 3.4, '#88613e');
       oval(ctx, 0, -.2, 3.55, 3.12, '#251a15');
-      oval(ctx, .25, -.47, 2.79, 2.76, '#110e0b');
+      ctx.translate(lead * .72, 0);
+      oval(ctx, .12, -.47, 2.79, 2.76, '#110e0b');
       oval(ctx, -.8, -1.4, 1.82, .73, '#adc7cc50', -.2);
       oval(ctx, -1.3, -1.5, .74, .66, '#fffbee');
       oval(ctx, 1.2, 1.56, .67, .32, '#cf925e77');
@@ -136,7 +137,7 @@
     ctx.restore();
   }
 
-  function muzzle(ctx, yaw, yawn) {
+  function muzzle(ctx, yaw, yawn, chew, lick, sniff) {
     ctx.save();
     ctx.translate(project(yaw, 4) + Math.sin(yaw) * 3.3, 5);
     ctx.scale(.58 + .42 * Math.cos(yaw), 1);
@@ -159,15 +160,22 @@
       oval(ctx, side * 8.8, 7, 2.7, .82, '#96684150', -.36 * side);
       oval(ctx, side * 8.9, 7.3, 1.7, .5, '#6948314a', -.36 * side);
     }
-    oval(ctx, -1, 11 + yawn * 7, 6, .88, '#f4d8b449');
+    const opening = yawn + chew * .43 + lick * .31;
+    oval(ctx, -1, 11 + opening * 7, 6, .88, '#f4d8b449');
     ctx.fillStyle = ramp(ctx.createLinearGradient(0, 7, 0, 16),
       ['#432e23', '#38211d', '#795043']);
     ctx.beginPath();
     ctx.moveTo(-9.5, 6.7);
     ctx.bezierCurveTo(-5, 9, 3.9, 9.6, 9.4, 6.6);
-    ctx.bezierCurveTo(5, 10.9 + yawn * 9.8, -5, 10.2 + yawn * 9.8, -9.5, 6.7);
+    ctx.bezierCurveTo(5, 10.9 + opening * 9.8, -5, 10.2 + opening * 9.8, -9.5, 6.7);
     ctx.fill();
     if (yawn > .1) oval(ctx, 0, 10 + yawn * 4, 4.6 * yawn, 1.55 * yawn, '#ab7768');
+    if (lick > 0) {
+      const tongue = ramp(ctx.createLinearGradient(0, 9, 0, 17), ['#925d52','#cd9085']);
+      oval(ctx, -1 + lick * 2, 9.6 + lick * 3.3, 2.3 * lick, 4.4 * lick, tongue, -.32);
+    }
+    ctx.translate(sniff * Math.sin(yaw) * .7, -sniff * 1.25);
+    ctx.scale(1 + sniff * .065, 1 + sniff * .035);
     const snout = ramp(ctx.createRadialGradient(0, 1, 3, 0, 1, 10),
       ['#68443394', '#653d2870', '#653d2800']);
     oval(ctx, 0, 1, 10, 8, snout);
@@ -196,10 +204,10 @@
     ctx.restore();
   }
 
-  function hat(ctx, yaw) {
+  function hat(ctx, yaw, lag) {
     ctx.save();
     ctx.translate(-Math.sin(yaw) * 2, -25);
-    ctx.rotate(.05 + yaw * .06);
+    ctx.rotate(.05 + yaw * .06 + lag);
     oval(ctx, 0, 1.7, 30, 7.7, '#321d1247');
     oval(ctx, 0, 0, 34, 6, '#4b3426');
     oval(ctx, 0, -1.2, 34.3, 5.7, ramp(ctx.createLinearGradient(-33, 0, 34, 2),
@@ -238,11 +246,15 @@
     const shoulder = rig.spine[3].position;
     const neck = rig.spine[4].position;
     const head = rig.spine[5].position;
-    const tilt = Math.atan2(head.y - shoulder.y, head.x - shoulder.x);
+    // A nearly end-on neck has no reliable projected angle. Rotate the
+    // collar with the visible length and hide it behind the chin on turns.
+    const depth = Math.abs(head.x - shoulder.x);
+    const tilt = Math.atan2(head.y - shoulder.y, Math.max(12, depth));
     const span = clamp(Math.hypot(head.x - shoulder.x, head.y - shoulder.y) * .44, 16, 24);
     ctx.save();
     ctx.translate(mix(shoulder.x, neck.x, .69), mix(shoulder.y, neck.y, .69));
-    ctx.rotate(tilt + .08);
+    ctx.globalAlpha *= clamp(depth / 17);
+    ctx.rotate(tilt + .08 + (rig.view.scarfLag ?? 0));
     ctx.scale(span / 19, 1);
     oval(ctx, -3, 1, 15, 36, '#241d1547');
     ctx.beginPath();
@@ -275,33 +287,119 @@
     ctx.restore();
   }
 
-  function draw(ctx, rig, { d, n, equipped, reducedMotion, time }) {
-    const { yaw, pitch, blink, yawn, curl } = rig.view;
+  // The pinnae stay buried. A small group of guard hairs above the
+  // nearer ear catches light as the skin moves underneath.
+  function temple(ctx, side, lift) {
+    ctx.save();
+    ctx.translate(side * 28, -13);
+    ctx.scale(side, 1);
+    ctx.rotate(-lift * .29);
+    for (let i = 0; i < 21; i++) {
+      const x = i * .22, y = .39 * i;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + 3, y - 3, x + 5 + Math.sin(i * 4.5), y - 4);
+      ctx.strokeStyle = ['#86705c7d', '#b29e868c', '#eee2cf70'][i % 3];
+      ctx.lineWidth = .65;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // The pet holds the stem. Project its wrist into the head frame so
+  // the leaf always meets the lips, even under an angled perch.
+  function leaf(ctx, rig, options, bearing, elevation, roll, progress) {
+    const hand = rig.limbs[options.intent?.quirks?.hand === 'right' ? 1 : 3];
+    const wrist = hand.end.position;
     const head = rig.spine[5].position;
-    // The neck can counter-rotate as the body goes under a branch. Project
-    // the direction of travel into the horizontal and vertical gaze axes.
-    const look = clamp(yaw, -.9, .95);
-    const bearing = clamp(look * d.x + pitch * n.x, -.85, .85);
-    const elevation = look * d.y + pitch * n.y;
-    const roll = d.x * d.y * .6 + curl * .26 * d.x +
-      (reducedMotion ? 0 : Math.sin(time * .44) * .036);
-    const closed = Math.max(blink, curl, yawn * .95);
+    const { d, n } = options;
+    const dx = wrist.x - head.x, dy = wrist.y - head.y;
+    const wx = d.x * dx + n.x * dy, wy = d.y * dx + n.y * dy;
+    const x = wx * Math.cos(roll) + wy * Math.sin(roll);
+    const y = wy * Math.cos(roll) - wx * Math.sin(roll);
+    const lipX = project(bearing, 4) + Math.sin(bearing) * 3.3;
+    const lipY = 14 + elevation * 7;
+    const gap = Math.hypot(lipX - x, lipY - y);
+    const remaining = 1 - clamp((progress - .56) / .25);
+    const visible = clamp((progress - .17) / .09) * clamp(remaining * 4);
+    if (visible <= 0 || gap < 1) return;
+    const length = Math.min(gap, 40);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.atan2(lipY - y, lipX - x));
+    ctx.globalAlpha *= visible;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#6c7434';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(1, 0);
+    ctx.lineTo(length, 0);
+    ctx.stroke();
+    ctx.translate(length, 0);
+    ctx.scale(length / 35 * (.25 + remaining * .75), Math.sqrt(remaining));
+    ctx.beginPath();
+    ctx.moveTo(-29, 0);
+    ctx.bezierCurveTo(-24, -12, -10, -7, 0, 0);
+    ctx.bezierCurveTo(-8, 6, -23, 13, -29, 0);
+    ctx.fillStyle = ramp(ctx.createLinearGradient(0, -7, 0, 7),
+      ['#c5d57d', '#869c49', '#47642f']);
+    ctx.fill();
+    ctx.strokeStyle = '#d4d886b8';
+    ctx.lineWidth = .93;
+    ctx.beginPath();
+    ctx.moveTo(-28, 0);
+    ctx.lineTo(-1, 0);
+    for (let i = 0; i < 4; i++) {
+      const base = -26 + i * 5;
+      for (const side of [-1, 1]) {
+        ctx.moveTo(base, 0);
+        ctx.quadraticCurveTo(base + 4, side * 2, base + 6, side * (5 - .5 * i));
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function draw(ctx, rig, options) {
+    const { d, n, equipped, reducedMotion, time = 0 } = options;
+    const { yaw, pitch, blink, yawn, curl, activity, progress = 0, eyeLead = 0,
+      roll = 0, hatLag = 0, chew = 0 } = rig.view;
+    const head = rig.spine[5].position;
+    // Looking over a shoulder exposes the back of the head. The far eye
+    // and then the muzzle leave the visible hemisphere of the skull.
+    const limit = Math.PI * .75;
+    const bearing = clamp(rig.view.bearing ?? yaw * d.x + pitch * n.x, -limit, limit);
+    const elevation = clamp(rig.view.elevation ?? yaw * d.y + pitch * n.y, -1, 1);
+    const closed = clamp(Math.max(blink, curl, yawn * .95));
+    const motion = reducedMotion ? 0 : 1 - curl;
+    const twitch = Math.max(0, Math.cos(time * .73 + 1.2)) ** 26 * motion;
+    const gesture = Math.sin(Math.PI * progress) ** 2;
+    const sniff = activity === 'sniff' ? gesture * (.55 - .45 * Math.cos(progress * TAU * 3)) : .28 * twitch;
+    const lick = activity === 'lick' ? Math.sin(progress * TAU) ** 2 : 0;
     ctx.save();
     ctx.translate(head.x, head.y);
+    // Remove the local surface basis, then consume the world's head roll.
     ctx.transform(d.x, n.x, d.y, n.y, 0, 0);
     ctx.rotate(roll);
     const shade = ramp(ctx.createRadialGradient(0, 0, 20, 0, 0, 39),
       ['#3024186f', '#30241845', '#30241800']);
     oval(ctx, -d.x * 7, 3 - d.y * 7, 38, 35, shade);
     drawCoat(ctx, bearing);
+    temple(ctx, -1, twitch);
+    temple(ctx, 1, twitch * .54);
     ctx.save();
     ctx.translate(0, elevation * 3);
-    eye(ctx, bearing, -1, closed);
-    eye(ctx, bearing, 1, closed);
+    eye(ctx, bearing, -1, closed, eyeLead);
+    eye(ctx, bearing, 1, closed, eyeLead);
     ctx.translate(0, elevation * 4);
-    muzzle(ctx, bearing, yawn);
+    const visible = clamp((1.77 - Math.abs(bearing)) / .37);
+    if (visible > 0) {
+      ctx.globalAlpha *= visible;
+      muzzle(ctx, bearing, yawn, chew, lick, sniff);
+    }
     ctx.restore();
-    if (equipped?.hat === 'felt-hat') hat(ctx, bearing);
+    if (equipped?.hat === 'felt-hat') hat(ctx, bearing, hatLag);
+    if (activity === 'feed') leaf(ctx, rig, options, bearing, elevation, roll, progress);
     ctx.restore();
   }
 

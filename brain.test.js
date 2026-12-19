@@ -45,7 +45,7 @@ test('perimeter connects around an offset work area and placed branches project 
 
 function contextWith(overrides) {
   const context = vm.createContext(overrides);
-  for (const name of ['config.js', 'clips.js', 'surfaces.js', 'physics.js', 'pose.js', 'patrol.js', 'study-rig.js', 'coat.js', 'portrait.js', 'study-art.js', 'desktop-rig.js', 'pet.js']) {
+  for (const name of ['config.js', 'behavior.js', 'clips.js', 'surfaces.js', 'physics.js', 'pose.js', 'patrol.js', 'study-rig.js', 'coat.js', 'portrait.js', 'study-art.js', 'desktop-rig.js', 'pet.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, name), 'utf8'), context);
   }
   return context;
@@ -149,7 +149,7 @@ test('brain mounts procedural art, pets once, climbs a placed branch, then drops
   pointer('pointerup', 190, 170);
   advance(850);
   assert.equal(brain.snapshot().point.y, 170);
-  assert.ok(brain.snapshot().point.x > 190);
+  assert.ok(brain.snapshot().point.x >= 190);
   branches = [];
   brain.refreshSurfaces();
   advance(1500);

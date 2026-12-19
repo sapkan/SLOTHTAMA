@@ -50,6 +50,36 @@
     }
   }
 
+  const softToys = new Map();
+
+  function snuggle(ctx, rig, { intent, d, n }) {
+    if (rig.view.activity !== 'cling' || !globalThis.SlothShop?.paintItem) return;
+    const progress = rig.view.progress ?? 0;
+    const held = Math.max(0, Math.min(1, (progress-.05)/.24, (.97-progress)/.19));
+    if (held <= 0) return;
+    // The same fleece pattern and stitching are used in the shop and in
+    // the arms. Keep the little bear tucked between the chest and forearm.
+    const choice = intent?.target?.itemId ?? intent?.quirks?.plush;
+    const appearance = choice === 'honey-plush' ? 'honey-plush' : 'moss-plush';
+    if (!softToys.has(appearance)) {
+      const toy = SlothShop.paintItem(document, { appearance, width: 49, height: 54 });
+      softToys.set(appearance, toy);
+    }
+    const chest = rig.spine[3].position;
+    ctx.save();
+    ctx.translate(chest.x+6, Math.max(26, chest.y-25));
+    ctx.transform(d.x,n.x,d.y,n.y,0,0);
+    ctx.rotate(-d.x*.23);
+    ctx.globalAlpha *= held*held*(3-2*held);
+    const shade = ctx.createRadialGradient(0, 4, 5, 0, 4, 28);
+    shade.addColorStop(0, '#281c16a3');
+    shade.addColorStop(1, '#281c1600');
+    ctx.fillStyle = shade;
+    ctx.fillRect(-29,-25,58,58);
+    ctx.drawImage(softToys.get(appearance), -22, -24, 44, 48);
+    ctx.restore();
+  }
+
   function draw(ctx, rig, options) {
     ctx.save();
     ctx.imageSmoothingQuality = 'high';
@@ -66,6 +96,7 @@
     for (const limb of rig.limbs) if (limb.far) SlothCoat.drawLimb(ctx, limb, options);
     SlothCoat.drawBody(ctx, rig, options);
     SlothPortrait.scarf(ctx, rig, options);
+    snuggle(ctx, rig, options);
     for (const limb of rig.limbs) if (!limb.far) SlothCoat.drawLimb(ctx, limb, options);
     SlothPortrait.draw(ctx, rig, options);
     if (options.debug) skeleton(ctx, rig);

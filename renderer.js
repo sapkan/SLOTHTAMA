@@ -192,10 +192,39 @@
     if (changed) brain?.setLayout(next);
   }
 
-  async function dispatch(action) {
+  let audio;
+  function whistle() {
+    if (!save?.settings?.sound || !save.settings.baby || !audio) return;
+    const call = audio.createOscillator();
+    const gain = audio.createGain();
+    const t = audio.currentTime;
+    call.frequency.setValueAtTime(650,t);
+    call.frequency.exponentialRampToValueAtTime(960,t+.67);
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(.013,t+.19);
+    gain.gain.linearRampToValueAtTime(0,t+.72);
+    call.connect(gain).connect(audio.destination);
+    call.start(t);
+    call.stop(t+.73);
+  }
+
+  async function dispatch(action,hand=false) {
     try {
+      if (action.settings?.sound && window.AudioContext) {
+        audio ??= new AudioContext();
+        await audio.resume();
+      }
       const result = await petHost.dispatch(action);
-      if (result.ok && action.type === 'pet') brain?.respondToPet();
+      if (result.ok && action.type === 'pet') brain?.respondToPet(hand);
+      if (result.ok && action.type === 'feed') brain?.signal('feed');
+      if (result.ok && action.type === 'settings' && action.settings.sound) {
+        whistle();
+        brain?.signal('sound',pointer);
+      }
+      if (result.ok && ['place','move'].includes(action.type)) {
+        const targets = shop.getTargets();
+        brain?.signal('item',targets.find(t=>t.id===action.id) || targets.at(-1));
+      }
       return result;
     } catch (error) {
       return { ok: false, save, error: error.message };
@@ -226,7 +255,10 @@
   window.addEventListener('keydown', event => {
     if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
         event.target.closest?.('input:not([type=range]), textarea, select, [contenteditable="true"]')) return;
-    if (event.key.toLowerCase() === 'e') {
+    if (event.key.toLowerCase() === 'd') {
+      event.preventDefault();
+      petHost.toggleDebug();
+    } else if (event.key.toLowerCase() === 'e') {
       event.preventDefault();
       toggleEdit();
     } else if (event.key === 'Escape') {
@@ -253,6 +285,7 @@
     obstacles = list;
     brain?.setObstacles(list);
   });
+  petHost.onCursor(point => brain?.track(point));
   petHost.onDebug(next => {
     debug = next;
     showFake();
@@ -264,6 +297,7 @@
 
   petHost.getData().then((data) => {
     save ??= data.save;
+    if (save.settings?.sound && window.AudioContext) audio = new AudioContext();
     hud = SlothHud.createHud({ root: $('stats-panel'), dispatch });
     shop = SlothShop.createShop({
       root: $('shop-panel'), stage, controls, items: data.items, dispatch,
@@ -286,7 +320,11 @@
         held = capture;
         queueRegions();
       },
-      onPet: () => dispatch({ type: 'pet' }),
+      onPet: hand => dispatch({ type: 'pet' },hand),
+      stepItems: dt => shop.stepItems(dt),
+      getItems: () => shop.getTargets(),
+      onIntent: snapshot => hud.live(snapshot),
+      onWhistle: whistle,
       getPlacedSurfaces: () => shop.getSurfaces(),
     });
     brain.setObstacles(obstacles);

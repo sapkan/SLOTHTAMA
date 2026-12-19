@@ -127,3 +127,17 @@ test('malformed equipment and invalid angles do not erase unrelated saved progre
   assert.deepEqual(normalized.placed, [{ id: 'one', itemId: 'branch', x: .3, y: .4 }]);
   assert.deepEqual(normalized.stats, raw.stats);
 });
+
+test('v1 settings, quirk identity and live drives persist with validation', () => {
+  const animal = initialSave(201);
+  const patch = { personality:'Shy', baby:false, weather:'rain', sound:true, weekly:true };
+  const configured = applyAction(animal,{type:'settings',settings:patch},items);
+  const active = applyAction(configured,{type:'drives',energy:.67,affection:.55},items);
+  const loaded = normalizeSave(active,303,items);
+  assert.deepEqual(loaded,active);
+  assert.equal(loaded.stats.energy,67);
+  assert.equal(loaded.preferences,animal.preferences);
+  assert.equal(animal.settings.personality,'Curious');
+  assert.throws(()=>applyAction(active,{type:'settings',settings:{personality:'__proto__'}},items));
+  assert.throws(()=>applyAction(active,{type:'drives',energy:Infinity,affection:.5},items));
+});

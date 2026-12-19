@@ -6,7 +6,7 @@
   const NECK_SEGMENT_LENGTH = 9;
   const NECK_CONSTRAINT_PASSES = 6;
   const DRAG_RESPONSE = .14;
-  const DRAG_SPEED_LIMIT = 1400;
+  const DRAG_SPEED_LIMIT = config.MAX_CARRY_SPEED;
   const RELEASE_PHASE = .65;
   const HAND_PHASES = [[0, 1], [.5, -1]];
 
@@ -59,13 +59,13 @@
     }
   }
 
-  function fall(body, height, floor, dt = STEP) {
-    body.vy += height * 1.65 * dt;
+  function fall(body, height, floor, dt = STEP, bounce = true) {
+    body.vy = Math.min(config.MAX_CARRY_SPEED, body.vy + Math.min(config.MAX_ACCELERATION,height * 1.65) * dt);
     body.x += body.vx * dt;
     body.y += body.vy * dt;
     if (body.y < floor) return false;
     body.y = floor;
-    if (body.vy > 50) {
+    if (bounce && body.vy > 50) {
       body.vy *= -.13;
       body.vx *= .25;
       return false;
@@ -76,14 +76,16 @@
   }
 
   function drag(grab, anchor, pointer, sway, dt = STEP) {
-    const vx = (pointer.x - anchor.x) / dt;
-    const vy = (pointer.y - anchor.y) / dt;
-    const response = 1 - (1 - DRAG_RESPONSE) ** (dt / STEP);
-    grab.vx += (vx - grab.vx) * response;
-    grab.vy += (vy - grab.vy) * response;
-    const swingSpeed = Math.max(-DRAG_SPEED_LIMIT, Math.min(DRAG_SPEED_LIMIT, vx));
-    swing(sway, -.028 * swingSpeed, 1.8, dt);
-    return { x: pointer.x, y: pointer.y };
+    if (!finite(pointer) || !Number.isFinite(dt) || dt<=0) return {...anchor};
+    const desired = bounded(scale(difference(pointer,anchor),1/dt),DRAG_SPEED_LIMIT);
+    const prior = {x:grab.vx,y:grab.vy};
+    const change = bounded(scale(difference(desired,prior),1-(1-DRAG_RESPONSE)**(dt/STEP)),
+      config.MAX_ACCELERATION*dt);
+    const v = add(prior,change);
+    grab.vx=v.x;
+    grab.vy=v.y;
+    swing(sway,-.028*v.x,5,dt);
+    return add(anchor,scale(v,dt));
   }
 
   function gripImpulse(sway, travel, step, stride) {
@@ -113,7 +115,307 @@
     return nearest;
   }
 
-  const api = { STEP, pendulum, swing, neck, stepNeck, fall,
+  // Rotations in the canvas plane are unit quaternions (0,0,z,w).
+  const clamp = (x, lo, hi) => Math.max(lo,Math.min(hi,x));
+  const finite = p => Number.isFinite(p?.x) && Number.isFinite(p?.y);
+  const length = p => Math.hypot(p.x,p.y);
+  const difference = (a,b) => ({x:a.x-b.x,y:a.y-b.y});
+  const scale = (a,k) => ({x:a.x*k,y:a.y*k});
+  const add = (a,b) => ({x:a.x+b.x,y:a.y+b.y});
+  const bounded = (v,max) => length(v)>max ? scale(v,max/length(v)) : v;
+  const blend = (a,b,t) => add(a,scale(difference(b,a),t));
+  const quat = angle => ({w:Math.cos(angle/2),z:Math.sin(angle/2)});
+  const rotation = v => quat(Math.atan2(v.y,v.x));
+  const vector = q => ({x:q.w*q.w-q.z*q.z,y:2*q.w*q.z});
+  function angleBetween(a,b) {
+    const sign = a.w*b.w+a.z*b.z < 0 ? -1 : 1;
+    return 2*Math.atan2(sign*(a.w*b.z-a.z*b.w),sign*(a.w*b.w+a.z*b.z));
+  }
+  function slerp(a,b,t) {
+    const r = quat(angleBetween(a,b)*clamp(t,0,1));
+    return {w:a.w*r.w-a.z*r.z,z:a.w*r.z+a.z*r.w};
+  }
+
+  function rotateToward(axis,delta,t) {
+    const start=rotation(axis);
+    const end=quat(Math.atan2(axis.y,axis.x)+delta);
+    return vector(slerp(start,end,t));
+  }
+
+  function angularSpring(rate, stiffness, limit, acceleration) {
+    let q = quat(0), velocity = 0;
+    return target => {
+      const delta = angleBetween(q,quat(target));
+      const torque = stiffness*delta-rate*velocity;
+      velocity = clamp(velocity+STEP*clamp(torque,-acceleration,acceleration),-limit,limit);
+      const next = quat(Math.atan2(vector(q).y,vector(q).x)+velocity*STEP);
+      q = slerp(q,next,1);
+      return Math.atan2(vector(q).y,vector(q).x);
+    };
+  }
+
+  // Track forced changes (a grab, moved support or collision) with a limited
+  // acceleration servo. Normal rail motion is followed exactly.
+  function carrier(initial) {
+    let point = initial, velocity = {x:0,y:0};
+    return goal => {
+      const delta = difference(goal,point);
+      const direct = scale(delta,1/STEP);
+      const impulse = config.MAX_ACCELERATION*STEP;
+      const max = config.MAX_CARRY_SPEED;
+      if (length(direct)<=impulse && length(difference(direct,velocity))<=impulse) {
+        point = goal;
+        velocity = direct;
+      } else {
+        const braking = Math.sqrt(2*config.MAX_ACCELERATION*length(delta));
+        const target = bounded(scale(delta,18),Math.min(max,Math.max(0,braking-impulse)));
+        velocity = add(velocity,bounded(difference(target,velocity),impulse));
+        point = add(point,scale(velocity,STEP));
+      }
+      return {point,velocity};
+    };
+  }
+
+  const supportFor = view => {
+    if (view.state==='held') return 'HELD';
+    if (view.state==='fall') return 'FALLING';
+    if (['ceiling','branch'].includes(view.edge.kind)) return 'HANGING_BELOW';
+    return view.edge.kind==='wall' ? 'VERTICAL_CLIMB' : 'ON_GROUND';
+  };
+  const side = (d,n) => Math.sign(d.x*n.y-d.y*n.x);
+  const tangent = (n,sign) => ({x:sign*n.y,y:-sign*n.x});
+  function frameAt(point,n,sign,size) {
+    const d = tangent(n,sign);
+    return {point,d,n,
+      toWorld: v => ({x:point.x+size*(d.x*v.x+n.x*v.y),y:point.y+size*(d.y*v.x+n.y*v.y)}),
+      local: v => {
+        const p = difference(v,point);
+        return {x:(p.x*d.x+p.y*d.y)/size,y:(p.x*n.x+p.y*n.y)/size};
+      }};
+  }
+
+  // Snapshots own their positions. The mutable solver runs ahead by one tick.
+  function projectRig(raw,frame,view,previous,alpha=1,solving=false) {
+    const transferred = length(difference(frame.point,raw.point))<.25 &&
+      length(difference(frame.n,raw.n))<.002;
+    const world = v => solving && !transferred ? frame.toWorld(v) : raw.toWorld(v);
+    function position(p,old) {
+      const next = world(p);
+      if (!old) return frame.local(next);
+      const flipped = side(frame.d,frame.n)!==side(previous.d,previous.n);
+      const before = solving && !flipped ? frame.toWorld(old) : previous.toWorld(old);
+      const delta = difference(next,before);
+      const shift = solving ? bounded(delta,220*STEP) : delta;
+      return frame.local(add(before,scale(shift,alpha)));
+    }
+    function joint(node,old) {
+      return {position:position(node.position,old?.position),rotation:node.rotation};
+    }
+    const spine = raw.rig.spine.map((j,i)=>joint(j,previous?.rig.spine[i]));
+    const limbs = raw.rig.limbs.map((l,i)=>{
+      const old = previous?.rig.limbs[i];
+      const end = joint(l.end,old?.end);
+      // The planted wrist and hook use the original support coordinate.
+      // Do not count a catch until the moving skeleton actually meets it.
+      let contact=null;
+      if (l.contact && (!solving || transferred)) {
+        const exact = raw.toWorld(l.end.position);
+        if (!solving || length(difference(frame.toWorld(end.position),exact))<.001) {
+          const normal=l.contact.normal;
+          const axis=add(scale(raw.d,normal.x),scale(raw.n,normal.y));
+          contact={
+            point:solving ? frame.local(raw.toWorld(l.contact.point)) : position(l.contact.point,old?.contact?.point),
+            normal:{x:axis.x*frame.d.x+axis.y*frame.d.y,y:axis.x*frame.n.x+axis.y*frame.n.y},
+          };
+        }
+      }
+      const hand = old ? vector(slerp(quat(old.handAngle),quat(l.handAngle),alpha)) : null;
+      return {id:l.id,fore:l.fore,far:l.far,limits:l.limits,wristLimit:l.wristLimit,wrist:l.wrist,
+        handAngle:hand ? Math.atan2(hand.y,hand.x) : l.handAngle,load:l.load,hook:l.hook,
+        root:joint(l.root,old?.root),shoulder:joint(l.shoulder,old?.shoulder),
+        hinge:joint(l.hinge,old?.hinge),end,contact,planted:!!contact,target:position(l.target,old?.target)};
+    });
+    return {spine,limbs,view};
+  }
+
+  function createWorld({area, display=area, random=Math.random, save, stepItems, onWhistle}) {
+    const node = typeof module==='object';
+    const routes = node ? require('./patrol') : SlothPatrol;
+    const driver = node ? require('./desktop-rig') : SlothDesktopRig;
+    const behavior = node ? require('./behavior') : SlothBehavior;
+    const route = routes.createPatrol({area,display,random});
+    const rig = driver.createDesktopRig(random);
+    const mind = behavior.createBehavior({random,save});
+    const swingBody = pendulum();
+    const follow = carrier(route.snapshot().point);
+    const roll = angularSpring(8,17,config.MAX_HEAD_RATE,1.4);
+    const bearing = angularSpring(7,13,.76,1.8);
+    const elevation = angularSpring(7,13,.65,1.8);
+    const hat = angularSpring(10,35,.55,2);
+    const scarf = angularSpring(6,14,.72,2);
+    const fur = angularSpring(8,21,.6,2);
+    let pending, grab, current, previous, time=0, accumulator=0;
+    let slot=0, index=0, moving=false, pace=0, swayForce=0, orientation, spin=0;
+    let requestedTurn, intent=mind.snapshot(), cursor;
+    let input = {};
+    function hold(p) {
+      if (!finite(p)) return;
+      pending = null;
+      grab = {x:p.x,y:p.y};
+    }
+    function release(p) {
+      if (!grab) return;
+      pending = finite(p) ? {...p} : grab;
+      grab = null;
+    }
+    function signFor(v) {
+      if (intent.activity!=='move' || !v.edge || v.state!=='travel') return 0;
+      if (v.trip) return intent.weekly===true ? 1 : -1;
+      if (intent.weekly) {
+        if (v.edge.kind==='wall') return Math.sign(v.edge.d.y)*(intent.weekly===true ? 1 : -1);
+        if (v.edge.kind==='ceiling' || v.edge.kind==='floor') return v.distance<v.edge.length/2 ? -1 : 1;
+      }
+      if (!finite(intent.target)) return 0;
+      const gap = v.edge.project(intent.target)-v.distance;
+      return Math.abs(gap)>12 ? Math.sign(gap) : 0;
+    }
+    function oneStep() {
+      time+=STEP;
+      stepItems?.(STEP);
+      const old=route.snapshot();
+      const held=!!(grab || pending);
+      const turning=old.state==='turn';
+      const airborne=old.state==='fall' || old.state==='land';
+      if (finite(input.cursor)) cursor=input.cursor;
+      intent=mind.step(STEP,{save:input.save || save,kind:old.edge?.kind,mode:old.mode,
+        held,turning:turning || airborne,point:old.point,cursor,items:input.items || []});
+      if (intent.whistle) onWhistle?.();
+      if (held) {
+        route.hold(grab || pending,current ? side(current.d,current.n) : -1);
+        if (pending) {
+          route.release(pending);
+          pending=null;
+        }
+      }
+      const ground=['floor','window-top'].includes(old.edge?.kind);
+      const active=!held && !airborne && !current?.acquiring;
+      // Start a new step only after the last commanded gesture has returned.
+      const unhooked = current?.rig.limbs.some(l=>!l.planted);
+      const waiting = !moving && unhooked && !turning;
+      const arrived = intent.weekly===true && old.edge.kind==='floor' && (!old.trip || old.distance>56);
+      const walk=active && !waiting && (turning || (!arrived && intent.activity==='move'));
+      if (walk && !moving) {
+        moving=true;
+        slot=0;
+      }
+      if (held || airborne) moving=false;
+      const phase=slot/config.STEP_SECONDS;
+      const gait={index,phase,moving};
+      // On the ground only a planted forelimb pulls. During suspension
+      // other limbs share load, with peak advance as each new hook sets.
+      const pulling=index%2===1;
+      const load= Math.sin(Math.PI*clamp((phase-.58)/.4,0,1))**2;
+      const cap=config.BODY_LENGTH*(ground ? config.MAX_GROUND_BLPS : config.MAX_TREE_BLPS);
+      const base=config.BODY_LENGTH*(ground ? config.GROUND_BLPS : config.TREE_BLPS);
+      const opposite=current?.rig.limbs[index===1 ? 3 : 1];
+      const brace=opposite?.planted ? Math.min(1,opposite.load) : 0;
+      const factor=ground ? (pulling ? brace*(1.35+.45*load) : 0) : .68+.88*load;
+      const desired=walk && !turning ? Math.min(cap,base*factor*intent.speedFactor) : 0;
+      pace+=clamp(desired-pace,-STEP*12,STEP*12);
+      if (!active || turning) pace=0;
+      const sign=signFor(old);
+      if (sign && sign!==old.direction) requestedTurn=sign;
+      if (!walk || turning) requestedTurn=0;
+      const v=route.step(time*1000,STEP,input.obstacles || [],{
+        speed:pace,sign:requestedTurn,weekly:intent.weekly});
+      if (v.state==='turn' && !turning) {
+        slot=0;
+        moving=false;
+        index=0;
+      } else if (moving) {
+        slot+=STEP;
+        if (slot>=config.STEP_SECONDS-1e-7) {
+          slot=0;
+          index=(index+1)%4;
+          moving=false;
+        }
+      }
+      const speed=(v.travel-old.travel)/STEP;
+      const walking= v.state==='travel' || v.state==='turn';
+      const command=walking && !turning ? intent : {...intent,activity:'move',progress:0};
+      if (moving && phase<STEP/config.STEP_SECONDS) swingBody.velocity+=pulling ? .021 : -.021;
+      if (moving && phase>=.74 && phase<.74+STEP/config.STEP_SECONDS) {
+        swingBody.velocity+=pulling ? -.013 : .013;
+      }
+      swing(swingBody, input.reducedMotion ? 0 : .032*Math.sin(time*1.12)+swayForce,5);
+      const raw=rig.step(v,STEP,{intent:command,gait,cursor,stats:input.save?.stats,
+        reducedMotion: input.reducedMotion,sway:clamp(swingBody.angle,-.25,.25)*49});
+      const {point,velocity}=follow(raw.point);
+      const target=rotation(raw.n);
+      orientation ??= target;
+      const error=angleBetween(orientation,target);
+      const change=config.MAX_ANGULAR_ACCEL*STEP;
+      const stoppingRate=Math.sqrt(2*config.MAX_ANGULAR_ACCEL*Math.abs(error));
+      const limit=Math.min(config.MAX_SPIN,Math.max(change,stoppingRate-change));
+      const wanted=clamp(error/STEP,-limit,limit);
+      spin+=clamp(wanted-spin,-change,change);
+      if (spin*error>0 && Math.abs(spin*STEP)<=Math.abs(error)) {
+        orientation=slerp(orientation,target,spin*STEP/error);
+      } else {
+        // Residual momentum on a command reversal must brake first.
+        const axis=vector(orientation);
+        orientation=quat(Math.atan2(axis.y,axis.x)+spin*STEP);
+      }
+      const n=vector(orientation);
+      const frame=frameAt(point,n,side(raw.d,raw.n),driver.SCALE);
+      const mismatch=length(difference(point,raw.point))>=.25 || Math.abs(angleBetween(orientation,target))>=.002;
+      const support=supportFor(v);
+      swayForce=held ? clamp(-velocity.x*.003,-2,2) : 0;
+      const pose=raw.rig.view;
+      const lateral=pose.yaw*frame.d.x+pose.pitch*n.x;
+      const vertical=pose.yaw*frame.d.y+pose.pitch*n.y;
+      const lean=frame.d.x*frame.d.y*.45+pose.curl*.17*frame.d.x;
+      const tilt=roll(clamp(lean+.075*spin,-.41,.41));
+      const lag=clamp(spin*.06+velocity.x*.00015,-.19,.19);
+      const view={...pose,roll:tilt,bearing:bearing(lateral),elevation:elevation(vertical),
+        eyeLead:(pose.eyeLead || 0)*frame.d.x,hatLag:hat(-lag-tilt*.08),
+        scarfLag:scarf(-lag+n.x*.09),furLag:fur(lag+swingBody.angle*.12)};
+      const body=projectRig(raw,frame,view,current,1,true);
+      const grips=body.limbs.filter(l=>l.planted).length;
+      const acquiring=mismatch || (grips<3 && !held && v.state!=='fall');
+      const state=acquiring && !['held','fall'].includes(v.state) ? 'TRANSITION' : pose.curl>.82 && walking ? 'CURLED_REST' : support;
+      const animation={...frame,rig:body,spin,orientation,speed,acquiring,velocity,intent,gait,
+        support:state,worldUp:Math.cos(tilt)>=Math.cos(config.MAX_HEAD_TILT),grips,
+        route:v,time};
+      previous=current;
+      current=animation;
+      return current;
+    }
+    function sample(alpha) {
+      if (!previous || alpha>=1) return current;
+      const q=slerp(previous.orientation,current.orientation,alpha);
+      const frame=frameAt(blend(previous.point,current.point,alpha),vector(q),side(current.d,current.n),driver.SCALE);
+      const view={...current.rig.view};
+      for (const key of ['roll','bearing','elevation','hatLag','scarfLag','furLag']) {
+        const value=vector(slerp(quat(previous.rig.view[key]),quat(view[key]),alpha));
+        view[key]=Math.atan2(value.y,value.x);
+      }
+      return {...current,...frame,orientation:q,rig:projectRig(current,frame,view,previous,alpha)};
+    }
+    function advance(seconds,context={}) {
+      input=context;
+      accumulator+=Number.isFinite(seconds) ? clamp(seconds,0,1) : 0;
+      while (accumulator>=STEP-1e-10) {
+        oneStep();
+        accumulator-=STEP;
+      }
+      return sample(clamp(accumulator/STEP,0,1));
+    }
+    return {advance,hold,release,signal:mind.signal,snapshot:()=>current,
+      setArea:route.setArea,setBranches:route.setBranches};
+  }
+
+  const api = { createWorld, quat, angleBetween, slerp, rotateToward, STEP, pendulum, swing, neck, stepNeck, fall,
     drag, gripImpulse, nearestGrip,
   };
   if (typeof module === 'object') module.exports = api;

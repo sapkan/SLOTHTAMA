@@ -176,3 +176,58 @@ test('dragging a placed item keeps the grabbed point under the finger', async ()
   await controls.children[2].fire('click');
   assert.deepEqual(actions, [{ type: 'move', id: 'perch', x: .6, y: .6, rotation: -15 }]);
 });
+
+test('floor and stack contacts settle once, with consistent targets and edit hit boxes', () => {
+  const { shop, stage, root, controls, actions, save, layout } = shopFixture();
+  const lower = { id: 'a', itemId: 'moss-cushion', x: .35, y: .5 };
+  const upper = { id: 'b', itemId: 'honey-plush', x: .35, y: .1 };
+  const light = { id: 'c', itemId: 'sun-patch', x: .35, y: .8 };
+  shop.update({ ...save, placed: [upper, lower, light] }, layout);
+  const positions = () => shop.getTargets();
+  const start = positions();
+  shop.stepItems(1 / 120);
+  assert.ok(positions()[0].y > start[0].y);
+  for (let i = 0; i < 500; i++) shop.stepItems(1 / 120);
+  const end = positions();
+  assert.deepEqual(end[2], start[2], 'light remains mounted');
+  const [top, base] = shop.getRegions();
+  assert.equal(base.y + base.height, area.y + area.height);
+  assert.equal(top.y + top.height, base.y);
+  assert.equal(top.y + top.height / 2, end[0].y);
+  for (let i = 0; i < 500; i++) shop.stepItems(1 / 120);
+  assert.deepEqual(positions(), end);
+  root.findLabel('Move Honey bear').fire('click');
+  assert.equal(parseFloat(stage.children.at(-1).style.top), top.y);
+  controls.children[3].fire('click');
+  assert.deepEqual(actions, []);
+  shop.update({ ...save, placed: [upper] }, layout);
+  assert.deepEqual(positions()[0], end[0]);
+  for (let i = 0; i < 500; i++) shop.stepItems(1 / 120);
+  assert.equal(positions()[0].y, area.y + area.height - top.height / 2);
+  shop.update(save, { ...layout, active: false });
+  assert.deepEqual(positions(), []);
+});
+
+test('loose items stay on gentle inclines, slide on steep ones and stop under friction', () => {
+  for (const angle of [0, 15, -45, 45]) {
+    const { shop, save, layout } = shopFixture();
+    const perch = { id: 'mount', itemId: branch.id, x: .5, y: .5, rotation: angle };
+    const toy = { id: 'toy', itemId: 'moss-plush', x: .5, y: .1 };
+    shop.update({ ...save, placed: [perch, toy] }, layout);
+    const [mount, start] = shop.getTargets();
+    for (let i = 0; i < 700; i++) shop.stepItems(1 / 120);
+    const [stationary, end] = shop.getTargets();
+    assert.deepEqual(stationary, mount);
+    if (Math.abs(angle) < 20) {
+      assert.equal(end.x, start.x);
+      assert.ok(end.y < mount.y && end.y > start.y);
+    } else {
+      assert.equal(Math.sign(end.x - start.x), Math.sign(angle));
+      const rect = shop.getRegions()[1];
+      assert.equal(rect.y + rect.height, area.y + area.height);
+      assert.ok(rect.x > area.x && rect.x + rect.width < area.x + area.width);
+    }
+    for (let i = 0; i < 60; i++) shop.stepItems(1 / 120);
+    assert.deepEqual(shop.getTargets()[1], end);
+  }
+});

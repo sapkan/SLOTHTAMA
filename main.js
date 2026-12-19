@@ -278,6 +278,9 @@ function dispatch(action) {
 }
 
 function registerIpc() {
+  ipcMain.on('pet:toggle-debug', event => {
+    if (activeOverlay(event)) toggleDebug('surfaces', !debugState.surfaces);
+  });
   ipcMain.on('obstacles:panel', (event, rect) => {
     const overlay = ownedOverlay(event);
     if (!overlay) return;
@@ -365,7 +368,7 @@ function updateTrayMenu() {
       click: item => toggleDebug('fake', item.checked) },
     { label: 'Debug: fake fullscreen', type: 'checkbox', checked: debugState.fullscreen,
       click: item => toggleDebug('fullscreen', item.checked) },
-    { label: 'Debug: surfaces', type: 'checkbox', checked: debugState.surfaces,
+    { label: 'Debug: surfaces', sublabel: 'D while focused', type: 'checkbox', checked: debugState.surfaces,
       click: item => toggleDebug('surfaces', item.checked) },
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() },
@@ -400,6 +403,20 @@ if (!app.requestSingleInstanceLock()) {
     store = openSave(path.join(app.getPath('userData'), 'sloth-save.json'), { items });
     clips = loadClips();
     registerIpc();
+    // Click-through regions do not emit pointermove on Linux. Pass only
+    // changed display-local positions to the active pet.
+    let lastCursor;
+    const cursorTimer = setInterval(() => {
+      const overlay = overlays.get(activeDisplay);
+      if (!overlay?.ready || hidden || overlay.win.isDestroyed()) return;
+      const p = screen.getCursorScreenPoint();
+      const bounds = overlay.win.getContentBounds();
+      const x = p.x-bounds.x, y = p.y-bounds.y;
+      if (lastCursor?.x === x && lastCursor.y === y && lastCursor.id === activeDisplay) return;
+      lastCursor = {x,y,id:activeDisplay};
+      overlay.win.webContents.send('pet:cursor',{x,y});
+    },125);
+    app.once('will-quit', () => clearInterval(cursorTimer));
 
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'tray.png')));
     tray.setToolTip(APP_NAME);

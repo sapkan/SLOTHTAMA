@@ -4,7 +4,7 @@ A plain JavaScript Electron app with one transparent canvas overlay per display.
 
 ## Run
 
-Install Node.js 22.12 or later. Extract the ZIP, open a terminal in the `sloth-pet` folder, and run:
+Install Node.js 22.12 or later. Open a terminal in the folder containing `package.json` and run the following commands.
 
 ```sh
 npm ci
@@ -22,10 +22,27 @@ The sloth is an illustrated Canvas 2D rig with a small pale face, dark eye strip
 
 - Open **Stats** from the tray or the **Sloth** button. Feed lowers hunger and costs coins. Pet raises affection. Elapsed time updates the stats and earns coins, including up to eight hours while closed. A save file in Electron's user data directory keeps stats, inventory, and placements.
 - Open **Shop**, buy an item, and select **Place**. Click or drag to position it, adjust the angle with **Rotation**, then choose **Confirm** or **Cancel**. For clothes, buy the hat or scarf and choose **Wear**. Choose **Remove** to return it to inventory. The **Move** and **Put away** actions also require confirmation. Placement centers are stored as fractions of the work area, so items follow the sloth to its chosen display.
-- Drag the sloth near an oak branch to let it grip the branch. Drag it near a wall or the ceiling and release to grab the edge. An open-air release falls and bounces gently. When hanging, the sloth can stretch or scratch during a pause.
+- Drag the sloth near an oak branch to let it grip the branch. Drag it near a wall or the ceiling and release to grab the edge. An open-air release settles on the floor. When hanging, the sloth can stretch or scratch during a pause.
 - Pick a monitor under **Sloth lives on:**. Move or resize a display to check that overlays and placements adapt. Click through an empty region of the overlay. X11 uses native rectangular input regions, so the transparent pixels immediately around artwork may still receive your click. Chromium's X11 overlay uses one clipped overscan column to preserve all drawable edges.
 
 Each planted paw stays anchored to its surface while the body shifts or another limb reaches. Use **Debug: surfaces** in the tray to see the contacts, skeleton and joint angles.
+
+## Personality and movement
+
+Open **Sloth → Stats** to switch between Curious, Cheerful, Sleepy and Shy, set the weather or enable weekly visits. A temperament change starts a different gesture. Changing temperament preserves the same individual's preferred paw, perch, plush and nap pose. A sleeping sloth wakes when petted. Try **Cheerful** and wait about half a minute for a soft reach. Tap the extended paw for a slow blink. **Feed** buys young leaves. Baby whistles are muted by default and play as quiet synthesized rising tones. Sound cues come from the app.
+
+Use **Shop** to place a sun patch, toy or branch. The patch and branch stay mounted. Loose objects fall, slide and stack using their rotated bounding boxes. Put a patch near the sloth's current path to see it bask. A weekly visit from an isolated branch uses a temporary vine. One simulated week is 84 minutes of active app time. Travel and sleep can delay a visit.
+
+Press **D** with the overlay focused or choose **Debug: surfaces** in the tray. The arrow points down with gravity. The label shows support, activity, decision reason, six drives, travel speed in CSS pixels per second, head roll and joint angles. Green marks locate actual contacts. The head check uses the world-space face axis and a 30° tolerance. Forced transfers have separate speed and acceleration limits.
+
+### Tuning
+
+- In `config.js`, `BODY_LENGTH` is 105 CSS pixels for a roughly 60 cm adult reference. `TREE_BLPS` and `GROUND_BLPS` are .062 and .036 body lengths per second, with .10 and .06 hard caps. These are movement targets. Stops, forelimb-only ground pulls and temperament reduce the average.
+- `STEP_SECONDS` is 2.6 including `SETTLE_SECONDS` of .5. Four sequential limb transfers take 10.4 seconds. `PIVOT_SECONDS` is 6 and `REVERSE_SECONDS` is 10.4. `PHYSICS_STEP` is 1/120 seconds with interpolated rendering at 30 fps.
+- `TIME_SCALE` is 120, giving a 12-minute day. Behavior timings, attention reaches and the slow hunger and coin clocks use real seconds. See `behavior.js` for the temperament presets, gesture durations and utility scores.
+- Run `npm test` to check seeded motion, individual grips and frame-rate independence, plus 10,000 simulated hours per temperament.
+
+The [limb kinetics study](https://pmc.ncbi.nlm.nih.gov/articles/PMC10263148/) describes lateral-sequence diagonal couplets. The game spaces four swings evenly so three grips can always support the body while walking. The [wild sleep study](https://pubmed.ncbi.nlm.nih.gov/18482903/) measured 9.63 hours per day. [Field observations](https://doi.org/10.7717/peerj.15430) support day and night activity. The [two-toed sloth ethogram](https://pmc.ncbi.nlm.nih.gov/articles/PMC10936293/table/tab1/) inspired social reaches and grooming. Weather presets, the ±135° yaw allowance, individual preferences and the weekly visit are gameplay choices. Further reading covers [neck motion](https://doi.org/10.1098/rspb.2023.1592), [warm microhabitats in B. tridactylus](https://doi.org/10.1016/j.jtherbio.2022.103387) and [ground visits](https://news.wisc.edu/whats-with-sloths-dangerous-bathroom-breaks-maybe-hunger/).
 
 ## Blender assets
 

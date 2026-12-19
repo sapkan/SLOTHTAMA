@@ -1,4 +1,7 @@
 (() => {
+  const { createItemPhysics } = typeof module === 'object'
+    ? require('./item-physics') : globalThis.SlothItemPhysics;
+
   // CSS rotates about the box center. Use that same center for grip points,
   // desktop hit regions and the work-area margins, even after a display change.
   function geometry(item, position, area) {
@@ -160,6 +163,56 @@
       stroke(seam, '#384229', 1.3);
       ctx.setLineDash([1, 2]);
       stroke(seam, '#c5c19c', .65);
+    } else if (item.appearance === 'sun-patch') {
+      ctx.translate(item.width / 2, item.height / 2);
+      ctx.scale(item.width / item.height, 1);
+      const light = ctx.createRadialGradient(0, 0, 1, 0, 0, item.height / 2);
+      light.addColorStop(0, '#fff4bbc9');
+      light.addColorStop(.47, '#fadb8fad');
+      light.addColorStop(.78, '#f1ba4f52');
+      light.addColorStop(1, '#ffc04400');
+      oval(0, 0, 42, 42, light);
+      for (let k = 0; k < 50; k++) {
+        const angle = random() * Math.PI * 2;
+        const radius = Math.sqrt(random()) * 33;
+        oval(Math.cos(angle) * radius, Math.sin(angle) * radius, .28, .48, '#fffbd3ac');
+      }
+    } else if (item.appearance.endsWith('-plush')) {
+      const honey = item.appearance === 'honey-plush';
+      const coat = honey ? ['#f6d392', '#c79153', '#795035'] : ['#cccfac', '#919f77', '#475140'];
+      function fleece(x, y, rx, ry, tilt = 0) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(tilt);
+        const nap = ctx.createRadialGradient(-rx * .25, -ry * .4, .5, 0, 0, Math.max(rx, ry));
+        coat.forEach((color, i) => nap.addColorStop(i * .5, color));
+        oval(0, 0, rx, ry, nap);
+        for (let k = 0; k < rx * ry * 4; k++) {
+          const angle = random() * Math.PI * 2;
+          const r = Math.sqrt(random());
+          oval(rx * r * Math.cos(angle), ry * r * Math.sin(angle), .24, .55,
+            random() > .5 ? '#fff5cc54' : '#45332138', angle);
+        }
+        ctx.restore();
+      }
+      oval(24, 51, 20, 2.6, '#402f242f');
+      fleece(24.5, 36, 13, 15);
+      oval(24.5, 36, 8, 9, '#ead7acb0');
+      for (const side of [-1, 1]) {
+        fleece(24.5 + side * 14, 33, 5, 10, -.49 * side);
+        fleece(24.5 + side * 10, 46, 7.4, 7, .15 * side);
+        oval(24.5 + side * 10, 47, 4.7, 4.2, '#e9d2a9');
+        fleece(24.5 + side * 12, 8, 6.5, 6.4);
+        oval(24.5 + side * 12, 8.6, 3.7, 3.6, '#d2b391');
+      }
+      fleece(24.5, 17, 16.5, 13.8);
+      oval(24.5, 21, 6.8, 5.1, '#e6cea6');
+      oval(24.5, 19, 2.7, 1.7, '#4c372a');
+      stroke(new Path2D('M24.5 20 V22 Q22.8 24 21 22 M24.5 22 Q26 24 28 22'), '#59392a', .8);
+      for (const x of [18, 31]) {
+        oval(x, 15.5, 1.24, 1.38, '#34271e');
+        oval(x - .34, 15.1, .31, .33, '#fff3ce');
+      }
     } else if (item.appearance === 'felt-hat') {
       oval(23, 21, 21, 5.4, shade(1, 18, 43, 25, ['#b9825f', '#805036', '#603821']));
       const crown = new Path2D('M9 20 L12 6 Q15 3 23 5 Q33 3 35 7 L37 20 Q24 25 9 20 Z');
@@ -188,6 +241,8 @@
     let pending = false;
     let listKey;
     let sceneKey;
+    const physics = createItemPhysics();
+    const scene = new Map();
     let sceneRects = [];
     let preview;
     let drag;
@@ -260,7 +315,9 @@
       editName.textContent = edit.type === 'remove' ? `Put away ${item.name}?` : item.name;
       editHelp.textContent = edit.type === 'remove'
         ? 'The item returns to your inventory.'
-        : 'Tap or drag to position. Use the arrow keys for small adjustments.';
+        : item.surface || item.id === 'sun-patch'
+          ? 'Tap or drag to position. Use the arrow keys for small adjustments.'
+          : 'Tap or drag to position. The item settles on a branch or the floor.';
       rotationControl.hidden = edit.type === 'remove';
       rotation.disabled = pending;
       rotation.value = String(edit.rotation);
@@ -278,7 +335,58 @@
       controls.style.top = `${y + top}px`;
     }
 
+    function descriptor(placement, area) {
+      const item = catalog.get(placement.itemId);
+      const { cx, cy, rect, bounds, radians, cos, sin } = geometry(item, placement, area);
+      const body = {
+        id: placement.id, itemId: item.id, x: cx, y: cy,
+        key: JSON.stringify([placement, area]),
+        fixed: Boolean(item.surface) || item.id === 'sun-patch',
+        hw: bounds.width / 2, hh: bounds.height / 2,
+      };
+      if (item.surface) {
+        // Painted oak has an upper ridge at ~17/45 of the texture height.
+        const offset = rect.height * (17 / 45 - .5);
+        const half = rect.width * .46;
+        body.rail = {
+          left: cx - half * cos - offset * sin,
+          right: cx + half * cos - offset * sin,
+          top: cy - half * sin + offset * cos,
+          slope: Math.tan(radians),
+        };
+      }
+      return body;
+    }
+
+    function displayPosition(placement) {
+      const body = physics.get(placement.id);
+      if (!body || body.fixed) return placement;
+      const area = layout.area;
+      return { ...placement, x: (body.x - area.x) / area.width, y: (body.y - area.y) / area.height };
+    }
+
+    function stepItems(dt) {
+      if (!layout?.active || !physics.step(dt, layout.area)) return;
+      for (const [id, entry] of scene) {
+        const body = physics.get(id);
+        const { shape, element } = entry;
+        if (shape.cx === body.x && shape.cy === body.y) continue;
+        shape.cx = body.x;
+        shape.cy = body.y;
+        shape.bounds.x = body.x - body.hw;
+        shape.bounds.y = body.y - body.hh;
+        element.style.left = (body.x - shape.rect.width / 2) + 'px';
+        element.style.top = (body.y - shape.rect.height / 2) + 'px';
+      }
+      onRegionsChanged();
+    }
+
+    function getTargets() {
+      return Array.from(scene, ([id, { shape, item }]) => ({ id, itemId: item.id, x: shape.cx, y: shape.cy }));
+    }
+
     function renderScene() {
+      scene.clear();
       preview = undefined;
       sceneRects = [];
       const elements = [];
@@ -286,9 +394,10 @@
         for (const placement of save.placed) {
           const item = catalog.get(placement.itemId);
           if (!item) continue;
-          const shape = geometry(item, placement, layout.area);
+          const shape = geometry(item, displayPosition(placement), layout.area);
           const element = art(item);
           styleRect(element, shape);
+          scene.set(placement.id, { element, shape, item });
           if (editMode && !edit) {
             element.classList.add('placed-art--selectable');
             element.setAttribute('role', 'button');
@@ -334,7 +443,7 @@
     function begin(type, itemId, placement) {
       if (!layout?.active || pending) return;
       const { x, y, width, height } = layout.area;
-      const position = placement || placementAt(catalog.get(itemId),
+      const position = placement ? displayPosition(placement) : placementAt(catalog.get(itemId),
         { x: x + width * .5, y: y + height * .55 }, layout.area);
       changeEdit({ type, itemId, id: placement?.id, x: position.x, y: position.y, rotation: placement?.rotation || 0 });
       confirm.focus({ preventScroll: true });
@@ -543,6 +652,8 @@
       const nextSceneKey = JSON.stringify([layout?.active, layout?.area, save.placed]);
       if (nextSceneKey !== sceneKey) {
         sceneKey = nextSceneKey;
+        const placements = layout?.active ? save.placed.filter(p => catalog.has(p.itemId)) : [];
+        physics.reset(placements.map(p => descriptor(p, layout.area)));
         renderScene();
         renderControls();
         onSurfacesChanged();
@@ -570,7 +681,7 @@
       });
     }
 
-    return { update, getRegions, getSurfaces, isEditing: () => editMode || Boolean(edit),
+    return { update, getRegions, getSurfaces, getTargets, stepItems, isEditing: () => editMode || Boolean(edit),
       isPlacing: () => Boolean(edit),
       setEditMode(enabled) {
         if (!enabled) cancel();
@@ -580,7 +691,7 @@
       }, cancel };
   }
 
-  const api = { createShop, itemRect, placementAt, placedSurface };
+  const api = { createShop, itemRect, placementAt, placedSurface, paintItem };
   if (typeof module === 'object') module.exports = api;
   else globalThis.SlothShop = api;
 })();

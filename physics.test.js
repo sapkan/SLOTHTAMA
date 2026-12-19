@@ -47,13 +47,14 @@ test('drag follows the pointer while retaining smoothed release velocity and swa
   const sway = pendulum();
   const pointer = { x: 30, y: 10 };
   const position = drag(grab, { x: 20, y: 15 }, pointer, sway);
-  assert.deepEqual(position, pointer);
+  assert.ok(position.x>20 && position.x<pointer.x && position.y<15);
+  assert.ok(Math.hypot(grab.vx,grab.vy)<=require('./config').MAX_ACCELERATION*STEP+1e-6);
   assert.notEqual(position, pointer);
   assert.ok(grab.vx > 0 && grab.vx < 10 / STEP);
   assert.ok(grab.vy < 0 && grab.vy > -5 / STEP);
   assert.ok(sway.velocity < 0);
   const movingVelocity = grab.vx;
-  drag(grab, position, pointer, sway);
+  drag(grab, position, position, sway);
   assert.ok(grab.vx > 0 && grab.vx < movingVelocity);
 });
 

@@ -32,6 +32,33 @@
     "appearance": "plant"
   },
   {
+    "id": "moss-plush",
+    "name": "Moss bear",
+    "description": "A soft sage bear for clinging to.",
+    "price": 8,
+    "width": 49,
+    "height": 54,
+    "appearance": "moss-plush"
+  },
+  {
+    "id": "honey-plush",
+    "name": "Honey bear",
+    "description": "A cuddly bear in golden fleece.",
+    "price": 8,
+    "width": 49,
+    "height": 54,
+    "appearance": "honey-plush"
+  },
+  {
+    "id": "sun-patch",
+    "name": "Sun patch",
+    "description": "Place a warm pool of light for basking.",
+    "price": 9,
+    "width": 147,
+    "height": 84,
+    "appearance": "sun-patch"
+  },
+  {
     "id": "felt-hat",
     "name": "Felt hat",
     "description": "Chestnut felt with a woven band.",
