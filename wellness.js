@@ -17,59 +17,68 @@
     water: { label:'Water', prompt:'Offer a sip', done:'That hit the spot.' },
     medicine: { label:'Medicine', prompt:'Give medicine', done:'Resting now. Thank you.' },
   };
-  function clean(value,max,fallback=0) {
-    return Number.isFinite(value) ? Math.max(0,Math.min(max,value)) : fallback;
+  // Only active, unlocked desktop time can create a care opportunity.
+  // There is room for one at a time. The sloth handles it after a rest.
+  const INTERVAL_SECONDS = 12*3600;
+  const SELF_CARE_MS = 4*HOUR;
+  const rotation = ['brush','water','cloth','water','brush','water','cloth','medicine'];
+
+  function clean(value,max) {
+    return Number.isFinite(value) ? Math.max(0,Math.min(max,value)) : 0;
   }
-  function normalize(data) {
+  function normalize(data,updatedAt=0) {
+    const timestamp=value=>Math.floor(clean(value,Number.MAX_SAFE_INTEGER));
+    // Older profiles could carry eight chores at once. Keep at most one
+    // opportunity and its original age, without losing bond or recovery.
+    const legacy=data && !Object.hasOwn(data,'moment');
+    const moment=legacy ?
+      clean(data.strain,1)===1 ? 'medicine' : clean(data.spots,3)>=1 ? 'cloth' :
+      clean(data.leaves,3)>=1 ? 'brush' : clean(data.thirst,100)>=25 ? 'water' : null
+      : typeof data?.moment==='string' && Object.hasOwn(tools,data.moment) ? data.moment : null;
     return {
-      leaves:Math.floor(clean(data?.leaves,3,2)), spots:Math.floor(clean(data?.spots,3,1)),
-      leafTime:clean(data?.leafTime,1), spotTime:clean(data?.spotTime,1),
-      thirst:clean(data?.thirst,100,42), strain:clean(data?.strain,1),
-      recoveringUntil:Math.floor(clean(data?.recoveringUntil,Number.MAX_SAFE_INTEGER)),
+      moment,
+      settleAt:moment ? timestamp(legacy ? updatedAt+SELF_CARE_MS : data.settleAt) : 0,
+      activeSeconds:clean(data?.activeSeconds,INTERVAL_SECONDS)%INTERVAL_SECONDS,
+      phase:Math.floor(clean(data?.phase,rotation.length-1)),
+      recoveringUntil:timestamp(data?.recoveringUntil),
       bond:Math.floor(clean(data?.bond,1000000)),
     };
   }
 
-  // A full coat or severe thirst must persist for another 90 minutes
-  // before sniffles set in. No loss of items, coins or bond while away.
-  // Integrate from the instant a threshold is crossed, including offline.
-  function advance(w, start, now, weather) {
-    const hours = (now-start)/HOUR;
-    if (hours<=0) return;
-    const leafRate = 2;
-    const spotRate = weather==='rain' ? 2 : 1;
-    const waterRate = weather==='sunny' ? 30 : 22;
-    const fullCoat = Math.max((3-w.leaves-w.leafTime)/leafRate,(3-w.spots-w.spotTime)/spotRate);
-    const thirsty = (90-w.thirst)/waterRate;
-    const safe = clean(Math.max((w.recoveringUntil-start)/HOUR,Math.min(fullCoat,thirsty)),hours);
-    if (w.strain<1) w.strain=Math.min(1,Math.max(0,w.strain-safe)+(hours-safe)/1.5);
+  function advance(w,now) {
     if (now>=w.recoveringUntil) w.recoveringUntil=0;
-    w.thirst=Math.min(100,w.thirst+hours*waterRate);
-    w.leafTime+=hours*leafRate;
-    w.spotTime+=hours*spotRate;
-    w.leaves=Math.min(3,w.leaves+Math.floor(w.leafTime));
-    w.spots=Math.min(3,w.spots+Math.floor(w.spotTime));
-    w.leafTime%=1;
-    w.spotTime%=1;
+    if (w.moment && now>=w.settleAt) {
+      w.moment=null;
+      w.settleAt=0;
+    }
+  }
+
+  function presence(w,seconds,now) {
+    if (!Number.isFinite(seconds) || seconds<=0) return;
+    w.activeSeconds+=seconds;
+    const count=Math.floor(w.activeSeconds/INTERVAL_SECONDS);
+    if (!count) return;
+    w.activeSeconds%=INTERVAL_SECONDS;
+    w.phase=(w.phase+count)%rotation.length;
+    w.moment=rotation[(w.phase+rotation.length-1)%rotation.length];
+    w.settleAt=now+SELF_CARE_MS;
   }
 
   function needs(w) {
-    return {brush:w.leaves, cloth:w.spots, water:Number(w.thirst>=25), medicine:Number(w.strain>=1)};
+    return {brush:Number(w.moment==='brush'),cloth:Number(w.moment==='cloth'),
+      water:Number(w.moment==='water'),medicine:Number(w.moment==='medicine')};
+  }
+  function connect(w) {
+    w.bond=Math.min(1000000,w.bond+1);
   }
   function tend(w, tool, now) {
-    if (!Object.hasOwn(tools,tool) || !needs(w)[tool]) throw new Error('That tool is not needed right now.');
-    switch (tool) {
-      case 'brush': w.leaves--; w.leafTime=0; break;
-      case 'cloth': w.spots--; w.spotTime=0; break;
-      case 'water': w.thirst=0; break;
-      case 'medicine':
-        w.strain=0;
-        w.recoveringUntil=now+RECOVERY;
-        break;
-    }
-    if (!needs(w)[tool]) w.bond=Math.min(1000000,w.bond+1);
+    if (!Object.hasOwn(tools,tool) || w.moment!==tool) throw new Error('That tool is not needed right now.');
+    w.moment=null;
+    w.settleAt=0;
+    if (tool==='medicine') w.recoveringUntil=now+RECOVERY;
+    connect(w);
   }
-  const api={colors, tools, normalize, advance, needs, tend, RECOVERY};
+  const api={colors,tools,normalize,advance,presence,needs,tend,connect,RECOVERY,INTERVAL_SECONDS,SELF_CARE_MS};
   if (typeof module==='object') module.exports=api;
   else globalThis.SlothWellness=api;
 })();

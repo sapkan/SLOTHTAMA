@@ -42,8 +42,8 @@ p {font-size:13px; margin:5px 0 14px; color:#547769;min-height:38px;}
 #tools button:disabled {background:#f6f7f4;color:#698078;border-color:transparent;}
 #tools button:disabled canvas {filter:saturate(.4);opacity:.7;}
 .actions {margin:16px 0 4px;}
-.actions button {background:var(--mint);border-radius:13px;}
-#sniffles {width:100%;font-size:13px;color:#527263;}
+.actions button {font-size:13px;padding:0 5px;background:var(--mint);border-radius:13px;}
+.care-note {font-size:13px; color:#527263; margin:15px 3px 0; text-wrap:pretty;}
 label {margin:15px 0 5px;}
 select {flex:1;border:1px solid var(--rule);padding:0 12px;border-radius:14px;}
 #rack {max-height:345px;overflow:auto;scrollbar-width:thin;margin-top:9px;}
@@ -74,6 +74,10 @@ footer {justify-content:space-between;font-size:13px;color:#587569;margin:20px 4
   #tools small {font-size:10px;}
   #tools canvas {width:40px;}
   #restart {font-size:0;gap:0;padding:0;}
+}
+@media(min-width:366px) and (max-width:445px) {
+  #rack button {height:124px;line-height:1.25;font-size:12px;}
+  #rack small {font-size:11px;}
 }
 @media(max-width:365px){#tools,#rack{grid-template-columns:1fr 1fr;}}
 @media(prefers-reduced-motion:reduce){button{transition:none;transform:none!important;}}

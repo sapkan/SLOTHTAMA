@@ -23,22 +23,24 @@
   function create({root,dnaRoot,dispatch,onTool}) {
     let current, pending = false, messageUntil = 0, resetSeed;
     const {needs,tools,colors}=SlothWellness;
-    let selected, feedback, expiry, lastIntent, lastDraw=0;
+    let selected, feedback, expiry, lastIntent, lastDraw=0, soothing=false;
     // The close-up is another view of the same live rig. It remains
     // clickable even if the desktop pet is under the dock or at an edge.
     root.innerHTML = `
-      <div class="care-top"><strong class="care-bond"></strong><span class="care-reward"></span><b></b></div>
+      <div class="care-top"><strong class="care-name"></strong><span class="care-bond"></span><b></b></div>
       <div class="care-scene">
         <button class="care-view" aria-label="Pet your sloth"><canvas width="680" height="260"></canvas></button>
         <div class="care-thought" role="status"></div>
       </div>
-      <div class="care-kit"></div>
       <div class="care-actions"></div>
-      <div class="care-progress">
-        <div class="care-top"><strong></strong><b></b></div>
+      <div class="care-kit"></div>
+      <details class="care-progress">
+        <summary><strong>Time together</strong><span class="care-reward"></span></summary>
+        <div class="care-top"><span class="care-days"></span><b></b></div>
         <progress max="14400" aria-label="Daily active presence"></progress>
-        <div class="care-next"></div><div class="care-streak"></div>
-      </div>`;
+        <div class="care-next"></div>
+        <div class="care-note">Petting builds bond. Your sloth can groom, graze and rest on its own.</div>
+      </details>`;
     const thought = root.querySelector('.care-thought');
     const controls = root.querySelector('.care-actions');
     const kit=root.querySelector('.care-kit');
@@ -49,28 +51,50 @@
       thought.textContent = text;
       messageUntil = Date.now()+3300;
     }
+    function sharedMoment(type,before,after) {
+      const {name,traits}=after.dna;
+      const tool=type==='groom' && ['brush','cloth'].includes(before.wellness.moment) ?
+        before.wellness.moment : type;
+      if (Object.hasOwn(tools,tool) || tool==='groom') {
+        feedback={tool:tool==='groom'?'brush':tool,start:performance.now()};
+      }
+      const response=tools[tool]?.done || {
+        pet:traits.sleepiness>75 ? 'settles into your hand.' :
+          traits.playfulness>75 ? 'wiggles a little closer.' :
+          traits.curiosity>75 ? 'looks up at you.' : 'leans into your touch.',
+        nap:'curls up beside you.',
+        feed:'savors a tender leaf.',
+        groom:'relaxes under the brush.',
+      }[tool];
+      const color=colors.find(c=>c.unlock===after.wellness.bond && c.unlock>before.wellness.bond);
+      const bond=after.wellness.bond>before.wellness.bond;
+      const bonus=after.economy.bonus && !before.economy.bonus;
+      notify((tools[tool] ? '' : name+' ')+response+
+        (color?' · '+color.name+' dye unlocked':bond?' · +1 bond':'')+(bonus?' · +15 coins':''));
+    }
     function describe() {
       if (!current || Date.now()<messageUntil) return;
       const w=current.wellness;
-      const jobs=needs(w);
-      const text=selected ? tools[selected].prompt+' · Tap here or on your desktop'
-        : jobs.medicine ? 'I have the sniffles. Can I have some medicine?'
-        : w.recoveringUntil>Date.now() ? 'Getting better · '+Math.ceil((w.recoveringUntil-Date.now())/1000)+'s'
-        : w.thirst>=75 ? 'Could I have a drink?'
-        : w.strain>.2 ? 'A bath and some water would help.'
-        : jobs.brush ? 'There’s a leaf in my fur. Try the brush.'
-        : jobs.cloth ? 'A little mud… Pass the washcloth?'
-        : jobs.water ? 'A sip of water would be lovely.'
+      const text=selected ? (soothing?'Brush for comfort':tools[selected].prompt)+' · Tap here or on your desktop'
+        : w.moment==='medicine' ? 'A few sniffles. Rest or medicine will help.'
+        : w.recoveringUntil>Date.now() ? 'Resting after a little medicine.'
+        : w.moment==='brush' ? 'A leaf caught in the fur. It’ll shake loose.'
+        : w.moment==='cloth' ? 'A muddy little adventure. The spot will wear off.'
+        : w.moment==='water' ? 'A quiet moment for a sip of water.'
         : lastIntent?.activity==='sleep' ? 'Just a little longer…' : lastIntent?.reason || 'A quiet moment together.';
       if (thought.textContent!==text) thought.textContent=text;
+    }
+    function cleanCoat(w) {
+      return w.moment!=='brush' && w.moment!=='cloth';
     }
     function choose(tool) {
       clearTimeout(expiry);
       selected=tool;
+      soothing=tool==='brush' && cleanCoat(current.wellness);
       messageUntil=0;
       if (tool) expiry=setTimeout(()=>choose(),45000);
       for (const [id,b] of Object.entries(buttons)) b.setAttribute('aria-pressed',String(id===tool));
-      scene.setAttribute('aria-label',tool ? tools[tool].prompt : 'Pet your sloth');
+      scene.setAttribute('aria-label',soothing ? 'Brush for comfort' : tool ? tools[tool].prompt : 'Pet your sloth');
       scene.style.cursor=tool ? SlothTending.cursor(tool) : '';
       onTool(tool);
       describe();
@@ -78,27 +102,15 @@
     async function use() {
       if (!selected || pending || !current) return;
       pending=true;
-      const tool=selected;
-      const before=current;
+      const action=soothing ? {type:'groom'} : {type:'tend',tool:selected};
+      choose();
       try {
-        const result=await dispatch({type:'tend',tool});
+        const result=await dispatch(action);
         if (!result?.ok) {
-          choose();
           notify(result?.error || 'Care unavailable. Try again.');
           return;
         }
         update(result.save);
-        const remaining=needs(current.wellness)[tool];
-        feedback={tool,start:performance.now(),index:remaining};
-        const color=colors.find(c=>c.unlock===current.wellness.bond && c.unlock>before.wellness.bond);
-        const bonus=!before.economy.bonus && current.economy.bonus;
-        if (remaining) {
-          if (selected===tool) choose(tool);
-          notify(remaining+' more · Tap or sweep across the fur'+(bonus?' · +15 coins':''));
-        } else {
-          if (selected===tool) choose();
-          notify(tools[tool].done+(color?' '+color.name+' unlocked!':' +1 bond')+(bonus?' · +15 coins':''));
-        }
       } finally { pending=false; }
     }
     for (const [id,tool] of Object.entries(tools)) {
@@ -166,7 +178,6 @@
         pending = true;
         button.disabled = true;
         try {
-          const bonus = !current.economy.bonus;
           const result = await dispatch({type});
           if (!result?.ok) {
             notify(result?.error || 'Care unavailable. Try again.');
@@ -174,7 +185,6 @@
             return;
           }
           if (result.save) update(result.save);
-          if (bonus && current.economy.bonus) notify('First care today · +15 coins');
           // Cooldowns only animate the UI, never the sloth or its rig.
           button.querySelector('circle').animate([{strokeDashoffset:100},{strokeDashoffset:0}],seconds*1000);
           setTimeout(()=>{ button.disabled = false; },seconds*1000);
@@ -254,32 +264,37 @@
     function update(save) {
       if (!save?.dna || !save.economy) return;
       const {dna,stats,economy} = save;
-      const {checkins,seconds,bonus,streak} = economy;
+      const {checkins,seconds,bonus} = economy;
       const changed = current?.dna.seed !== dna.seed;
+      if (changed) {
+        choose();
+        lastIntent=feedback=undefined;
+      }
       current = save;
+      root.querySelector('.care-name').textContent=dna.name;
       const w=save.wellness;
       const jobs=needs(w);
       const nextColor=colors.find(c=>c.unlock>w.bond);
       root.querySelector('.care-bond').textContent='Bond '+w.bond;
-      root.querySelector('.care-reward').textContent=nextColor ? nextColor.name+' dye in '+(nextColor.unlock-w.bond) : 'All dyes earned';
-      const labels={brush:w.leaves===1?'1 leaf':w.leaves+' leaves',cloth:w.spots===1?'1 spot':w.spots+' spots',
-        water:w.thirst>=75?'Thirsty':'Offer sip',medicine:'Sniffles'};
+      root.querySelector('.care-reward').textContent=nextColor ? nextColor.name+' dye at '+nextColor.unlock+' bond' : 'All dyes earned';
+      const labels={brush:'1 leaf',cloth:'1 spot',water:'Offer sip',medicine:'Sniffles'};
       const finished={brush:'Tidy',cloth:'Clean',water:'Hydrated',medicine:w.recoveringUntil>save.updatedAt?'Resting':'Healthy'};
       for (const [id,b] of Object.entries(buttons)) {
-        b.disabled=!jobs[id];
-        b.querySelector('small').textContent=jobs[id]?labels[id]:finished[id];
-        b.title=jobs[id] ? tools[id].prompt+' on your sloth' : finished[id];
+        const comfort=id==='brush' && cleanCoat(w);
+        b.disabled=!comfort && !jobs[id];
+        b.querySelector('small').textContent=comfort?'For fun':jobs[id]?labels[id]:finished[id];
+        b.title=comfort ? 'A soft brush, even when clean' : jobs[id] ? tools[id].prompt+' on your sloth' : finished[id];
       }
-      if (selected && !jobs[selected]) choose();
+      if (selected && (soothing ? !cleanCoat(w) : !jobs[selected])) choose();
       describe();
       root.querySelector('.care-top b').textContent = stats.coins.toLocaleString()+' coins';
-      root.querySelector('.care-progress strong').textContent = 'Check-ins · '+checkins+'/8';
-      root.querySelector('.care-progress b').textContent = (checkins*5 + (bonus ? 15 : 0))+' / 55 earned';
-      root.querySelector('progress').value = checkins*1800+seconds;
-      root.querySelector('.care-next').textContent = checkins === 8 ? 'Check-ins complete · Resets at 00:00 UTC'
-        : '+5 coins in '+Math.ceil((1800-seconds)/60)+' active min';
-      root.querySelector('.care-streak').textContent = (bonus ? 'Care bonus earned' : '+15 for first care')+' · '+streak+' day streak';
       const mins = Math.max(0,Math.floor((Date.now()-dna.born)/60000));
+      const days=Math.floor(mins/1440);
+      root.querySelector('.care-days').textContent=days ? days+(days===1?' day':' days')+' together' : 'First day together';
+      root.querySelector('.care-progress b').textContent=(checkins*5+(bonus ? 15 : 0))+' coins today';
+      root.querySelector('progress').value = checkins*1800+seconds;
+      root.querySelector('.care-next').textContent = checkins===8 ? 'All presence coins earned today.'
+        : '+5 coins in '+Math.ceil((1800-seconds)/60)+' active min';
       const age = mins >= 1440 ? Math.floor(mins/1440)+'d' : mins >= 60 ? Math.floor(mins/60)+'h' : mins+'m';
       dnaRoot.querySelector('.dna-lineage').textContent = 'Generation '+dna.generation+' · Age '+age+' · #'+dna.seed.slice(0,6).toUpperCase();
       if (!changed) return;
@@ -297,7 +312,7 @@
       lastIntent=intent;
       describe();
     }
-    return {update,live,paint,use,
+    return {update,live,paint,use,sharedMoment,
       cancel(){if(selected) choose();},
       get tool(){return selected;},
       get feedback(){return feedback && performance.now()-feedback.start<800 ? feedback : null;},

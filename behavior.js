@@ -72,7 +72,7 @@
       if (name === 'reach') {
         lastReach = now;
         length = 13 + quirks.hold;
-        if (settings.sound && settings.baby && drives.affection < .5 && now-lastCall > 80) {
+        if (settings.sound && settings.baby && drives.affection < .5 && now-lastCall > 1800) {
           whistle = true;
           lastCall = now;
         }
@@ -119,8 +119,10 @@
         return;
       }
       if (type === 'groom') {
+        lastPet=now;
+        drives.affection=clamp(drives.affection+config.PET_AFFECTION/100);
         drives.comfort = clamp(drives.comfort+.34);
-        if (request?.type !== 'feed') request = {type,focus:focusPoint};
+        if (!sleeping && !waking && activity!=='feed' && request?.type !== 'feed') request = {type,focus:focusPoint};
         return;
       }
       if (type === 'pet' || type === 'hand' || type === 'feed' || type === 'wake') {
@@ -168,8 +170,11 @@
       const fatigue = .65 / (4.25 - 1.65*sleepiness);
       const energyRate = activity === 'sleep' ? recovery : sleeping || waking ? 0 : -fatigue;
       drives.energy = clamp(drives.energy + hours*energyRate);
-      drives.hunger = clamp(drives.hunger + dt/3600*config.HUNGER_PER_HOUR/100*(.75+appetite*.5));
-      drives.affection = clamp(drives.affection - hours*(.035+.07*affection));
+      // Social and food needs use real hours. Left alone, the sloth
+      // grazes and settles into companionship instead of losing trust.
+      drives.hunger = Math.min(config.GRAZE_AT/100,drives.hunger + dt/3600*config.HUNGER_PER_HOUR/100*(.75+appetite*.5));
+      const resting = .3+.1*affection;
+      drives.affection += (resting-drives.affection)*(1-Math.exp(-dt/86400));
       const cold = settings.weather === 'cold' || settings.weather === 'rain';
       const warm = ['bask','curl','sleep','cling'].includes(activity);
       const climate = warm ? .95 : cold ? .08 : settings.weather === 'sunny' ? .81 : .63;
@@ -205,12 +210,12 @@
       consider('stretch', .34 + (1-comfort)*.27, 'Loosening the shoulders');
       consider('idleReach', .16 + playfulness*.42, 'Feeling the air');
       consider('sniff', .14 + drives.curiosity*curiosity*.65, 'Following a scent', perch || items[0] || cursor);
-      if (wellness?.strain>=1) consider('sniff',.76,'A little under the weather…');
+      if (wellness?.moment==='medicine') consider('sniff',.76,'A little under the weather…');
       if (wellness?.recoveringUntil) consider('blink',.94,'Resting after medicine.');
       if (dna) {
         if (traits.sleepiness > .8) consider('yawn',.48,'Five more minutes…');
         if (traits.calmness > .8) consider('blink',.49,'All is quiet.');
-        if (traits.clumsiness > .8) consider('rake',.51,'Another leaf in my fur.');
+        if (traits.clumsiness > .8) consider('rake',.51,'Fluffing up my coat.');
         if (traits.stubbornness > .8) consider('curl',.51,'This spot is mine.');
         if (traits.charisma > .8) consider('happy',.52,'Are you watching?');
         if (traits.playfulness < .2) consider('look',.48,'Just taking it in.',cursor);
@@ -223,12 +228,12 @@
         consider(['scratch','rake','lick'][careIndex%3], .1+tidiness*.27+(1-comfort)*.7,
           'Grooming the coat');
       }
-      if (recent > attentionDelay && now-lastReach > attentionDelay+24) {
+      if (recent > attentionDelay && now-lastReach > attentionDelay+240) {
         consider('reach', .6 + (1-drives.affection)*affection*.52 + boldness*.18,
-          'Looking for company', cursor);
+          'Reaching out to say hello', cursor);
       }
       if (hunger > .52 && now-lastMeal > 110) {
-        consider('sniff', .28 + hunger*appetite, 'Looking for young leaves', items.find(i=>i.itemId==='potted-fern'));
+        consider('sniff', .28 + hunger*appetite, 'Nibbling on young leaves', items.find(i=>i.itemId==='potted-fern'));
       }
       if (cool || warmth < .4) consider('curl', warmScore(warmth), 'Conserving warmth', undefined, 17);
       if (sun || settings.weather === 'sunny') {
@@ -287,7 +292,7 @@
         if (type === 'groom') return start('rake','Smoothing my coat.',focus);
         if (type === 'feed' && traits.boujee > .8) {
           selectedMeal = {focus};
-          return start('sniff','Too tough. Any younger leaves?',focus);
+          return start('sniff','Choosing the softest leaf.',focus);
         }
         if (type === 'feed') return start('feed','Eating young leaves',focus);
         if (type === 'pet') return start('happy','Enjoying your touch',focus);
@@ -324,7 +329,7 @@
     }
     function snapshot() {
       return { activity, progress:progress(), drives:{...drives}, reason, traits,
-        quirks, target, speedFactor:speedFactor*(wellness?.strain>=1 ? .65 : 1), whistle, weekly };
+        quirks, target, speedFactor:speedFactor*(wellness?.moment==='medicine' ? .65 : 1), whistle, weekly };
     }
     function step(dt, context = {}) {
       whistle = false;

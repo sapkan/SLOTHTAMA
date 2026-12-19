@@ -20,7 +20,7 @@
       updatedAt: now,
       dna,
       economy: economy.ledger(raw?.economy),
-      wellness: wellness.normalize(raw?.wellness),
+      wellness: wellness.normalize(raw?.wellness,raw?.updatedAt),
       dye: 'Original',
       stats: {
         energy: config.START_ENERGY,
@@ -125,11 +125,11 @@
     const start = Math.max(save.updatedAt, now - config.OFFLINE_CAP_MS);
     const hours = (now - start) / HOUR_MS;
     economy.rollover(next, now);
-    wellness.advance(next.wellness, start, now, next.settings.weather);
+    wellness.advance(next.wellness,now);
     next.updatedAt = now;
     next.stats.energy = percentage(Math.max(Math.min(25,save.stats.energy),save.stats.energy - hours * config.ENERGY_PER_HOUR));
     const appetite = presets[next.settings.personality].appetite;
-    next.stats.hunger = percentage(save.stats.hunger + hours * config.HUNGER_PER_HOUR * (.75 + .5 * appetite));
+    next.stats.hunger = Math.min(config.GRAZE_AT,save.stats.hunger + hours * config.HUNGER_PER_HOUR * (.75 + .5 * appetite));
     return next;
   }
 
@@ -158,6 +158,12 @@
       throw new Error('This item is not in your inventory.');
     }
     if (--inventory[itemId] === 0) delete inventory[itemId];
+  }
+
+  function spendTime(next) {
+    // Petting, sharing a snack or settling for a nap also builds trust.
+    if (!next.economy.bonus) wellness.connect(next.wellness);
+    economy.care(next);
   }
 
   function applyAction(save, action, items, makeId) {
@@ -199,12 +205,15 @@
       }
       case 'nap':
         next.stats.energy = percentage(next.stats.energy + 10);
-        economy.care(next);
+        spendTime(next);
         return next;
       case 'groom':
       case 'pet':
         next.stats.affection = percentage(next.stats.affection + config.PET_AFFECTION);
-        economy.care(next);
+        if (action.type==='groom' && ['brush','cloth'].includes(next.wellness.moment)) {
+          wellness.tend(next.wellness,next.wellness.moment,next.updatedAt);
+          economy.care(next);
+        } else spendTime(next);
         return next;
       case 'drives':
         if (![action.energy,action.affection].every(validFraction)) throw new Error('Check the sloth drives.');
@@ -226,14 +235,16 @@
         if (next.stats.hunger === 0) throw new Error('The sloth is already full.');
         if (next.stats.coins < config.FEED_COST) throw new Error('You need more coins to feed the sloth.');
         next.stats.coins -= config.FEED_COST;
-        next.wellness.leaves=Math.min(3,next.wellness.leaves+1);
         next.stats.hunger = percentage(next.stats.hunger - config.FEED_HUNGER);
-        economy.care(next);
+        spendTime(next);
         return next;
       case 'buy': {
         const item = knownItems(items).get(action.itemId);
         if (!item || !Number.isSafeInteger(item.price) || item.price < 0) {
           throw new Error('This item is unavailable.');
+        }
+        if (item.slot && item.price===0 && (next.inventory[item.id] || next.equipped[item.slot]===item.id)) {
+          throw new Error('This gift is already in your collection.');
         }
         if (next.stats.coins < item.price) throw new Error('You need more coins for this item.');
         next.stats.coins -= item.price;

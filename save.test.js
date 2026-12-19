@@ -126,3 +126,28 @@ test('only main presence earns passive income, with fractions surviving restart'
   time += 1000;
   assert.equal(store.presence(1).stats.coins, initial.stats.coins + 5);
 });
+
+test('active care time survives the coin cap and restart without counting the weekend',t=>{
+  const file=testFile(t);
+  let time=0;
+  const options={now:()=>time};
+  let store=openSave(file,options);
+  function active(seconds) {
+    time+=seconds*1000;
+    return store.presence(seconds);
+  }
+  active(4*3600);
+  const before=active(8*3600-1);
+  assert.equal(before.wellness.moment,null);
+  assert.equal(before.economy.checkins,8);
+  time+=72*3600000;
+  store=openSave(file,options);
+  assert.deepEqual(store.get().wellness,before.wellness);
+  assert.equal(active(1).wellness.moment,'brush');
+  const groomed=store.dispatch({type:'groom'}).save;
+  assert.equal(groomed.wellness.bond,1);
+  assert.deepEqual(openSave(file,options).get().wellness,groomed.wellness);
+  assert.equal(active(12*3600).wellness.moment,'water');
+  time+=24*3600000;
+  assert.equal(openSave(file,options).get().wellness.moment,null);
+});

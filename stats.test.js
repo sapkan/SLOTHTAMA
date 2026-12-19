@@ -170,3 +170,29 @@ test('all seven wardrobe slots can be worn simultaneously and survive a reload',
   for (const slot of slots) save = applyAction(save, { type: 'unequip', slot }, catalog);
   assert.equal(Object.keys(save.inventory).length, 7);
 });
+
+test('the free Harbor tee is collected once and all new clothes can swap, dye and reload',()=>{
+  const catalog=require('./items.json');
+  const outfits=['harbor','clover','cloud','alpine','sunflower','koi'];
+  const hats=['watch-cap','boater'];
+  let save=initialSave(0);
+  save.stats.coins=0;
+  const act=action=>applyAction(save,action,catalog);
+  for(const itemId of [...outfits,...hats]) {
+    const item=catalog.find(item=>item.id===itemId);
+    assert.equal(item.slot,hats.includes(itemId)?'hat':'outfit');
+    if (itemId!=='harbor') save.stats.coins=item.price;
+    save=act({type:'buy',itemId});
+    assert.equal(save.stats.coins,0);
+    if (itemId==='harbor') assert.throws(()=>act({type:'buy',itemId}),/already/);
+    save=act({type:'equip',itemId});
+    if (itemId==='harbor') assert.throws(()=>act({type:'buy',itemId}),/already/);
+    save=act({type:'dye',color:'Ocean'});
+    const restored=normalizeSave(JSON.parse(JSON.stringify(save)),100,catalog);
+    assert.deepEqual(restored,save);
+    assert.equal(restored.equipped[item.slot],itemId);
+  }
+  assert.deepEqual(save.equipped,{outfit:'koi',hat:'boater'});
+  assert.equal(save.inventory.harbor,1);
+  assert.equal(save.inventory['watch-cap'],1);
+});

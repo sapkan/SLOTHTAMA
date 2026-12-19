@@ -326,7 +326,11 @@
         audio ??= new AudioContext();
         await audio.resume();
       }
+      const before=save;
       const result = await petHost.dispatch(action);
+      if (result.ok && ['tend','pet','feed','nap','groom'].includes(action.type)) {
+        care?.sharedMoment(action.type==='tend' ? action.tool : action.type,before,result.save);
+      }
       if (result.ok && action.type==='tend') {
         brain?.signal(action.tool,pointer);
         SlothAudio.play('tap');
@@ -538,8 +542,11 @@
     const recovered=saveStatus?.readOnly && !status.readOnly;
     saveStatus=status;
     const away=status.away;
+    const minutes=away?.minutes || 0;
+    const elapsed=minutes>=480 ? '8h+' : minutes<60 ? minutes+'m' :
+      Math.floor(minutes/60)+'h'+(minutes%60 ? ' '+(minutes%60)+'m' : '');
     const text=status.issue || (away && !sessionStorage.getItem('sloth-away-seen') ?
-      'While you were away · '+away.minutes+' min'+(away.hunger?' · A little hungrier':'') :
+      (save?.dna?.name || 'Your sloth')+' saved your spot · '+elapsed+' away' :
       status.lastSaved ? 'Saved just now' : 'Preparing save…');
     const label=$('save-status');
     if(label.textContent!==text) label.textContent=text;
@@ -645,8 +652,7 @@
         hud.live(snapshot);
         care.live(snapshot);
         if (preview) requestAnimationFrame(fitPreview);
-        const {energy,hunger,affection}=snapshot.drives;
-        launcher.classList.toggle('alert',prefs.alerts && (save.wellness.strain>=1 || save.wellness.thirst>=75 || energy<.22 || hunger>.7 || affection<.15));
+        launcher.classList.toggle('alert',prefs.alerts && !!save.wellness.moment);
         if ($('pet-reason').textContent!==snapshot.reason) $('pet-reason').textContent=snapshot.reason;
       },
       onWhistle: whistle,

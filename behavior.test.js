@@ -191,3 +191,30 @@ test('idle sleep lasts until presence, voluntary naps respect gentle wake', () =
   mind.signal('presence');
   assert.equal(mind.step(3).activity,'yawn');
 });
+
+test('a whole workday without clicks keeps affection and hunger comfortable',()=>{
+  for (const personality of ['Cheerful','Shy','Curious','Sleepy']) {
+    const mind=pet(personality,{sound:true});
+    mind.signal('pet');
+    let calls=0;
+    const first=mind.step(.1).drives.affection;
+    for (let second=0;second<8*3600;second++) {
+      if(mind.step(1).whistle) calls++;
+      if(second===180) assert.ok(mind.snapshot().drives.affection>first-.01);
+    }
+    assert.ok(mind.snapshot().drives.affection>=.3);
+    assert.ok(mind.snapshot().drives.hunger<.5);
+    assert.ok(calls<=16);
+  }
+});
+
+test('comfort brushing lets a sleeping sloth keep resting',()=>{
+  const mind=pet('Sleepy');
+  mind.signal('idle');
+  for(let i=0;i<50;i++) mind.step(1);
+  assert.equal(mind.snapshot().activity,'sleep');
+  const before=mind.snapshot().drives.affection;
+  mind.signal('groom');
+  assert.equal(mind.step(.1).activity,'sleep');
+  assert.ok(mind.snapshot().drives.affection>before);
+});

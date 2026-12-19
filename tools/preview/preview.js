@@ -7,7 +7,7 @@
   const items=await fetch('items.json').then(r=>r.json());
   const bark=SlothShop.paintItem(document,items.find(item=>item.id==='oak-branch'));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  const {tools,needs,normalize,colors,tend}=SlothWellness;
+  const {tools,normalize,colors,tend,connect}=SlothWellness;
   const save={settings:SlothBehavior.defaultSettings,stats:{energy:90,hunger:30,affection:55}};
   const equips={};
   let world,wellness,feedback,pose,point,stage,perch,scale,selected,drag,debug=false,previous=0;
@@ -82,47 +82,53 @@
     $('message').textContent=text;
   }
   const buttons={};
+  let shared=false;
+  const intro='Try a tool, then tap your sloth. Each tool previews a different care moment.';
   function kit() {
-    const jobs=needs(wellness);
-    const captions={
-      brush:jobs.brush ? jobs.brush===1 ? '1 leaf' : jobs.brush+' leaves' : 'Tidy',
-      cloth:jobs.cloth ? jobs.cloth===1 ? '1 spot' : jobs.cloth+' spots' : 'Clean',
-      water:jobs.water ? 'Offer a sip' : 'Hydrated',
-      medicine:jobs.medicine ? 'Sniffles' : wellness.recoveringUntil ? 'Resting' : 'Healthy',
-    };
     for(const [id,button] of Object.entries(buttons)) {
-      button.disabled=!jobs[id];
       button.setAttribute('aria-pressed',String(selected===id));
-      button.querySelector('small').textContent=captions[id];
     }
-    $('health').textContent=jobs.medicine?'Sniffles':wellness.recoveringUntil?'Recovering':'Bond '+wellness.bond;
+    $('health').textContent=selected==='medicine'?'Sniffles':wellness.recoveringUntil?'Recovering':'Bond '+wellness.bond;
     canvas.style.cursor=selected ? SlothTending.cursor(selected) : '';
   }
   function choose(tool) {
-    selected=tool;
-    describe(tool ? tools[tool].prompt+'. Tap the sloth to use it.' : 'Select a tool, then tap the sloth.');
+    // Preview one optional event on demand, without waiting for desktop time.
+    selected=wellness.moment=tool;
+    if (tool) wellness.recoveringUntil=0;
+    describe(tool ? tools[tool].prompt+'. Tap the sloth to use it.' : intro);
     kit();
   }
   function use() {
     const tool=selected;
     tend(wellness,tool,Date.now());
+    shared=true;
     world.signal(tool,point);
     SlothAudio.play('tap');
-    const left=needs(wellness)[tool];
-    feedback={start:performance.now(),tool,index:left};
-    if (!left) selected=null;
+    feedback={start:performance.now(),tool};
+    selected=null;
     kit();
-    describe(left ? 'One down. '+left+' more to go.' : tools[tool].done+' +1 bond');
+    describe(tools[tool].done+' +1 bond');
     if (tool==='medicine') setTimeout(()=>{
-      if(wellness.recoveringUntil<=Date.now()) {
-        wellness.recoveringUntil=0;
-        kit();
-      }
+      SlothWellness.advance(wellness,Date.now());
+      kit();
     },SlothWellness.RECOVERY+50);
   }
+  function spendTime(action) {
+    if (action==='groom' && (selected==='brush' || selected==='cloth')) return use();
+    choose(null);
+    const gain=!shared;
+    if (gain) connect(wellness);
+    shared=true;
+    kit();
+    world.signal(action,point);
+    describe({pet:'A slow blink and a little lean into your hand.',feed:'A snack of young leaves.',
+      groom:'Fluffed up and cozy.',nap:'Settling in for a nap…'}[action]+(gain?' +1 bond':''));
+  }
+  const trials={brush:'A stray leaf',cloth:'A muddy spot',water:'A cool sip',medicine:'Sniffles'};
   for(const [id,tool] of Object.entries(tools)) {
     const b=document.createElement('button');
     b.append(SlothTending.icon(id),tool.label,document.createElement('small'));
+    b.querySelector('small').textContent=trials[id];
     b.onclick=()=>choose(id===selected ? null : id);
     buttons[id]=b;
     $('tools').append(b);
@@ -143,23 +149,14 @@
   for (const name of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(name,event=>{
     if (event.pointerId!==drag?.id) return;
     if(drag.active) world.release(point);
-    else if(name==='pointerup') world.signal('pet',point);
+    else if(name==='pointerup') spendTime('pet');
     drag=null;
   });
   const modes=all('[data-place]');
   for(const button of modes) button.onclick=()=>place(button.dataset.place);
   for(const button of all('[data-action]')) button.onclick=()=>{
-    choose(null);
-    const action=button.dataset.action;
-    if (action==='feed') {wellness.leaves=Math.min(3,wellness.leaves+1);kit();}
     if (pose.route.state==='held') place('ground');
-    world.signal(action,point);
-    describe({pet:'A little love goes a long way.',feed:'A snack of young leaves.',nap:'Settling in for a nap…'}[action]);
-  };
-  $('sniffles').onclick=()=>{
-    wellness.strain=1;
-    wellness.recoveringUntil=0;
-    choose('medicine');
+    spendTime(button.dataset.action);
   };
   for(const button of all('[data-pane]')) button.onclick=()=>{
     choose(null);
@@ -175,7 +172,7 @@
     for(const item of items.filter(i=>i.slot===category)) {
       const button=document.createElement('button');
       const price=document.createElement('small');
-      price.textContent=item.price.toLocaleString()+' coins';
+      price.textContent=item.price ? item.price.toLocaleString()+' coins' : 'Free';
       button.append(SlothAccessories.icon(item),item.name,price);
       button.setAttribute('aria-pressed',String(equips[item.slot]===item.id));
       button.title=item.description;
@@ -220,7 +217,7 @@
   save.wellness=wellness;
   $('dyes').firstElementChild.textContent='✓';
   volume();
-  kit();
+  choose(null);
   rack();
   resize();
   place('branch',true);

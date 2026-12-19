@@ -12,12 +12,16 @@ The Adoption Certificate has a Sloth ID, a Base32 Recovery Code with a checksum,
 
 | Command | Result |
 | --- | --- |
-| `npm test` | 91 passed, zero failures. Included 16 process-kill injections, replay after 10,000 actions, storage write failure, backup round trip, altered bytes, seeded identity and legacy signed migration, rollback, rotating backup recovery, Sanctuary restore and existing overlay tests. |
+| `npm test` | 98 passed, zero failures. Included 16 process-kill injections, replay after 10,000 actions, storage write failure, backup round trip, altered bytes, seeded identity and legacy signed migration, rollback, rotating backup recovery, Sanctuary restore and existing overlay tests. |
 | `git diff --check` and `node --check` for project JavaScript | No whitespace or syntax errors reported. |
-| `bash /workspace/work/persistence/check.sh native` | Linux Electron with X11. Verified journal writes, rename, Recovery Code display and renderer recovery after a forced crash. |
-| `PREVIEW_BROWSER=/usr/bin/chromium node tools/qa/preview-matrix.cjs` | Passed in Chromium at 1280 and 390 CSS pixels. Verified care, wardrobe, and change of surface in the temporary browser preview. |
+| `npx electron tools/qa/desktop` | Linux Electron with X11. Verified one-tap and comfort brushing, pet feedback, try-on, free collection, dye, paid swap, rename and Recovery Code display. The outfit, dye, inventory, bond and name survived a forced renderer crash. |
+| `PREVIEW_BROWSER=/usr/bin/chromium node tools/qa/preview-matrix.cjs` | Passed in Chromium at 1280 and 390 CSS pixels. Verified all four tools, six new outfits, two new hats, dye and a change of surface in the temporary browser preview. |
 
 The Electron check has a repo entry point after `npm ci`. Run `npx electron tools/qa/desktop` with a desktop session. Set `SLOTH_SOAK_HOURS=8` to opt into long-running heap sampling. It uses an isolated profile.
+
+The care tests simulate an eight-hour workday for all four temperaments, 90 days of absence in each weather preset, a weekend away, the active-time clock after the coin cap and the full rotation of optional care moments. They check self-care after four hours, no duplicate charges or rewards, pet-only dye unlocks, legacy profile migration and comfort brushing during sleep. The original 91 checks passed before these changes. The new suite replaces the old half-hour dirt and illness expectations.
+
+The isolated X11 session sometimes reported an unavailable window list. The separate shared desktop returned live X11 windows. The test harness used the Electron binary directly with a temporary profile and software graphics.
 
 ## Performance
 

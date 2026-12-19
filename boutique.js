@@ -124,9 +124,10 @@
         show.setAttribute('aria-pressed', String(trying));
         show.disabled = pending || wearing;
         caption.textContent = wearing ? 'Equipped' : trying ? 'End preview' : 'Preview';
-        const label = wearing ? 'Remove' : have ? 'Equip' : 'Buy';
-        action.textContent = have ? label : 'Buy · ' + item.price.toLocaleString();
-        action.setAttribute('aria-label', label + ' ' + item.name + (have ? '' : ' for ' + item.price + ' coins'));
+        const label = wearing ? 'Remove' : have ? 'Equip' : item.price ? 'Buy' : 'Collect free';
+        const priced = !have && item.price>0;
+        action.textContent = priced ? 'Buy · ' + item.price.toLocaleString() : label;
+        action.setAttribute('aria-label',label+' '+item.name+(priced ? ' for '+item.price+' coins' : ''));
         action.disabled = pending || (!have && save.stats.coins < item.price);
       }
       count.textContent = collected + ' of ' + cards.length + ' collected';
@@ -137,7 +138,7 @@
         status.textContent = 'Trying ' + selected.name + (gap > 0 ? ' · ' + gap.toLocaleString() + ' coins to go' : '');
       } else {
         status.textContent = message || (filter.value==='Outfits' ?
-          'Try on an outfit. Care for your sloth to earn more dyes.' :
+          'Try on an outfit. Petting builds bond and unlocks dyes.' :
           'Tap an item to preview it on your sloth.');
       }
     }

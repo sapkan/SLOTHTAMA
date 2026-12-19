@@ -114,12 +114,10 @@
     const [hips,,,chest,,head]=rig.spine.map(b=>b.position);
     const x=(hips.x+chest.x)/2, y=(hips.y+chest.y)/2;
     const span=Math.max(.6,(chest.x-hips.x)/100);
-    const leaves=[[-23,24,-.48],[13,10,.7],[-46,-6,.26]];
-    const spots=[[-18,-9,.32],[4,30,-.4],[32,6,.25]];
-    const mark=(pos,leaf)=>speck(c,leaf,x+pos[0]*span,y+pos[1],pos[2]);
-    for(let i=0;i<w.spots;i++) mark(spots[i],false);
-    for(let i=0;i<w.leaves;i++) mark(leaves[i],true);
-    if (w.strain>=1) {
+    const leaf=[-23,24,-.48], spot=[-18,-9,.32];
+    const mark=w.moment==='brush' ? leaf : w.moment==='cloth' ? spot : null;
+    if (mark) speck(c,mark===leaf,x+mark[0]*span,y+mark[1],mark[2]);
+    if (w.moment==='medicine') {
       c.save();
       c.translate(head.x,head.y);
       c.transform(d.x,n.x,d.y,n.y,0,0);
@@ -132,7 +130,7 @@
     const t=(performance.now()-feedback.start)/800;
     if (t<0 || t>=1) return;
     const cleaning=feedback.tool==='brush'||feedback.tool==='cloth';
-    const pos=feedback.tool==='brush' ? leaves[feedback.index] : spots[feedback.index];
+    const pos=feedback.tool==='brush' ? leaf : spot;
     c.save();
     c.translate(cleaning ? x+(pos?.[0]||0)*span : head.x,cleaning ? y+(pos?.[1]||0) : head.y);
     c.transform(d.x,n.x,d.y,n.y,0,0);

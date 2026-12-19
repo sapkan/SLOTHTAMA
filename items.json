@@ -65,6 +65,17 @@
     "appearance": "sun-patch"
   },
   {
+    "id": "harbor",
+    "name": "Harbor tee",
+    "description": "A welcome gift. Breton stripes, a coral collar and a stitched anchor.",
+    "rarity": "Common",
+    "price": 0,
+    "width": 134,
+    "height": 93,
+    "appearance": "harbor",
+    "slot": "outfit"
+  },
+  {
     "id": "leaf-bow",
     "name": "Leaf bow",
     "description": "A folded pair of fresh leaves.",
@@ -74,6 +85,17 @@
     "height": 20,
     "appearance": "leaf-bow",
     "slot": "hat"
+  },
+  {
+    "id": "clover",
+    "name": "Clover checks",
+    "description": "Sage gingham with a tiny four-leaf clover tucked into the pocket.",
+    "rarity": "Common",
+    "price": 125,
+    "width": 134,
+    "height": 93,
+    "appearance": "clover",
+    "slot": "outfit"
   },
   {
     "id": "moss-knit",
@@ -120,6 +142,28 @@
     "slot": "scarf"
   },
   {
+    "id": "cloud",
+    "name": "Cloud pajamas",
+    "description": "Lavender flannel with sleepy clouds, gold stars and ivory piping.",
+    "rarity": "Common",
+    "price": 165,
+    "width": 134,
+    "height": 93,
+    "appearance": "cloud",
+    "slot": "outfit"
+  },
+  {
+    "id": "watch-cap",
+    "name": "Dockside beanie",
+    "description": "A ribbed ochre knit with a turned-up cuff and a little sailboat patch.",
+    "rarity": "Common",
+    "price": 175,
+    "width": 76,
+    "height": 48,
+    "appearance": "watch-cap",
+    "slot": "hat"
+  },
+  {
     "id": "knit-scarf",
     "name": "Knit scarf",
     "description": "A soft sage wool scarf.",
@@ -153,6 +197,17 @@
     "slot": "eyes"
   },
   {
+    "id": "alpine",
+    "name": "Alpine knit",
+    "description": "Rust wool with a Fair Isle snowflake band and ribbed edges.",
+    "rarity": "Rare",
+    "price": 450,
+    "width": 134,
+    "height": 93,
+    "appearance": "alpine",
+    "slot": "outfit"
+  },
+  {
     "id": "bee",
     "name": "Bumble suit",
     "description": "Soft bands of honey and cocoa with gauzy double wings.",
@@ -175,6 +230,17 @@
     "slot": "hat"
   },
   {
+    "id": "boater",
+    "name": "Straw boater",
+    "description": "Plaited straw and a wide indigo ribbon with a stitched bow.",
+    "rarity": "Rare",
+    "price": 525,
+    "width": 92,
+    "height": 43,
+    "appearance": "boater",
+    "slot": "hat"
+  },
+  {
     "id": "trail",
     "name": "Trail vest",
     "description": "Waxed canvas, twin pockets and a trail badge.",
@@ -183,6 +249,17 @@
     "width": 134,
     "height": 93,
     "appearance": "trail",
+    "slot": "outfit"
+  },
+  {
+    "id": "sunflower",
+    "name": "Sunflower bib",
+    "description": "Indigo corduroy overalls with a golden sunflower and brass fasteners.",
+    "rarity": "Rare",
+    "price": 590,
+    "width": 134,
+    "height": 93,
+    "appearance": "sunflower",
     "slot": "outfit"
   },
   {
@@ -250,6 +327,17 @@
     "height": 18,
     "appearance": "halo",
     "slot": "aura"
+  },
+  {
+    "id": "koi",
+    "name": "Koi brocade",
+    "description": "Teal silk woven with little waves and an embroidered copper koi.",
+    "rarity": "Epic",
+    "price": 2650,
+    "width": 134,
+    "height": 93,
+    "appearance": "koi",
+    "slot": "outfit"
   },
   {
     "id": "star-cloak",

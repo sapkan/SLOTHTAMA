@@ -294,7 +294,7 @@
         c.translate(-18,-23); c.rotate(-.43);
         c.scale(.70,.70);
       } else {
-        const offset={crown:-33,acorn:-35,daisy:-27,witch:-47,tiara:-35};
+        const offset={crown:-33,acorn:-35,daisy:-27,witch:-47,tiara:-35,'watch-cap':-38,boater:-41};
         c.translate(0,offset[equipped.hat]||0);
       }
       c.rotate(hatLag);
@@ -302,7 +302,7 @@
       c.restore();
     }
     if(equipped.aura==='halo') {
-      c.translate(0,equipped.hat==='witch' ? -88 : ['tiara','crown','acorn'].includes(equipped.hat) ? -62 : -47);
+      c.translate(0,equipped.hat==='witch' ? -88 : ['tiara','crown','acorn','watch-cap','boater'].includes(equipped.hat) ? -62 : -47);
       paintItem(c,'halo');
     }
     c.restore();

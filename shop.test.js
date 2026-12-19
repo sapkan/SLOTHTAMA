@@ -156,6 +156,11 @@ test('cosmetics cover each slot and meet the price bands', () => {
   assert.deepEqual(new Set(catalog.map(item => item.slot)), new Set(['hat','scarf','eyes','held','habitat','aura','outfit']));
   assert.deepEqual(new Set(catalog.map(item => item.rarity)), new Set(Object.keys(bands)));
   for (const item of catalog) {
+    if (item.id==='harbor') {
+      assert.equal(item.price,0);
+      assert.equal(item.slot,'outfit');
+      continue;
+    }
     const [low, high] = bands[item.rarity];
     assert.ok(item.price >= low && item.price <= high, item.id);
   }

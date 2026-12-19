@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { advance, applyAction, normalizeSave } = require('./stats');
 const economy = require('./economy');
+const wellness = require('./wellness');
 const identity = require('./identity');
 const appVersion = require('./package.json').version;
 const SNAPSHOT_ACTIONS = 12;
@@ -193,13 +194,15 @@ function openSave(file, { items = [], now = Date.now, fault } = {}) {
     catch(error) { issue='Could not save. Retrying shortly.'; throw error; }
   }
   function presence(seconds) {
-    if(readOnly) return;
+    if(readOnly || !Number.isFinite(seconds) || seconds<=0) return;
     const at=clock();
+    if(at<save.updatedAt) return;
     const next=advance(save,at);
-    if (economy.presence(next,seconds,at)) {
-      try {return commit(next,'presence');}
-      catch(error) {issue='Could not save active time. Retrying shortly.'; throw error;}
-    }
+    // The pet still spends time with you after the daily coin cap.
+    economy.presence(next,seconds,at);
+    wellness.presence(next.wellness,seconds,at);
+    try {return commit(next,'presence');}
+    catch(error) {issue='Could not save active time. Retrying shortly.'; throw error;}
   }
   function bundle() {
     if(readOnly) throw Error(issue);
