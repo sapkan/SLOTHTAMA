@@ -49,8 +49,9 @@
     return Number.isFinite(degrees) && Math.abs(degrees) <= 45;
   }
 
-  function placement(id, itemId, { x, y, rotation }) {
+  function placement(id, itemId, { x, y, rotation, flipped }) {
     const result = { id, itemId, x, y };
+    if (flipped === true) result.flipped = true;
     if (rotation && validRotation(rotation)) result.rotation = rotation;
     return result;
   }
@@ -121,6 +122,9 @@
     if (!validFraction(action.x) || !validFraction(action.y)) {
       throw new Error('Choose a position inside the work area.');
     }
+    if (action.flipped !== undefined && typeof action.flipped !== 'boolean') {
+      throw new Error('Invalid flip setting.');
+    }
     if (action.rotation !== undefined && !validRotation(action.rotation)) {
       throw new Error('Choose a rotation between −45° and 45°.');
     }
@@ -144,6 +148,12 @@
   function applyAction(save, action, items, makeId) {
     const next = copySave(save);
     switch (action?.type) {
+      case 'adopt': {
+        const fresh=initialSave(save.updatedAt);
+        next.stats={...fresh.stats,coins:save.stats.coins};
+        next.preferences=(save.preferences+7)%16;
+        return next;
+      }
       case 'drives':
         if (![action.energy,action.affection].every(validFraction)) throw new Error('Check the sloth drives.');
         next.stats.energy = action.energy*100;
@@ -203,12 +213,21 @@
         if (!item) throw new Error('This item is unavailable.');
         if (item.slot) throw new Error('Choose Wear to put this item on the sloth.');
         requirePosition(action);
-        takeInventory(next.inventory, item.id);
-        const id = makeId();
+        // A quoted copy purchase and its placement succeed or fail together.
+        if (action.buyFor !== undefined) {
+          if (action.buyFor !== item.price || !Number.isSafeInteger(item.price) || item.price < 0) {
+            throw new Error('Check the current price.');
+          }
+          if (next.stats.coins < item.price) throw new Error('You need more coins for a copy.');
+          next.stats.coins -= item.price;
+        } else takeInventory(next.inventory, item.id);
+        // Restore the same identity and drawing order when replaying an edit.
+        const id = action.restoreId ?? makeId();
         if (typeof id !== 'string' || !id || next.placed.some(item => item.id === id)) {
           throw new Error('Could not create a unique placement.');
         }
-        next.placed.push(placement(id, item.id, action));
+        const index = Number.isSafeInteger(action.index) && action.index >= 0 ? action.index : next.placed.length;
+        next.placed.splice(index, 0, placement(id, item.id, action));
         return next;
       }
       case 'move':

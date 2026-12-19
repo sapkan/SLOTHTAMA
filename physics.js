@@ -245,7 +245,7 @@
     const behavior = node ? require('./behavior') : SlothBehavior;
     const route = routes.createPatrol({area,display,random});
     const rig = driver.createDesktopRig(random);
-    const mind = behavior.createBehavior({random,save});
+    let mind = behavior.createBehavior({random,save});
     const swingBody = pendulum();
     const follow = carrier(route.snapshot().point);
     const roll = angularSpring(8,17,config.MAX_HEAD_RATE,1.4);
@@ -411,7 +411,9 @@
       }
       return sample(clamp(accumulator/STEP,0,1));
     }
-    return {advance,hold,release,signal:mind.signal,snapshot:()=>current,
+    return {advance,hold,release,signal:(type,p)=>mind.signal(type,p),
+      adopt(next) { mind=behavior.createBehavior({random,save:next}); },
+      snapshot:()=>current,
       setArea:route.setArea,setBranches:route.setBranches};
   }
 

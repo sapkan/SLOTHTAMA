@@ -148,7 +148,7 @@
       const plush = settings.baby && items.find(item => item.itemId === quirks.plush);
       const sun = items.find(item => item.itemId === 'sun-patch');
       const cool = settings.weather === 'rain' || settings.weather === 'cold';
-      const canMove = now-lastMove > 44 - 18*curiosity;
+      const canMove = now-lastMove > 60 - 20*curiosity;
       const close = item => !point(context.point) ||
         Math.hypot(item.x-context.point.x,item.y-context.point.y) < 85;
       let best = -Infinity, choice;

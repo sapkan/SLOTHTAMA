@@ -12,7 +12,7 @@
     land: 'Settling', fall: 'Dropping', alert: 'Alert', pause: 'Resting',
   };
 
-  function createBrain({ canvas, setRect, setCapture, onPet, getPlacedSurfaces, getSave = () => ({}), onActivity, onIntent, stepItems, getItems, onWhistle }) {
+  function createBrain({ canvas, setRect, setCapture, onPet, getPlacedSurfaces, getSave = () => ({}), onActivity, onIntent, stepItems, getItems, onWhistle, reduceMotion }) {
     const ctx = canvas.getContext('2d');
     const motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let nextHud = 0;
@@ -186,7 +186,7 @@
       ctx.transform(d.x*SCALE, d.y*SCALE, n.x*SCALE, n.y*SCALE, 0, 0);
       SlothArt.draw(ctx, rig, {
         debug, d, n, intent: animation.intent, time: elapsed, state: view.state, kind: view.edge?.kind,
-        reducedMotion: motionPreference?.matches, equipped: getSave().equipped,
+        reducedMotion: reduceMotion?.() || motionPreference?.matches, equipped: getSave().equipped,
       });
       ctx.restore();
 
@@ -208,7 +208,7 @@
       const seconds = (now-previous)/1000;
       previous = now;
       animation = world.advance(seconds, { cursor, obstacles, save:getSave(), items:getItems?.(),
-        reducedMotion:motionPreference?.matches });
+        reducedMotion: reduceMotion?.() || motionPreference?.matches });
       if (!animation) {
         frameTimer = setTimeout(frame, FRAME_MS);
         return;
@@ -319,6 +319,7 @@
     }
 
     return { setLayout, refreshSurfaces, respondToPet, destroy, track,
+      adopt(save) { world?.adopt(save); },
       signal(type,point) { world?.signal(type,point); }, setObstacles(next) { obstacles = next; },
       setDebug(value) { debug = value; }, snapshot: () => world?.snapshot()?.route };
   }

@@ -7,7 +7,7 @@
   const editButton = $('pet-edit');
   const editBanner = $('edit-banner');
   const controls = $('placement-controls');
-  const tabs = ['stats', 'shop'];
+  const tabs = ['home','stats','clothes','items','build','settings'];
   const fake = $('debug-window');
 
   let brain;
@@ -25,9 +25,86 @@
   let held = false;
   let interactive = false;
   let lastShape = '';
-  let selectedTab = 'stats';
-  let panelOpen = false;
+
   let refreshQueued = false;
+
+  const reveal = SlothReveal.createReveal();
+  const defaults = SlothReveal.defaults;
+  const prefs = {radius:defaults.REVEAL_RADIUS_PX,hideRadius:defaults.HIDE_RADIUS_PX,
+    dwellMs:defaults.DWELL_MS,graceMs:defaults.GRACE_MS,fadeMs:defaults.FADE_MS,
+    pinned:false,always:false,reduced:false,alerts:false};
+  const hint = $('first-hint');
+  const dialog = $('confirm-adopt');
+  const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const storageKey = 'sloth-ui-v1';
+  try { Object.assign(prefs,JSON.parse(localStorage.getItem(storageKey))); } catch {}
+  let deadline, hintTimer, command, blurred = false, touch = false, keyboard = false;
+  let uiPressed = false, settingsReady = false, showHint = !localStorage.getItem('sloth-hint-v1');
+  let activeTab = 'home';
+  let fallback;
+  function paintBubble() {
+    const ctx=$('portrait').getContext('2d');
+    ctx.setTransform(1.72,0,0,1.72,72,73);
+    const rig={spine:Array.from({length:6},()=>({position:{x:0,y:0}})),
+      view:{yaw:-.09,pitch:0,blink:0,yawn:0,curl:0,roll:-.1}};
+    SlothPortrait.draw(ctx,rig,{d:{x:1,y:0},n:{x:0,y:1},reducedMotion:true});
+  }
+  function applySettings() {
+    ui.style.setProperty('--fade',prefs.fadeMs+'ms');
+    ui.classList.toggle('reduced',prefs.reduced || systemMotion.matches);
+    $('pin').setAttribute('aria-pressed',String(prefs.pinned));
+    for(const key of Object.keys(prefs)) {
+      const el=$(key);
+      if (!el) continue;
+      if (el.type==='checkbox') el.checked=prefs[key];
+      else el.value=prefs[key];
+    }
+    if(settingsReady) localStorage.setItem(storageKey,JSON.stringify(prefs));
+    settingsReady=true;
+    queueRegions();
+  }
+  function dismissHint() {
+    clearTimeout(hintTimer);
+    hint.hidden=true;
+    launcher.classList.remove('hinting');
+    localStorage.setItem('sloth-hint-v1','seen');
+    queueRegions();
+  }
+  function requestControls(action) {
+    command=action;
+    if (['show','toggle','focus'].includes(action)) blurred=false;
+    queueRegions();
+  }
+  function readReveal(editing) {
+    const now=performance.now();
+    const box=visibleRect(launcher);
+    if (!box) return reveal.snapshot();
+    const prev=reveal.snapshot();
+    const rects=prev.shown ? [visibleRect(panel),visibleRect(controls)] : [];
+    const focused=panel.contains(document.activeElement) &&
+      (keyboard || document.activeElement.matches('input,textarea,select,[contenteditable=true]'));
+    const state=reveal.update(now,{...prefs,command,touch,blurred,editing,focused,
+      dialog:!dialog.hidden,dragging:!!(uiPressed || shop?.isPlacing()),point:pointer,rects,
+      center:{x:box.x+box.width/2,y:box.y+box.height/2},width:layout.area.width,height:layout.area.height});
+    command=undefined;
+    clearTimeout(deadline);
+    const next=reveal.nextAt();
+    if(Number.isFinite(next)) deadline=setTimeout(queueRegions,Math.max(1,Math.ceil(next-now)));
+    launcher.classList.toggle('near',state.near);
+    if (ui.dataset.state!==state.state) {
+      ui.dataset.state=state.state;
+      panel.classList.toggle('open',state.shown);
+      panel.inert=!state.interactive;
+      panel.setAttribute('aria-hidden',String(!state.interactive));
+      launcher.setAttribute('aria-expanded',String(state.shown));
+      if(state.shown && !hint.hidden) dismissHint();
+      if(!state.shown) {
+        $('shortcuts').hidden=true;
+        $('help').setAttribute('aria-expanded','false');
+      }
+    }
+    return state;
+  }
 
   function visibleRect(element) {
     const { x, y, width, height } = element.getBoundingClientRect();
@@ -39,6 +116,13 @@
     ui.hidden = !layout?.active;
     stage.hidden = !layout?.active;
     if (!area) return;
+    if(layout.active && showHint) {
+      showHint=false;
+      hint.hidden=false;
+      launcher.classList.add('hinting');
+      localStorage.setItem('sloth-hint-v1','seen');
+      hintTimer=setTimeout(dismissHint,5500);
+    }
     for (const [key, value] of Object.entries(area)) {
       document.documentElement.style.setProperty(`--work-${key}`, `${value}px`);
     }
@@ -95,7 +179,11 @@
   }
 
   function refreshRegions() {
+    if (!refreshQueued) return;
     refreshQueued = false;
+    clearTimeout(fallback);
+    if (!layout?.active) return;
+    brain?.track(pointer);
     const editing = Boolean(layout?.active && shop?.isEditing());
     document.body.classList.toggle('is-editing', editing);
     const placing = Boolean(shop?.isPlacing());
@@ -105,18 +193,21 @@
       editButton.title = editing ? 'Finish editing (E)' : 'Edit items (E when the pet is focused)';
     }
     editBanner.hidden = !editing || placing || !save?.placed.length;
-    panel.hidden = !panelOpen || placing;
-    if (editing || panelOpen) launcher.hidden = true;
-    else launcher.hidden = false;
-
-    const shopRect = layout?.active && selectedTab === 'shop' && !editing ? visibleRect(panel) : null;
+    panel.classList.toggle('placing',placing);
+    $('undo').disabled=placing || !shop?.canUndo();
+    $('redo').disabled=placing || !shop?.canRedo();
+    const bubbleRect=visibleRect(launcher);
+    const revealState=readReveal(editing);
+    const painted=revealState.interactive || (petHost.linux && revealState.state==='HIDING');
+    const panelRect=painted ? visibleRect(panel) : null;
+    const shopRect = ['items','clothes','build'].includes(activeTab) && !editing ? panelRect : null;
     const reportKey = JSON.stringify(shopRect);
     if (reportKey !== lastPanelReport) {
       lastPanelReport = reportKey;
       petHost.reportPanel(shopRect);
     }
     const regions = layout?.active ? [
-      visibleRect(launcher), visibleRect(editButton), visibleRect(editBanner), visibleRect(panel), visibleRect(controls), slothRect, ...fakeRegions(),
+      bubbleRect, panelRect, visibleRect(hint), visibleRect(controls), slothRect, ...fakeRegions(),
       ...(shop?.getRegions() || []),
     ].filter(Boolean) : [];
     if (petHost.linux) {
@@ -142,29 +233,32 @@
     if (refreshQueued) return;
     refreshQueued = true;
     requestAnimationFrame(refreshRegions);
+    // A fully clipped X11 overlay can have no compositor frames at startup.
+    fallback=setTimeout(refreshRegions,48);
   }
 
-  function setTab(tab, { open = true, focus = false } = {}) {
+  function setTab(tab) {
+    if (tab==='shop') tab='items';
     if (!tabs.includes(tab)) return;
-    selectedTab = tab;
-    panelOpen = open;
-    panel.hidden = !open;
-    launcher.hidden = open;
-    launcher.setAttribute('aria-expanded', String(open));
+    activeTab=tab;
+    panel.dataset.view=tab;
+    const group=['clothes','items','build'].includes(tab) ? 'shop' : tab;
     for (const name of tabs) {
-      const selected = name === tab;
-      const button = $(`${name}-tab`);
-      button.tabIndex = selected ? 0 : -1;
-      button.setAttribute('aria-selected', String(selected));
-      $(`${name}-panel`).hidden = !selected;
+      const button=$(name+'-tab');
+      button.tabIndex=name===tab ? 0 : -1;
+      button.setAttribute('aria-selected',String(name===tab));
     }
-    if (focus) (open ? $(`${tab}-tab`) : launcher).focus();
+    for (const name of ['home','stats','shop','settings']) $(name+'-panel').hidden=name!==group;
+    $(group+'-panel').setAttribute('aria-labelledby',tab+'-tab');
     queueRegions();
   }
 
   function closePanel() {
-    shop?.setEditMode(false);
-    setTab(selectedTab, { open: false, focus: true });
+    finishEdit();
+    dialog.hidden=true;
+    uiPressed=false;
+    document.activeElement?.blur();
+    requestControls('escape');
   }
 
   function syncState() {
@@ -231,61 +325,135 @@
     }
   }
 
-  launcher.addEventListener('click', () => setTab(selectedTab, { focus: true }));
-  $('pet-close').addEventListener('click', closePanel);
-  for (const name of tabs) $(`${name}-tab`).addEventListener('click', () => setTab(name));
-  panel.querySelector('[role=tablist]').addEventListener('keydown', (event) => {
-    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
-    event.preventDefault();
-    const tab = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs[1] :
-      tabs[1 - tabs.indexOf(selectedTab)];
-    setTab(tab, { focus: true });
+  launcher.addEventListener('click', () => {
+    if(shop?.isEditing()) return closePanel();
+    requestControls('toggle');
   });
-  function toggleEdit() {
-    if (!layout?.active || !shop) return;
-    const enabled = !shop.isEditing();
-    shop.setEditMode(enabled);
-    if (enabled) setTab('shop', { open: true });
-    else setTab(selectedTab, { open: false });
-    editButton.focus();
+  launcher.addEventListener('focus', () => { if(keyboard) requestControls('focus'); });
+  $('pet-close').addEventListener('click',closePanel);
+  $('pin').addEventListener('click',()=>{
+    prefs.pinned=!prefs.pinned;
+    applySettings();
+  });
+  $('help').addEventListener('click',()=>{
+    $('shortcuts').hidden=!$('shortcuts').hidden;
+    $('help').setAttribute('aria-expanded',String(!$('shortcuts').hidden));
+    queueRegions();
+  });
+  hint.addEventListener('click',dismissHint);
+  $('notes').value=localStorage.getItem('sloth-notes') || '';
+  $('notes').addEventListener('input',()=>localStorage.setItem('sloth-notes',$('notes').value));
+  $('adopt').addEventListener('click',()=>{ dialog.hidden=false; $('adopt-yes').focus(); queueRegions(); });
+  $('adopt-no').addEventListener('click',()=>{ dialog.hidden=true; queueRegions(); });
+  $('adopt-yes').addEventListener('click',async()=>{
+    $('adopt-yes').disabled=true;
+    const result=await dispatch({type:'adopt'});
+    if(result.ok) {
+      brain.adopt(result.save);
+      dialog.hidden=true;
+    }
+    $('adopt-yes').disabled=false;
+    queueRegions();
+  });
+  for(const control of $('ui-settings').querySelectorAll('input')) {
+    control.addEventListener('change',()=>{
+      const key=control.id;
+      prefs[key]=control.type==='checkbox' ? control.checked :
+        Math.max(Number(control.min),Math.min(Number(control.max),Number(control.value)));
+      if (key==='radius') prefs.hideRadius=prefs.radius+50;
+      prefs.hideRadius=Math.max(prefs.hideRadius,prefs.radius+10);
+      applySettings();
+    });
+  }
+  systemMotion.addEventListener('change',applySettings);
+  for (const name of tabs) $(name+'-tab').addEventListener('click',()=>setTab(name));
+  panel.querySelector('[role=tablist]').addEventListener('keydown',event=>{
+    if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    event.preventDefault();
+    const i=tabs.indexOf(activeTab)+(event.key==='ArrowRight'?1:-1);
+    setTab(event.key==='Home' ? 'home' : event.key==='End' ? 'settings' : tabs[(i+tabs.length)%tabs.length]);
+    $(activeTab+'-tab').focus();
+  });
+  function finishEdit() {
+    shop?.setEditMode(false);
     queueRegions();
   }
-
-  editButton.addEventListener('click', toggleEdit);
-  window.addEventListener('keydown', event => {
-    if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
-        event.target.closest?.('input:not([type=range]), textarea, select, [contenteditable="true"]')) return;
-    if (event.key.toLowerCase() === 'd') {
+  function toggleEdit() {
+    if(!layout?.active || !shop) return;
+    if(shop.isEditing()) return finishEdit();
+    shop.setEditMode(true);
+    setTab(save.placed.length ? 'build' : 'items');
+    requestControls('show');
+  }
+  editButton.addEventListener('click',toggleEdit);
+  $('undo').addEventListener('click',()=>shop.undo());
+  $('redo').addEventListener('click',()=>shop.redo());
+  window.addEventListener('keydown', event=>{
+    keyboard=true;
+    if(event.key==='Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closePanel();
+      return;
+    }
+    if(event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
+      event.target.closest?.('input:not([type=range]),textarea,select,[contenteditable=true]')) return;
+    if(event.key.toLowerCase()==='d') {
       event.preventDefault();
       petHost.toggleDebug();
-    } else if (event.key.toLowerCase() === 'e') {
+    } else if(event.key.toLowerCase()==='e') {
       event.preventDefault();
       toggleEdit();
-    } else if (event.key === 'Escape') {
-      if (shop?.isEditing()) {
-        shop.setEditMode(false);
-        setTab(selectedTab, { open: false });
-        editButton.focus();
-      } else if (panelOpen) closePanel();
+    }
+  },true);
+  window.addEventListener('pointerdown',event=>{
+    keyboard=false;
+    touch=event.pointerType==='touch' || matchMedia('(hover:none)').matches;
+    uiPressed=panel.contains(event.target);
+    if(touch && !launcher.contains(event.target)) requestControls(uiPressed ? 'show' : 'outside');
+    queueRegions();
+  },true);
+  for(const type of ['pointerup','pointercancel']) window.addEventListener(type,()=>{
+    uiPressed=false;
+    queueRegions();
+  },true);
+  function updatePointer(point) {
+    if(!layout?.active || !point) return;
+    if (pointer?.x===point.x && pointer?.y===point.y) return;
+    pointer=point;
+    blurred=false;
+    queueRegions();
+  }
+  window.addEventListener('pointermove',event=>{
+    if(event.pointerType==='mouse') touch=false;
+    updatePointer({x:event.clientX,y:event.clientY});
+  },{capture:true,passive:true});
+  window.addEventListener('blur',()=>{ blurred=true; uiPressed=false; queueRegions(); });
+  window.addEventListener('focus',()=>{ blurred=false; queueRegions(); });
+  window.addEventListener('focusin',queueRegions);
+  window.addEventListener('focusout',queueRegions);
+  window.addEventListener('resize',queueRegions);
+  window.addEventListener('orientationchange',queueRegions);
+  document.documentElement.addEventListener('pointerleave',event=>{
+    // Crossing an X11 input-shape edge also emits pointerleave. Only
+    // treat a real display exit as a departure from the bubble zone.
+    if(event.clientX<=0 || event.clientY<=0 || event.clientX>=innerWidth-1 || event.clientY>=innerHeight-1) {
+      pointer=undefined;
+      queueRegions();
     }
   });
-  window.addEventListener('pointermove', (event) => {
-    pointer = { x: event.clientX, y: event.clientY };
-    if (!petHost.linux) queueRegions();
-  }, true);
-  document.documentElement.addEventListener('pointerleave', () => {
-    pointer = undefined;
-    queueRegions();
-  });
   const observer = new ResizeObserver(queueRegions);
-  for (const element of [launcher, editButton, editBanner, panel, controls]) observer.observe(element);
+  for(const element of [launcher,panel,controls]) observer.observe(element);
+  applySettings();
+  paintBubble();
+  setTab('home');
 
   petHost.onLayout(syncLayout);
   petHost.onObstacles(list => {
     obstacles = list;
     brain?.setObstacles(list);
   });
-  petHost.onCursor(point => brain?.track(point));
+  petHost.onCursor(point => { if (!touch) updatePointer(point); });
   petHost.onDebug(next => {
     debug = next;
     showFake();
@@ -293,7 +461,12 @@
     queueRegions();
   });
   petHost.onState((next) => { save = next; syncState(); });
-  petHost.onOpenTab(tab => setTab(tab));
+  petHost.onOpenTab(tab => {
+    setTab(tab);
+    requestControls('show');
+    keyboard=true;
+    requestAnimationFrame(()=>$(activeTab+'-tab').focus());
+  });
 
   petHost.getData().then((data) => {
     save ??= data.save;
@@ -301,7 +474,7 @@
     hud = SlothHud.createHud({ root: $('stats-panel'), dispatch });
     shop = SlothShop.createShop({
       root: $('shop-panel'), stage, controls, items: data.items, dispatch,
-      onRegionsChanged: queueRegions,
+      onRegionsChanged: queueRegions, onDone:finishEdit,
       onSurfacesChanged: () => brain?.refreshSurfaces(),
     });
     brain = SlothBrain.createBrain({
@@ -323,7 +496,13 @@
       onPet: hand => dispatch({ type: 'pet' },hand),
       stepItems: dt => shop.stepItems(dt),
       getItems: () => shop.getTargets(),
-      onIntent: snapshot => hud.live(snapshot),
+      reduceMotion:()=>prefs.reduced,
+      onIntent: snapshot => {
+        hud.live(snapshot);
+        const {energy,hunger,affection}=snapshot.drives;
+        launcher.classList.toggle('alert',prefs.alerts && (energy<.22 || hunger>.7 || affection<.15));
+        if ($('pet-reason').textContent!==snapshot.reason) $('pet-reason').textContent=snapshot.reason;
+      },
       onWhistle: whistle,
       getPlacedSurfaces: () => shop.getSurfaces(),
     });

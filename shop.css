@@ -61,7 +61,7 @@
 }
 
 .sloth-shop-list button:first-of-type:not(:only-of-type),
-.shop-placement-controls button:last-of-type {
+.shop-placement-controls button:not(.shop-done):not(.shop-confirm) {
   color: #61432e;
   border-color: #d9c4a9;
   background: #f8eddb;
@@ -121,10 +121,10 @@
   position: absolute;
   z-index: 4;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
   box-sizing: border-box;
-  width: 288px;
+  width: 318px;
   overflow: auto;
   padding: 14px;
   color: #392f26;
@@ -141,7 +141,7 @@
 .shop-placement-controls label { grid-column: 1 / -1; }
 .shop-placement-controls p { margin: 0; }
 .shop-placement-controls label {
-  grid-row: 3;
+  order: 1;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -168,3 +168,21 @@
 
 .sloth-shop [role="status"],
 .shop-placement-controls [role="alert"] { color: #883b2a; }
+
+.shop-draggable { cursor: grab; touch-action: none; }
+.shop-placement-controls button { order: 2; padding: 6px 4px; font-size: 13px; }
+.shop-placement-controls .shop-cancel,
+.shop-placement-controls .shop-confirm,
+.shop-placement-controls .shop-done { order: 3; }
+.shop-placement-controls .shop-cancel { grid-column: 1; }
+.shop-placement-controls .shop-confirm { grid-column: 2; }
+.shop-placement-controls .shop-done { grid-column: 3; }
+.shop-placement-controls .shop-delete:not(.shop-done):not(.shop-confirm) { color: #8e4031; }
+.shop-placement-controls button[aria-pressed=true]:not(.shop-done):not(.shop-confirm) {
+  color: #234b33;
+  background: #daead8;
+  border-color: #699370;
+}
+.shop-placement-controls .shop-confirm:has(~ .shop-done[hidden]) { grid-column: 2 / -1; }
+.shop-placement-controls button[hidden],
+.shop-placement-controls p[hidden] { display: none; }

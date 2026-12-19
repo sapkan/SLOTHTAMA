@@ -23,6 +23,7 @@
   <script defer src="study-art.js"></script>
   <script defer src="desktop-rig.js"></script>
   <script defer src="pet.js"></script>
+  <script defer src="reveal.js"></script>
   <script defer src="renderer.js"></script>
 </head>
 <body>
@@ -33,21 +34,57 @@
     <div class="debug-resize" aria-label="Resize fake window"></div>
   </div>
   <div id="pet-ui" hidden>
-    <button id="pet-edit" type="button" aria-pressed="false" aria-keyshortcuts="E" title="Edit items (E when the pet is focused)"><span aria-hidden="true">✎</span> <span id="edit-label">Edit</span></button>
-    <p id="edit-banner" role="status" hidden>Tap a placed item to move or rotate it.</p>
-    <button id="pet-launcher" type="button" title="Sloth controls · D toggles physics while focused" aria-controls="pet-panel" aria-expanded="false">Sloth</button>
-    <section id="pet-panel" aria-label="Sloth controls" hidden>
+    <button id="pet-launcher" type="button" aria-label="Show sloth controls" aria-controls="pet-panel" aria-expanded="false">
+      <canvas id="portrait" width="144" height="144" aria-hidden="true"></canvas>
+    </button>
+    <button id="first-hint" type="button" hidden>Move your mouse here for controls <span aria-hidden="true">×</span></button>
+    <section id="pet-panel" aria-label="Sloth controls" inert aria-hidden="true">
       <header class="panel-header">
-        <strong>Sloth</strong>
-        <span id="pet-activity"></span>
+        <button id="pet-edit" type="button" aria-pressed="false" aria-keyshortcuts="E" title="Edit items (E)">
+          <svg viewBox="0 0 24 24"><path d="m4 16 12-12 4 4-12 12-5 1zM13 7l4 4"/></svg><span id="edit-label">Edit</span>
+        </button>
+        <button id="undo" aria-label="Undo placement" title="Undo" disabled><svg viewBox="0 0 24 24"><path d="M9 5 3 11l6 6M4 11h9q8 0 8 8"/></svg></button>
+        <button id="redo" aria-label="Redo placement" title="Redo" disabled><svg viewBox="0 0 24 24"><path d="m15 5 6 6-6 6m5-6h-9q-8 0-8 8"/></svg></button>
+        <button id="pin" title="Pin controls" aria-label="Pin controls" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M15 3 21 9l-3 1-4 5-1 4-8-8 4-1 5-4zM9 15l-6 6"/></svg></button>
+        <button id="help" aria-label="Shortcuts" aria-expanded="false">?</button>
         <button id="pet-close" type="button" aria-label="Close sloth controls">×</button>
       </header>
+      <p id="shortcuts" hidden><kbd>E</kbd> Edit · <kbd>Esc</kbd> Close · <kbd>D</kbd> Physics<br><kbd>←</kbd> <kbd>→</kbd> Switch tabs or nudge an item</p>
+      <p id="edit-banner" hidden>Choose an object to move or rotate.</p>
       <div class="pet-tabs" role="tablist" aria-label="Sloth controls">
-        <button id="stats-tab" role="tab" aria-controls="stats-panel" aria-selected="true">Stats</button>
-        <button id="shop-tab" role="tab" aria-controls="shop-panel" aria-selected="false" tabindex="-1">Shop</button>
+        <button id="home-tab" role="tab" aria-controls="home-panel" aria-selected="false">Home</button>
+        <button id="stats-tab" role="tab" aria-controls="stats-panel" aria-selected="false">Stats</button>
+        <button id="clothes-tab" role="tab" aria-controls="shop-panel" aria-selected="false">Clothes</button>
+        <button id="items-tab" role="tab" aria-controls="shop-panel" aria-selected="false">Items</button>
+        <button id="build-tab" role="tab" aria-controls="shop-panel" aria-selected="false">Build</button>
+        <button id="settings-tab" role="tab" aria-controls="settings-panel" aria-selected="false">Settings</button>
       </div>
-      <section id="stats-panel" role="tabpanel" aria-labelledby="stats-tab"></section>
-      <section id="shop-panel" role="tabpanel" aria-labelledby="shop-tab" hidden></section>
+      <section id="home-panel" role="tabpanel" aria-labelledby="home-tab">
+        <div class="welcome"><div><strong id="pet-activity">Resting</strong><div id="pet-reason"></div></div></div>
+        <label for="notes">Keeper’s notes</label>
+        <textarea id="notes" rows="2" maxlength="3000" placeholder="Add an observation…"></textarea>
+        <button id="adopt">Adopt a new sloth</button>
+        <div id="confirm-adopt" role="alertdialog" aria-label="Confirm adoption" hidden>
+          <p>Start with a new sloth and fresh needs? Your coins, items and notes stay with you.</p>
+          <button id="adopt-yes">Adopt</button> <button id="adopt-no">Cancel</button>
+        </div>
+      </section>
+      <section id="stats-panel" role="tabpanel" aria-labelledby="stats-tab" hidden></section>
+      <section id="shop-panel" role="tabpanel" hidden></section>
+      <section id="settings-panel" role="tabpanel" aria-labelledby="settings-tab" hidden>
+        <strong>Controls</strong>
+        <div class="sloth-preferences" id="ui-settings">
+          <label>Reveal radius <input id="radius" type="number" min="100" max="220" step="5"></label>
+          <label>Hide radius <input id="hideRadius" type="number" min="110" max="300" step="5"></label>
+          <label>Hover delay (ms) <input id="dwellMs" type="number" min="0" max="1000" step="25"></label>
+          <label>Hide delay (ms) <input id="graceMs" type="number" min="100" max="5000" step="50"></label>
+          <label>Fade (ms) <input id="fadeMs" type="number" min="0" max="900" step="25"></label>
+          <label>Always show controls <input id="always" type="checkbox"></label>
+          <label>Pin controls <input id="pinned" type="checkbox"></label>
+          <label>Reduce motion <input id="reduced" type="checkbox"></label>
+          <label>Show a needs dot <input id="alerts" type="checkbox"></label>
+        </div>
+      </section>
     </section>
     <div id="placement-controls" hidden></div>
   </div>

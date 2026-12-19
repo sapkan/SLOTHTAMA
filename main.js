@@ -174,6 +174,7 @@ function createOverlay(display) {
     fullscreenable: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
+      backgroundThrottling: false,
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
@@ -415,7 +416,7 @@ if (!app.requestSingleInstanceLock()) {
       if (lastCursor?.x === x && lastCursor.y === y && lastCursor.id === activeDisplay) return;
       lastCursor = {x,y,id:activeDisplay};
       overlay.win.webContents.send('pet:cursor',{x,y});
-    },125);
+    },33);
     app.once('will-quit', () => clearInterval(cursorTimer));
 
     tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'tray.png')));

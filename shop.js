@@ -20,7 +20,7 @@
     return {
       rect: { x: cx - width * scale / 2, y: cy - height * scale / 2, width: width * scale, height: height * scale },
       bounds: { x: cx - halfX, y: cy - halfY, width: halfX * 2, height: halfY * 2 },
-      cx, cy, cos, sin, radians,
+      cx, cy, cos, sin, radians, flipped: position.flipped,
     };
   }
 
@@ -44,14 +44,14 @@
     if (!item.surface) return null;
     const { rect, cx, cy, cos, sin, radians } = geometry(item, placement, area);
     function project(point) {
-      const dx = (point.x - .5) * rect.width;
+      const dx = (point.x - .5) * rect.width * (placement.flipped ? -1 : 1);
       const dy = (point.y - .5) * rect.height;
       return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
     }
     return {
       id: `placed:${placement.id}`,
-      start: project(item.surface.start),
-      end: project(item.surface.end),
+      start: project(placement.flipped ? item.surface.end : item.surface.start),
+      end: project(placement.flipped ? item.surface.start : item.surface.end),
       angle: item.surface.angle + radians,
     };
   }
@@ -231,7 +231,7 @@
     return canvas;
   }
 
-  function createShop({ root, stage, controls, items, dispatch, onRegionsChanged, onSurfacesChanged }) {
+  function createShop({ root, stage, controls, items, dispatch, onRegionsChanged, onSurfacesChanged, onDone }) {
     const document = root.ownerDocument;
     const catalog = new Map(items.map(item => [item.id, item]));
     let save;
@@ -239,6 +239,9 @@
     let edit;
     let editMode = false;
     let pending = false;
+    let toolbarSize;
+    const past = [];
+    const future = [];
     let listKey;
     let sceneKey;
     const physics = createItemPhysics();
@@ -263,19 +266,20 @@
       return result;
     }
 
-    function heading(text) {
+    function heading(text, group) {
       const result = document.createElement('h3');
+      result.className = group;
       result.textContent = text;
       return result;
     }
 
-    function styleRect(element, { rect, radians }) {
+    function styleRect(element, { rect, radians, flipped }) {
       Object.assign(element.style, {
         left: `${rect.x}px`,
         top: `${rect.y}px`,
         width: `${rect.width}px`,
         height: `${rect.height}px`,
-        transform: `rotate(${radians}rad)`,
+        transform: `rotate(${radians}rad)${flipped ? ' scaleX(-1)' : ''}`,
       });
     }
 
@@ -304,7 +308,34 @@
     function redrawPreview() {
       if (!preview || !edit || edit.type === 'remove') return;
       const item = catalog.get(edit.itemId);
-      styleRect(preview, geometry(item, edit, layout.area));
+      const shape = geometry(item, edit, layout.area);
+      styleRect(preview, shape);
+      if (!drag) positionToolbar(shape);
+    }
+
+    function positionToolbar(shape) {
+      if (!toolbarSize) return;
+      const { x, y, width, height } = layout.area;
+      const { width: w, height: h } = toolbarSize;
+      const inset = 10;
+      const leftEdge = x + inset;
+      const rightEdge = x + width - w - inset;
+      const topEdge = y + Math.min(74, height / 3);
+      const bottomEdge = y + height - h - inset;
+      const bounds = shape.bounds;
+      const below = bounds.y + bounds.height + inset;
+      const above = bounds.y - h - inset;
+      let left = shape.cx - w/2;
+      let top = below;
+      if (below > bottomEdge) {
+        if (above >= topEdge) top = above;
+        else {
+          left = shape.cx < x + width/2 ? bounds.x + bounds.width + inset : bounds.x - w - inset;
+          top = shape.cy - h/2;
+        }
+      }
+      controls.style.left = Math.max(leftEdge, Math.min(rightEdge, left)) + 'px';
+      controls.style.top = Math.max(topEdge, Math.min(bottomEdge, top)) + 'px';
     }
 
     function renderControls() {
@@ -313,26 +344,29 @@
       if (!edit) return;
       const item = catalog.get(edit.itemId);
       editName.textContent = edit.type === 'remove' ? `Put away ${item.name}?` : item.name;
-      editHelp.textContent = edit.type === 'remove'
-        ? 'The item returns to your inventory.'
-        : item.surface || item.id === 'sun-patch'
-          ? 'Tap or drag to position. Use the arrow keys for small adjustments.'
-          : 'Tap or drag to position. The item settles on a branch or the floor.';
-      rotationControl.hidden = edit.type === 'remove';
+      const removing = edit.type === 'remove';
+      editHelp.textContent = removing ? 'Returns to your inventory.' :
+        edit.buyFor != null ? `A new copy costs ${edit.buyFor} coins.` : '';
+      editHelp.hidden = !editHelp.textContent;
+      rotationControl.hidden = removing;
+      flip.hidden = removing;
+      duplicate.hidden = remove.hidden = edit.type !== 'move';
+      done.hidden = removing || edit.buyFor != null;
+      flip.setAttribute('aria-pressed', String(Boolean(edit.flipped)));
+      for (const control of [flip, duplicate, remove, done]) control.disabled = pending;
       rotation.disabled = pending;
       rotation.value = String(edit.rotation);
       rotationValue.textContent = `${edit.rotation}°`;
-      confirm.textContent = edit.type === 'remove' ? 'Put away' : 'Confirm';
+      confirm.textContent = removing ? 'Put away' : edit.buyFor != null ? 'Buy & place' : 'Confirm';
       confirm.disabled = pending;
       cancelButton.disabled = pending;
-      const { x, y, width, height } = layout.area;
+      const { width, height } = layout.area;
       const inset = Math.min(12, width / 4, height / 4);
-      const top = Math.min(68, height / 3);
+      const top = Math.min(74, height / 3);
       controls.style.maxWidth = `${Math.max(0, width - 2 * inset)}px`;
       controls.style.maxHeight = `${Math.max(0, height - top - inset)}px`;
-      const boundary = controls.getBoundingClientRect();
-      controls.style.left = `${x + Math.max(inset, width - boundary.width - inset)}px`;
-      controls.style.top = `${y + top}px`;
+      toolbarSize = controls.getBoundingClientRect();
+      positionToolbar(geometry(item, edit, layout.area));
     }
 
     function descriptor(placement, area) {
@@ -445,7 +479,7 @@
       const { x, y, width, height } = layout.area;
       const position = placement ? displayPosition(placement) : placementAt(catalog.get(itemId),
         { x: x + width * .5, y: y + height * .55 }, layout.area);
-      changeEdit({ type, itemId, id: placement?.id, x: position.x, y: position.y, rotation: placement?.rotation || 0 });
+      changeEdit({ type, itemId, id: placement?.id, x: position.x, y: position.y, rotation: placement?.rotation || 0, flipped: !!placement?.flipped });
       confirm.focus({ preventScroll: true });
     }
 
@@ -456,6 +490,7 @@
     async function request(action) {
       const result = await dispatch(action);
       if (!result?.ok) throw new Error(result?.error || 'The change could not be saved.');
+      return result.save;
     }
 
     async function shopAction(action, control) {
@@ -470,19 +505,58 @@
       }
     }
 
-    async function commit() {
+    async function replay(source, destination, undoing) {
+      if (!source.length || pending || edit || !layout?.active) return false;
+      const change = source.at(-1);
+      const from = undoing ? change.after : change.before;
+      const to = undoing ? change.before : change.after;
+      const action = !to ? { type:'remove', id:from.id }
+        : from ? { type:'move', ...to }
+        : { type:'place', ...to, restoreId:to.id, index:change.index };
+      pending = true;
+      onRegionsChanged();
+      try {
+        await request(action);
+        destination.push(source.pop());
+        feedback.textContent = '';
+        return true;
+      } catch (error) {
+        feedback.textContent = error.message;
+        return false;
+      } finally {
+        pending = false;
+        onRegionsChanged();
+      }
+    }
+
+    async function commit(finish = false) {
       if (!edit || pending) return;
       const currentEdit = edit;
       const { type, itemId, id, x, y } = currentEdit;
       const action = type === 'place' ? { type, itemId, x, y }
         : type === 'move' ? { type, id, x, y } : { type, id };
       if (type !== 'remove' && currentEdit.rotation) action.rotation = currentEdit.rotation;
+      if (type !== 'remove' && currentEdit.flipped) action.flipped = true;
+      if (currentEdit.buyFor != null) action.buyFor = currentEdit.buyFor;
+      const placements = save.placed;
+      const index = type === 'place' ? placements.length : placements.findIndex(item => item.id === id);
+      const before = placements[index];
       pending = true;
       editError.textContent = '';
       renderControls();
       try {
-        await request(action);
-        if (edit === currentEdit) cancel();
+        const next = await request(action);
+        if (next) {
+          const after = type === 'remove' ? undefined : next.placed[index];
+          past.push({ before, after, index });
+          if (past.length > 100) past.shift();
+          future.length = 0;
+        }
+        if (edit === currentEdit) {
+          if (finish) editMode = false;
+          cancel();
+          if (finish) onDone?.();
+        }
       } catch (error) {
         if (edit === currentEdit) {
           editError.textContent = error.message;
@@ -513,20 +587,47 @@
       updatePosition({ x: x + edit.x * width, y: y + edit.y * height });
     });
     rotationControl.append(rotationName, rotation, rotationValue);
-    const confirm = button('Confirm', commit);
+    const flip = button('Flip', () => {
+      edit.flipped = !edit.flipped;
+      flip.setAttribute('aria-pressed', String(edit.flipped));
+      redrawPreview();
+    });
+    const duplicate = button('Duplicate', () => {
+      const item = catalog.get(edit.itemId);
+      const area = layout.area;
+      const shift = edit.x > .5 ? -1 : 1;
+      const position = placementAt(item, {
+        x: area.x + edit.x * area.width + (item.width + 12) * shift,
+        y: area.y + edit.y * area.height,
+      }, area, edit.rotation);
+      const copy = { ...edit, type:'place', id:undefined, ...position };
+      if (!save.inventory[item.id]) copy.buyFor = item.price;
+      changeEdit(copy);
+      confirm.focus({ preventScroll:true });
+    });
+    const remove = button('Delete', () => {
+      changeEdit({ ...edit, type:'remove' });
+      cancelButton.focus({ preventScroll:true });
+    });
+    const done = button('Done', () => commit(true));
+    const confirm = button('Confirm', () => commit());
     const cancelButton = button('Cancel', cancel);
     controls.classList.add('shop-placement-controls');
     controls.hidden = true;
     editError.setAttribute('role', 'alert');
-    controls.append(editName, editHelp, confirm, cancelButton, rotationControl, editError);
+    controls.append(editName, editHelp, rotationControl, flip, duplicate, remove, cancelButton, confirm, done, editError);
+    confirm.className = 'shop-confirm';
+    cancelButton.className = 'shop-cancel';
+    done.className = 'shop-done';
+    remove.className = 'shop-delete';
     feedback.setAttribute('role', 'status');
     root.classList.add('sloth-shop');
-    clothesList.className = 'sloth-shop-list';
-    catalogList.className = 'sloth-shop-list';
-    placedList.className = 'sloth-shop-list';
+    clothesList.className = 'sloth-shop-list group-clothes';
+    catalogList.className = 'sloth-shop-list group-items';
+    placedList.className = 'sloth-shop-list group-build';
     stage.classList.add('shop-stage');
     coins.className = 'shop-coins';
-    root.append(coins, feedback, heading('Wardrobe'), clothesList, heading('Habitat'), catalogList, heading('Placed items'), placedList);
+    root.append(coins, feedback, heading('Wardrobe', 'group-clothes'), clothesList, heading('Habitat', 'group-items'), catalogList, heading('Placed items', 'group-build'), placedList);
 
     function buildList() {
       coins.textContent = `${save.stats.coins} coins`;
@@ -560,6 +661,27 @@
           const place = button('Place', () => begin('place', item.id));
           place.disabled = !owned;
           place.setAttribute('aria-label', `Place ${item.name}`);
+          if (owned) {
+            // Transfer capture to the scene only once the drag threshold is
+            // crossed. A normal click still opens the centered draft.
+            let start;
+            place.classList.add('shop-draggable');
+            place.addEventListener('pointerdown', event => {
+              if (event.button !== 0 || pending) return;
+              start = { id:event.pointerId, x:event.clientX, y:event.clientY };
+              place.setPointerCapture?.(start.id);
+            });
+            place.addEventListener('pointermove', event => {
+              if (!start || start.id !== event.pointerId || Math.hypot(event.clientX-start.x,event.clientY-start.y) < 5) return;
+              start = null;
+              begin('place', item.id);
+              startDrag(event, 0, 0);
+              updatePosition({x:event.clientX,y:event.clientY});
+            });
+            for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+              place.addEventListener(event, () => { start = null; });
+            }
+          }
           row.append(buy, place);
           rows.push(row);
         }
@@ -614,7 +736,11 @@
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
       stage.addEventListener(type, event => {
-        if (drag?.id === event.pointerId) drag = undefined;
+        if (drag && drag.id === event.pointerId) {
+          drag = undefined;
+          redrawPreview();
+          onRegionsChanged();
+        }
       });
     }
     controls.addEventListener('keydown', event => {
@@ -681,7 +807,12 @@
       });
     }
 
-    return { update, getRegions, getSurfaces, getTargets, stepItems, isEditing: () => editMode || Boolean(edit),
+    return {
+      undo: () => replay(past, future, true),
+      redo: () => replay(future, past, false),
+      canUndo: () => !pending && !edit && past.length > 0,
+      canRedo: () => !pending && !edit && future.length > 0,
+      update, getRegions, getSurfaces, getTargets, stepItems, isEditing: () => editMode || Boolean(edit),
       isPlacing: () => Boolean(edit),
       setEditMode(enabled) {
         if (!enabled) cancel();

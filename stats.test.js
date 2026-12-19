@@ -141,3 +141,17 @@ test('v1 settings, quirk identity and live drives persist with validation', () =
   assert.throws(()=>applyAction(active,{type:'settings',settings:{personality:'__proto__'}},items));
   assert.throws(()=>applyAction(active,{type:'drives',energy:Infinity,affection:.5},items));
 });
+
+test('duplicate purchases are atomic and flipped items round-trip in a v1 save', () => {
+  const save = initialSave(0);
+  const copy = {type:'place', itemId:'branch', x:.5, y:.7, flipped:true, buyFor:30};
+  const next = applyAction(save,copy,items,()=>'dup');
+  assert.equal(next.stats.coins,30);
+  assert.deepEqual(normalizeSave(next,0,items).placed,next.placed);
+  assert.equal(next.placed[0].flipped,true);
+  assert.throws(()=>applyAction(next,{...copy,buyFor:1},items,()=>'dup2'),/price/);
+  assert.throws(()=>applyAction(next,{...copy,restoreId:'dup'},items),/unique/);
+  assert.throws(()=>applyAction(next,{...copy,flipped:'yes'},items),/flip/);
+  assert.equal(next.stats.coins,30);
+  assert.equal(next.placed.length,1);
+});

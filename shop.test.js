@@ -73,13 +73,13 @@ test('draft placement only dispatches on explicit confirmation', async () => {
   assert.equal(shop.isEditing(), true);
   assert.ok(shop.getRegions().includes(area));
   assert.deepEqual(shop.getSurfaces(), []);
-  controls.children[3].fire('click');
+  controls.children.find(button => button.textContent === 'Cancel').fire('click');
   assert.equal(shop.isEditing(), false);
   assert.deepEqual(actions, []);
   place.fire('click');
   stage.fire('pointerdown', { clientX: 330, clientY: 220, button: 0 });
   stage.fire('pointermove', { clientX: 480, clientY: 70 });
-  await controls.children[2].fire('click');
+  await controls.children.find(button => button.textContent === 'Confirm').fire('click');
   assert.deepEqual(actions, [{ type: 'place', itemId: branch.id, x: .5, y: .5 }]);
   assert.equal(controls.hidden, true);
 });
@@ -92,10 +92,10 @@ test('moving a placed item exposes only its committed surface until confirmation
   move.fire('click');
   stage.fire('pointerdown', { clientX: 330, clientY: 220, button: 0 });
   assert.deepEqual(shop.getSurfaces(), [original]);
-  await controls.children[2].fire('click');
+  await controls.children.find(button => button.textContent === 'Confirm').fire('click');
   assert.deepEqual(actions, [{ type: 'move', id: 'first', x: .5, y: .5 }]);
   root.findLabel('Put away Oak branch').fire('click');
-  await controls.children[2].fire('click');
+  await controls.children.find(button => button.textContent === 'Put away').fire('click');
   assert.deepEqual(actions[1], { type: 'remove', id: 'first' });
 });
 
@@ -150,14 +150,14 @@ test('rotation updates grip endpoints, keeps art within bounds and cancels clean
   rotate.value = '-45';
   rotate.fire('input');
   assert.deepEqual(shop.getSurfaces(), [surface]);
-  controls.children[3].fire('click');
+  controls.children.find(button => button.textContent === 'Cancel').fire('click');
   assert.deepEqual(actions, []);
   root.findLabel('Move Oak branch').fire('click');
   assert.equal(rotate.value, '30');
   rotate.value = '-45';
   rotate.fire('input');
   stage.fire('pointerdown', { clientX: -1, clientY: -1, button: 0 });
-  await controls.children[2].fire('click');
+  await controls.children.find(button => button.textContent === 'Confirm').fire('click');
   assert.equal(actions[0].rotation, -45);
   const margin = (branch.width + branch.height) / Math.sqrt(2) / 2;
   assert.ok(Math.abs(actions[0].x * area.width - margin) < 1e-10);
@@ -173,7 +173,7 @@ test('dragging a placed item keeps the grabbed point under the finger', async ()
   stage.fire('pointermove', { pointerId: 4, clientX: 359, clientY: 264 });
   stage.fire('pointerup', { pointerId: 4 });
   stage.fire('pointermove', { pointerId: 4, clientX: 480, clientY: 42 });
-  await controls.children[2].fire('click');
+  await controls.children.find(button => button.textContent === 'Confirm').fire('click');
   assert.deepEqual(actions, [{ type: 'move', id: 'perch', x: .6, y: .6, rotation: -15 }]);
 });
 
@@ -198,7 +198,7 @@ test('floor and stack contacts settle once, with consistent targets and edit hit
   assert.deepEqual(positions(), end);
   root.findLabel('Move Honey bear').fire('click');
   assert.equal(parseFloat(stage.children.at(-1).style.top), top.y);
-  controls.children[3].fire('click');
+  controls.children.find(button => button.textContent === 'Cancel').fire('click');
   assert.deepEqual(actions, []);
   shop.update({ ...save, placed: [upper] }, layout);
   assert.deepEqual(positions()[0], end[0]);
@@ -230,4 +230,60 @@ test('loose items stay on gentle inclines, slide on steep ones and stop under fr
     for (let i = 0; i < 60; i++) shop.stepItems(1 / 120);
     assert.deepEqual(shop.getTargets()[1], end);
   }
+});
+
+test('a panel drag opens a draft, Done commits, and history preserves object identity and orientation', async () => {
+  const { initialSave, applyAction } = require('./stats');
+  const document = { createElement: () => new Element(document) };
+  const [root, stage, controls] = Array.from({length: 3}, () => document.createElement());
+  const layout = {active:true, displayId: '1', area};
+  let save = initialSave(0);
+  let counter = 0;
+  let finished = 0;
+  save.inventory[branch.id] = 2;
+  const dispatch = async action => {
+    save = applyAction(save, action, items, () => 'branch-' + ++counter);
+    shop.update(save,layout);
+    return {ok:true,save};
+  };
+  const shop = createShop({root,stage,controls,items,dispatch,
+    onRegionsChanged() {}, onSurfacesChanged() {}, onDone() { finished++; }});
+  shop.update(save,layout);
+  const place = root.findLabel('Place Oak branch');
+  const click = text => controls.children.find(button => button.textContent === text).fire('click');
+  place.fire('pointerdown', {button:0,pointerId:5,clientX:560,clientY:260});
+  place.fire('pointermove', {pointerId:5,clientX:553,clientY:260});
+  stage.fire('pointermove', {pointerId:5,clientX:210,clientY:220});
+  stage.fire('pointerup', {pointerId:5});
+  assert.ok(shop.isPlacing());
+  assert.equal(save.placed.length,0);
+  click('Flip');
+  assert.match(stage.children.at(-1).style.transform,/scaleX\(-1\)/);
+  await click('Done');
+  assert.equal(finished,1);
+  assert.equal(shop.isEditing(),false);
+  assert.deepEqual(save.placed,[{id:'branch-1',itemId:branch.id,x:.3,y:.5,flipped:true}]);
+  root.findLabel('Move Oak branch').fire('click');
+  click('Duplicate');
+  await click('Confirm');
+  assert.equal(save.placed.length,2);
+  assert.equal(save.inventory[branch.id],undefined);
+  assert.equal(save.stats.coins,60);
+  const before = save.placed;
+  root.findLabel('Move Oak branch').fire('click');
+  click('Delete');
+  assert.equal(save.placed.length,2);
+  await click('Put away');
+  assert.equal(save.placed.length,1);
+  assert.equal(shop.canUndo(),true);
+  await shop.undo();
+  assert.deepEqual(save.placed,before);
+  await shop.undo();
+  assert.equal(save.inventory[branch.id],1);
+  assert.equal(shop.canRedo(),true);
+  await shop.redo();
+  assert.deepEqual(save.placed,before);
+  await shop.redo();
+  assert.deepEqual(save.placed,[before[1]]);
+  assert.equal(shop.canRedo(),false);
 });
