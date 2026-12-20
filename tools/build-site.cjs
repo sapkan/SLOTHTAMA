@@ -15,11 +15,11 @@ function card(key,platform,asset,version) {
   const metadata=asset ? `<dl><dt>Version</dt><dd>${html(version)}</dd><dt>Size</dt><dd>${asset.bytes.toLocaleString('en-US')} bytes</dd><dt>Released</dt><dd>${new Date(asset.date).toISOString().slice(0,10)}</dd><dt>SHA-256</dt><dd><code>${asset.sha256}</code></dd></dl>` : '';
   return `<li><h3>${platform.label}</h3><p>${platform.format}</p>${control}${metadata}</li>`;
 }
-function page(title,body,code) {
+function page(title,body,code,base) {
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="${code ? 'noindex' : 'index,follow'}"><title>${html(title)} · Slothy!</title>
-<link rel="stylesheet" href="style.css"><link rel="icon" href="favicon.png"></head>
+${base ? `<base href="${html(base)}">` : ''}<link rel="stylesheet" href="style.css"><link rel="icon" href="favicon.png"></head>
 <body><main class="wrap legal"><a href="./">Slothy! home</a><h1>${html(title)}</h1>${body}</main></body></html>`;
 }
 async function run() {
@@ -31,7 +31,8 @@ async function run() {
   }
   fs.mkdirSync(target,{recursive:true});
   for(const name of ['screenshots','site.js','style.css'])fs.cpSync(path.join(source,name),path.join(target,name),{recursive:true});
-  for(const name of ['favicon.png','apple-touch-icon.png'])fs.copyFileSync(path.join(project,'tray@2x.png'),path.join(target,name));
+  fs.copyFileSync(path.join(project,'tray@2x.png'),path.join(target,'favicon.png'));
+  fs.copyFileSync(path.join(project,'packaging/icon.png'),path.join(target,'apple-touch-icon.png'));
   const relativeMeta='<meta property="og:image" content="screenshots/slothy-social.jpg"><meta name="twitter:image" content="screenshots/slothy-social.jpg">';
   const absoluteMeta=canon ? `<link rel="canonical" href="${html(canon.href)}"><meta property="og:url" content="${html(canon.href)}">
 <meta property="og:image" content="${html(new URL('screenshots/slothy-social.jpg',canon))}"><meta name="twitter:image" content="${html(new URL('screenshots/slothy-social.jpg',canon))}">` : relativeMeta;
@@ -45,7 +46,7 @@ async function run() {
     .replace('<!-- footer version -->',html(manifest.version?'Version '+manifest.version:'Release pending'))
     .replace('<!-- download cards -->',Object.entries(platforms).map(([key,value])=>card(key,value,manifest.downloads[key],manifest.version)).join('\n'));
   fs.writeFileSync(path.join(target,'index.html'),index);
-  fs.writeFileSync(path.join(target,'404.html'),page('Page not found','<p>That page may have moved. <a href="./#download">Find the downloads</a> or <a href="demo/">open the demo</a>.</p>',404));
+  fs.writeFileSync(path.join(target,'404.html'),page('Page not found','<p>That page may have moved. <a href="./#download">Find the downloads</a> or <a href="demo/">open the demo</a>.</p>',404,canon?.pathname || '/'));
   for(const [name,title,file] of [['privacy','Privacy draft','docs/PRIVACY-DRAFT.md'],['terms','Terms draft','docs/TERMS-DRAFT.md'],['license','License notices','THIRD_PARTY_LICENSES.md']]){
     const document=fs.readFileSync(path.join(project,file),'utf8').replace(/^# .*\n+/,'');
     fs.writeFileSync(path.join(target,name+'.html'),page(title,'<pre>'+html(document)+'</pre>',name!=='license'));

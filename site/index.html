@@ -10,18 +10,18 @@
   <meta property="og:description" content="Make a perch, try on an outfit, and spend a quiet moment with your sloth.">
   <meta name="twitter:card" content="summary_large_image">
   <!-- canonical metadata -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self' data:; script-src 'self'; media-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self' data:; script-src 'self'; media-src 'self'; frame-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <title>Slothy! · A sloth for your desktop</title>
   <link rel="icon" href="favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="preload" href="screenshots/slothy-poster.webp" as="image">
+  <link rel="preload" href="screenshots/slothy-poster.webp" as="image" fetchpriority="high">
   <link rel="stylesheet" href="style.css">
   <script src="site.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="bar wrap">
-    <a class="brand" href="./"><img src="favicon.png" alt="" width="34" height="34">Slothy!</a>
+    <a class="brand" href="./"><img src="favicon.png" alt="" width="26" height="26">Slothy!</a>
     <nav aria-label="Main navigation"><a href="#meet">Meet your sloth</a><a href="#demo">Demo</a><a href="#download">Download</a></nav>
   </header>
   <main id="main">

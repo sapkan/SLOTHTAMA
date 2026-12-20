@@ -33,11 +33,25 @@ async function run(){
   }
   const server=http.createServer((req,res)=>{
     const pathname=new URL(req.url,'http://localhost/').pathname;
+    const filename=pathname.split('/').pop();
+    if(Object.values(assetByOS).some(asset=>asset.name===filename)){
+      if(pathname.startsWith('/redirect/')){
+        res.writeHead(302,{location:'/asset/'+filename});res.end();return;
+      }
+      if(pathname.startsWith('/asset/')){
+        res.writeHead(200,{'content-type':'application/octet-stream',
+          'content-disposition':'attachment; filename="'+filename+'"','content-length':payload.length});
+        res.end(payload);return;
+      }
+    }
     const file=path.join(temp,pathname,pathname.endsWith('/')?'index.html':'');
     fs.readFile(file,(error,data)=>{
       if(error){res.writeHead(404);res.end();return;}
       res.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'});
-      res.end(data);
+      // Serve fixture bytes over HTTP so browser download managers see a real redirect.
+      res.end(pathname==='/approved/' && new URL(req.url,'http://localhost/').searchParams.has('fixtures')
+        ? Object.values(assetByOS).reduce((html,asset)=>html.replaceAll(asset.url,'/redirect/'+asset.name),data.toString())
+        : data);
     });
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -83,6 +97,14 @@ async function run(){
         assert.deepEqual(results.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)})),[]);
       }
     }
+    assert.equal(await context.cookies().then(cookies=>cookies.length),0);
+    assert.equal(await page.locator('iframe').count(),0);
+    await page.evaluate(()=>localStorage.setItem('silent','true'));
+    await page.locator('#load-demo').click();
+    const demo=page.frameLocator('#demo-frame iframe');
+    await demo.getByRole('button',{name:'Pet',exact:true}).waitFor({timeout:60000});
+    assert.deepEqual(await demo.locator('body').evaluate(()=>[SlothAudio.muted,
+      localStorage.getItem('slothy-demo-muted'),localStorage.getItem('silent')]),[true,'true','true']);
     assert.deepEqual(errors,[]);
     for(const [osName,userAgent] of Object.entries(agents)){
       const client=await browser.newContext({userAgent,reducedMotion:'reduce',acceptDownloads:true});
@@ -94,10 +116,8 @@ async function run(){
           assert.equal(await current.locator('#primary-download').getAttribute('href'),'#download');
         }else{
           const expected=assetByOS[osName];
-          await current.route(expected.url,route=>route.fulfill({body:payload,headers:{
-            'content-type':'application/octet-stream','content-disposition':'attachment; filename="'+expected.name+'"',
-          }}));
-          await current.goto(base+'/approved/');
+          await current.goto(base+'/approved/?fixtures');
+          assert.equal(await current.locator('#primary-download').getAttribute('href'),base+'/redirect/'+expected.name);
           const event=current.waitForEvent('download');
           await current.locator('#primary-download').click();
           const download=await event;
@@ -110,7 +130,8 @@ async function run(){
     const noJS=await browser.newContext({javaScriptEnabled:false});
     const staticPage=await noJS.newPage();
     await staticPage.goto(base+'/approved/');
-    assert.equal(await staticPage.locator('[data-download]').count(),3);
+    assert.deepEqual(await staticPage.locator('[data-download]').evaluateAll(links=>links.map(link=>link.href)),
+      Object.values(assetByOS).map(asset=>asset.url));
     assert.equal(await staticPage.getByText('A sloth for your desktop',{exact:true}).isVisible(),true);
     await noJS.close();
     console.log(engine+' checked 4 widths, keyboard navigation, assets, JS-off, mobile, and 3 download events with fixture hashes.');

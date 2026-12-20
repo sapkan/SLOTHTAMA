@@ -29,10 +29,10 @@
   document.querySelector('#load-demo').onclick = event => {
     event.preventDefault();
     const link = event.currentTarget;
+    // Creating the frame on demand defers every demo request until this click.
     const iframe = document.createElement('iframe');
     iframe.src = link.href;
     iframe.title = 'Interactive Slothy! virtual pet demo';
-    iframe.loading = 'lazy';
     iframe.width = '1120';
     iframe.height = '815';
     document.querySelector('#demo-frame').append(iframe);
