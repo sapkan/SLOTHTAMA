@@ -41,3 +41,52 @@ A fresh clone at [1a668e1](https://github.com/sapkan/SLOTHTAMA/commit/1a668e1e37
 | [Ubuntu 22.04 x64](https://github.com/sapkan/SLOTHTAMA/actions/runs/50665376673/job/156337246152) | 150 passed | `npm run dist:linux`. Started the AppImage in an isolated X11 session using extract-and-run. |
 
 All three runners called `node tools/qa/packaged.cjs` on the native executable. The test requires a painted transparent overlay, the correct version, a working upper-left dock and a pre-rename save with matching DNA, clothes and inventory. None of these runs establishes trust by Windows SmartScreen or Apple Gatekeeper.
+
+## Public beta
+
+The [release job](https://github.com/sapkan/SLOTHTAMA/actions/runs/50665376673/job/156338599471) ran with `gh workflow run release.yml --ref main -f channel=beta -f publish_beta=true`. The public tag [v1.0.0-beta.1](https://github.com/sapkan/SLOTHTAMA/releases/tag/v1.0.0-beta.1) resolves to `1a668e1e37d98247ac41482ad622a7a481c926f4`. The GitHub API returned `draft=false` and `prerelease=true`. No stable release was promoted. The Windows installer has no publisher signature and the Mac build has no Developer ID signature or notarization.
+
+`node tools/site-downloads.cjs --latest` followed the public redirects, fetched all three files and verified the byte counts and SHA-256 values below. They also matched the published [SHA256SUMS.txt](https://github.com/sapkan/SLOTHTAMA/releases/download/v1.0.0-beta.1/SHA256SUMS.txt). Check a download with `Get-FileHash -Algorithm SHA256 <path>` on Windows, `shasum -a 256 <path>` on macOS or `sha256sum <path>` on Linux.
+
+| Installer | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Windows x64 EXE | 123,747,810 | `310189e905b2bb6bd1c8fa1461d045ffcd9d3e2a342e974e4074b143ea3e21ef` |
+| macOS universal DMG | 229,662,437 | `8cbddef08515816deec8b2ed3445ceab80830d5c0cc0280379d3579720c401c7` |
+| Linux x64 AppImage | 129,139,145 | `0a43df4060853065f3c88d8321e0ad335c79c7592cbc3c5191b67dd192c7ceec` |
+
+## GitHub Pages
+
+[Deployment 50665907163](https://github.com/sapkan/SLOTHTAMA/actions/runs/50665907163) published the [landing page](https://sapkan.github.io/SLOTHTAMA/) and [limited browser preview](https://sapkan.github.io/SLOTHTAMA/demo/) with the official [Pages workflow](../.github/workflows/pages.yml). [Source checks](https://github.com/sapkan/SLOTHTAMA/actions/runs/50665907161) passed again. The `8cea767` changes after the release tag were confined to the website and documentation.
+
+- `SLOTHY_SITE_URL=https://sapkan.github.io/SLOTHTAMA/ node tools/build-site.cjs build/site --latest` produced a 1.5 MiB site including the isolated demo. The deployment excludes desktop installers. The root and demo returned HTTP 200. Both public HTML documents matched the locally built files byte for byte.
+- `html-validate build/site/*.html build/site/demo/index.html` passed. `cspell --config site/cspell.json site/index.html site/README.md` reported zero issues. Biome checked 84 files for lint and formatting.
+- The separate local `/slothy/` rehearsal at 360 px used Chromium with 400 ms latency and 800 kbit/s. It rendered the landing page, loading still and painted demo, with zero errors. The repository name and live URL are unchanged.
+- [Before and after evidence](front-door/README.md) distinguishes the earlier Electron preload error from the later GitHub 404. [Pages guidance](../site/README.md) covers the service limits, product restrictions and destinations for future paid features.
+
+### Live download and browser checks
+
+`gh workflow run verify-pages.yml --ref main` launched the [live matrix](https://github.com/sapkan/SLOTHTAMA/actions/runs/50666037862). It used `PREVIEW_ENGINE=<engine> SLOTH_REQUIRE_DOWNLOADS=1 node tools/qa/site-live.cjs https://sapkan.github.io/SLOTHTAMA/`. Each browser used desktop OS user agents, clicked the primary link and each matching platform link, and checked the filename and SHA-256 of every downloaded file. The live run tested all 18 download events. A Chromium run against the local subpath with the public release also passed all six.
+
+| Engine | Download events | Unique links | Page, console, HTTP and request errors |
+| --- | ---: | ---: | ---: |
+| [Chromium](https://github.com/sapkan/SLOTHTAMA/actions/runs/50666037862/job/156339299451) | 6/6 | 28 | 0 |
+| [Firefox](https://github.com/sapkan/SLOTHTAMA/actions/runs/50666037862/job/156339299771) | 6/6 | 28 | 0 |
+| [WebKit](https://github.com/sapkan/SLOTHTAMA/actions/runs/50666037862/job/156339299908) | 6/6 | 28 | 0 |
+
+The live tests also exercised keyboard-only navigation, JS disabled, canonical and sitemap URLs, an intentional missing-page request, and non-empty demo pixels. The expected 404 was verified separately. An earlier rehearsal received one transient 503 from the sitemap. A direct repeat and all three final browsers got 200.
+
+Chromium with axe-core found zero violations on the landing page in light and dark modes. This automated check does not certify full WCAG conformance. Mobile emulation confirmed the copy-link action. The four [public screenshots](front-door/README.md) cover 360, 768, 1280 and 1920 px. All nine gallery images decoded. The embedded and standalone previews painted at all four widths.
+
+`lighthouse https://sapkan.github.io/SLOTHTAMA/ --only-categories=performance,accessibility,best-practices,seo --output=json` ran against the release page in local headless Chromium. Lighthouse 13.9.1 scored **94 performance, 100 accessibility, 100 best practices and 100 SEO**. First contentful paint and largest contentful paint were both 1.4 s, total blocking time was 290 ms, and cumulative layout shift was 0. Lighthouse flagged a slower-than-expected test CPU. A pre-release check under heavier load scored 65, 100, 96 and 100. A higher-resolution portrait resolved the responsive image finding. The two performance results are sensitive to system load.
+
+All ten checks on the deployed commit `8cea767` completed successfully with zero check annotations. The package matrix at `1a668e1` had a GitHub capacity notice for Mac runners and no warning or error annotations. The tag-only draft job was intentionally skipped for manual beta publication.
+
+On the live site, Chromium also played and paused the 8.4 s limited preview and the 36.15 s desktop tour by keyboard at 360 and 1280 px. Reduced motion kept them paused on entry. The live 360 px check with 400 ms latency and 800 kbit/s reached the loading still and painted canvas without console or HTTP errors.
+
+## Remaining limits and owner decisions
+
+- This is an unsigned beta. Keep OS security protections enabled. Publisher signing, Apple notarization, production update keys and explicit stable-release approval belong to the owner.
+- Use the [manual checklist](../QA.md) on real hardware for login, physical monitors, mixed display scaling, sleep and wake, touch, and compositor differences. The Mac architecture inspection does not prove both processors were tested in person. Linux testing used X11. The eight-hour soak, physical power loss and exhaustive wardrobe combinations remain unverified.
+- The shipped character uses the procedural 2D rig. No production Blender footage was generated. To use the optional pipeline, put a licensed, rigged, furred `sloth.blend` at the repository root with the actions in `tools/clips.json`, textures and the required stride properties.
+- The app uses local saves. There is no configured public report server, remote rollback service or active shell update feed in this beta. Tests used isolated keys and test data. No customer data, account or payment processing was added.
+- Review the project code and art license, privacy and terms drafts before a wider launch. See the [release checklist](RELEASE-CHECKLIST.md). The remaining build advisories, upstream deprecations, strict type checking and real-device coverage prevent a completely warning-free production claim.
