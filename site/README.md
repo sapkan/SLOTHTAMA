@@ -20,7 +20,13 @@ Set `SLOTHY_SITE_URL` to the approved HTTPS destination with its trailing slash.
 
 The landing page uses the dock's `#203f36` ink, `#21654f` green, `#dce9e2` borders, 16 px panel radius, 12 px control radius and translucent panel shadow. Stats' pale mint is the supporting surface. Dark mode adapts those colors to a dark green backdrop. System UI and Georgia use installed fonts. The footage shows the running preview rig, includes no audio track, and pauses for reduced motion. The poster and social still come from the same capture.
 
-## Owner deployment checklist
+## GitHub Pages
+
+Open the repository’s **Settings → Pages** and select **GitHub Actions** under **Build and deployment → Source**. Under **Actions**, run **Publish Slothy! website** on `main` for the first deployment. Later pushes to `main` and published stable releases rebuild the site. The deployment job links to the public HTTPS site.
+
+The workflow builds the site using the Pages URL for canonical links and reads the latest public release for installer links. GitHub Pages serves the landing page, demo and 404 page. It does not read the `_headers` file used by Cloudflare Pages.
+
+## Alternate deployment on Cloudflare Pages
 
 1. On Cloudflare Pages, open **Workers & Pages → Create → Pages → Upload assets**. Enter the project name and make the first upload. Copy the assigned HTTPS URL.
 2. Rebuild with the assigned URL in `SLOTHY_SITE_URL`. In the Pages project, open **Deployments → Create deployment** and upload the contents of `build/site`. Use the production slot after reviewing the preview. Pages reads `_headers` and `404.html` from this folder.
