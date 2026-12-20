@@ -22,15 +22,17 @@ The landing page uses the dock's `#203f36` ink, `#21654f` green, `#dce9e2` borde
 
 ## GitHub Pages
 
-Open the repository’s **Settings → Pages** and select **GitHub Actions** under **Build and deployment → Source**. Under **Actions**, run **Publish Slothy! website** on `main` for the first deployment. Later pushes to `main` and published stable releases rebuild the site. The deployment job links to the public HTTPS site.
+The workflow is [Pages workflow](../.github/workflows/pages.yml). It publishes the Slothy! site and browser demo from this repository. Installers stay on GitHub Releases.
 
-The workflow builds the site using the Pages URL for canonical links and reads the latest public release for installer links. GitHub Pages serves the landing page, demo and 404 page. It does not read the `_headers` file used by Cloudflare Pages.
+1. A repository owner opens **Settings → Pages**. Under **Build and deployment → Source**, choose **GitHub Actions**. [Repository Pages settings](https://github.com/sapkan/SLOTHTAMA/settings/pages)
+2. Confirm that the first public deployment is approved. From **Actions → Publish Slothy! website**, choose **Run workflow**, select **main**, and choose **Run workflow** again. [Deploy workflow](https://github.com/sapkan/SLOTHTAMA/actions/workflows/pages.yml)
+3. Open the deployment job's HTTPS link. Verify the landing page, `demo/`, and a missing URL. The anticipated URL for this repository is `https://sapkan.github.io/SLOTHTAMA/`.
+4. Later changes to the site and preview inputs on `main` rebuild the site. After publishing a stable release, run the workflow manually to refresh the installer links. Run the link verifier and the three browser checks in the [Pages test report](../docs/PAGES-QA.md).
 
-## Alternate deployment on Cloudflare Pages
+The build uses the URL supplied by GitHub Pages for canonical links and the project subpath. Pages serves the 404 page and static assets. The rendered site uses no tracking scripts, cookies, payment links or third-party fonts. The demo keeps its mute setting in local storage. Privacy and terms are drafts for legal review. The support link opens GitHub Issues.
 
-1. On Cloudflare Pages, open **Workers & Pages → Create → Pages → Upload assets**. Enter the project name and make the first upload. Copy the assigned HTTPS URL.
-2. Rebuild with the assigned URL in `SLOTHY_SITE_URL`. In the Pages project, open **Deployments → Create deployment** and upload the contents of `build/site`. Use the production slot after reviewing the preview. Pages reads `_headers` and `404.html` from this folder.
-3. Check the public home page, `demo/`, `robots.txt` and `sitemap.xml`. Open an unsupported route to check the 404 page. Run `node tools/site-downloads.cjs --latest` and test the published downloads after publishing a release.
-4. Optionally open **Custom domains → Set up a custom domain** and enter a domain you control. Follow the DNS instructions, wait for HTTPS, and rebuild with that canonical URL. An account-assigned HTTPS subdomain works without buying a domain.
+## GitHub Pages limits and terms
 
-The website includes no trackers, cookies, email collection, or external font requests. The demo keeps its mute setting in local storage. The site points to GitHub for public support. Privacy and terms remain drafts for legal review.
+GitHub Free supports Pages for public repositories. Published sites have a 1 GB maximum, deployments have a 10-minute timeout, and Pages has a soft monthly bandwidth cap of 100 GB. GitHub recommends keeping the source repository under 1 GB. The soft limit of 10 builds per hour does not apply to a custom GitHub Actions deployment. [About GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/about-github-pages) · [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+
+GitHub prohibits using Pages as free hosting for an online business, e-commerce, or a site primarily intended to facilitate commercial transactions or commercial SaaS. Pages also should not handle sensitive transactions. Keep Slothy! on Pages as a free project and download page. If you start charging, move paid offers, storefront, checkout, billing, and payment handling to a commerce-capable host. Move this landing page too if it becomes primarily a sales page. [GitHub Pages limits and prohibited uses](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) · [GitHub Terms of Service](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service)

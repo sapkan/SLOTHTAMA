@@ -28,7 +28,10 @@ async function run(){
   }
   const manifest=path.join(temp,'downloads.json');
   fs.writeFileSync(manifest,JSON.stringify({version:'1.2.3',downloads:assetByOS}));
-  for(const [site,args] of [['pending',[]],['approved',[manifest]]]){
+  const unavailableManifest=path.join(temp,'unavailable.json');
+  fs.writeFileSync(unavailableManifest,JSON.stringify({version:null,status:'unavailable',
+    downloads:{windows:null,macos:null,linux:null}}));
+  for(const [site,args] of [['pending',[]],['approved',[manifest]],['unavailable',[unavailableManifest]]]){
     execFileSync(process.execPath,[path.join(root,'tools/build-site.cjs'),path.join(temp,site),...args]);
   }
   const server=http.createServer((req,res)=>{
@@ -114,12 +117,14 @@ async function run(){
           await current.goto(base+'/approved/');
           assert.equal(await current.locator('#mobile-note').isVisible(),true);
           assert.equal(await current.locator('#primary-download').getAttribute('href'),'#download');
+          await current.getByRole('button',{name:'Copy page link'}).click();
+          await current.getByRole('status').filter({hasText:/Page link copied|Copy the address/}).waitFor();
         }else{
           const expected=assetByOS[osName];
           await current.goto(base+'/approved/?fixtures');
           assert.equal(await current.locator('#primary-download').getAttribute('href'),base+'/redirect/'+expected.name);
           const event=current.waitForEvent('download');
-          await current.locator('#primary-download').click();
+          await current.locator('[data-download="'+osName+'"]').click();
           const download=await event;
           assert.equal(download.suggestedFilename(),expected.name);
           const file=await download.path();
@@ -127,6 +132,11 @@ async function run(){
         }
       }finally{await client.close();}
     }
+    await page.goto(base+'/unavailable/');
+    assert.equal(await page.locator('.platforms button:disabled').count(),3);
+    assert.ok(await page.getByText(/Release information is unavailable/).isVisible());
+    assert.equal(await page.getByRole('link',{name:'Browse GitHub Releases'}).getAttribute('href'),releases);
+    assert.deepEqual(errors,[]);
     const noJS=await browser.newContext({javaScriptEnabled:false});
     const staticPage=await noJS.newPage();
     await staticPage.goto(base+'/approved/');
@@ -134,11 +144,11 @@ async function run(){
       Object.values(assetByOS).map(asset=>asset.url));
     assert.equal(await staticPage.getByText('A sloth for your desktop',{exact:true}).isVisible(),true);
     await noJS.close();
-    console.log(engine+' checked 4 widths, keyboard navigation, assets, JS-off, mobile, and 3 download events with fixture hashes.');
   }finally{
     await browser?.close();
     await new Promise(resolve=>server.close(resolve));
     fs.rmSync(temp,{recursive:true,force:true});
   }
+  console.log(engine+' checked 4 widths, keyboard navigation, assets, JS-off, mobile, and 3 download events with fixture hashes.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

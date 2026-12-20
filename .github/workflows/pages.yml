@@ -3,8 +3,39 @@ name: Publish Slothy! website
 on:
   push:
     branches: [main]
-  release:
-    types: [released]
+    paths:
+      - '.github/workflows/pages.yml'
+      - 'site/**'
+      - 'tools/build-site.cjs'
+      - 'tools/site-downloads.cjs'
+      - 'tools/build-preview.js'
+      - 'tools/preview/**'
+      - 'assets/glade.svg'
+      - 'packaging/icon.png'
+      - 'tray.png'
+      - 'tray@2x.png'
+      - 'items.json'
+      - 'THIRD_PARTY_LICENSES.md'
+      - 'docs/PRIVACY-DRAFT.md'
+      - 'docs/TERMS-DRAFT.md'
+      - 'config.js'
+      - 'behavior.js'
+      - 'item-physics.js'
+      - 'physics.js'
+      - 'surfaces.js'
+      - 'pose.js'
+      - 'patrol.js'
+      - 'shop.js'
+      - 'study-rig.js'
+      - 'coat.js'
+      - 'portrait.js'
+      - 'study-art.js'
+      - 'desktop-rig.js'
+      - 'wellness.js'
+      - 'wardrobe.js'
+      - 'accessories.js'
+      - 'tending.js'
+      - 'audio.js'
   workflow_dispatch:
 
 permissions:
@@ -15,20 +46,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
-    runs-on: ubuntu-latest
+  build:
+    if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      pages: read
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -39,10 +65,24 @@ jobs:
       - name: Build the static website
         env:
           PAGES_URL: ${{ steps.pages.outputs.base_url }}
-        run: SLOTHY_SITE_URL="${PAGES_URL%/}/" node tools/build-site.cjs build/site --latest
+        run: |
+          test -n "$PAGES_URL"
+          SLOTHY_SITE_URL="${PAGES_URL%/}/" node tools/build-site.cjs build/site --latest
       - uses: actions/upload-pages-artifact@v4
         with:
           path: build/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deploy
         uses: actions/deploy-pages@v4
