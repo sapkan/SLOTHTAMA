@@ -3,16 +3,28 @@
   "productName": "Sloth Desktop Pet",
   "version": "1.0.0",
   "private": true,
-  "description": "A slow-moving Electron desktop pet.",
+  "description": "A quiet desktop sloth that crawls, climbs, and keeps you company.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test"
+    "test": "node --test",
+    "pack": "electron-builder --config packaging/release.cjs --dir --publish never",
+    "dist:linux": "electron-builder --config packaging/release.cjs --linux AppImage --x64 --publish never",
+    "dist:win": "electron-builder --config packaging/release.cjs --win nsis --x64 --publish never",
+    "dist:mac": "electron-builder --config packaging/release.cjs --mac dmg zip --universal --publish never"
   },
   "devDependencies": {
-    "electron": "45.8.1"
+    "electron": "45.8.1",
+    "electron-builder": "26.18.0"
   },
   "optionalDependencies": {
     "get-windows": "10.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sapkan/SLOTHTAMA.git"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }

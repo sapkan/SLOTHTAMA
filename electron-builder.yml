@@ -1,0 +1,61 @@
+appId: com.slothdesktop.pet
+productName: Sloth Desktop Pet
+asar: true
+# get-windows uses N-API on Windows and a separate universal executable on macOS.
+# The release workflow explicitly prepares and checks these binaries.
+npmRebuild: false
+directories:
+  output: dist
+  buildResources: packaging
+files:
+  - '*.js'
+  - '!*.test.js'
+  - '*.css'
+  - index.html
+  - report-window.html
+  - items.json
+  - tray.png
+  - tray@2x.png
+  - release-public.json
+  - THIRD_PARTY_LICENSES.md
+  - assets/**/*
+  - app/assets/sloth/**/*
+  - vendor/**/*
+  - reporting/protocol.js
+asarUnpack:
+  - '**/node_modules/get-windows/**/*'
+afterPack: ./packaging/verify.cjs
+publish:
+  provider: github
+  owner: sapkan
+  repo: SLOTHTAMA
+  releaseType: draft
+win:
+  icon: packaging/icon.png
+  artifactName: SLOTHTAMA-${version}-win-${arch}.${ext}
+  target:
+    - target: nsis
+      arch: x64
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  deleteAppDataOnUninstall: false
+mac:
+  icon: packaging/icon.png
+  category: public.app-category.entertainment
+  artifactName: SLOTHTAMA-${version}-mac-${arch}.${ext}
+  hardenedRuntime: true
+  target:
+    - target: dmg
+      arch: universal
+    - target: zip
+      arch: universal
+linux:
+  icon: packaging/icon.png
+  category: Game
+  executableName: sloth-desktop-pet
+  artifactName: SLOTHTAMA-${version}-linux-x64.${ext}
+  target:
+    - target: AppImage
+      arch: x64

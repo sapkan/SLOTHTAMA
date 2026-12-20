@@ -1,0 +1,192 @@
+name: Distribution candidates
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Test channel for an unsigned build
+        type: choice
+        options: [beta, stable]
+        default: beta
+
+permissions:
+  contents: read
+
+concurrency:
+  group: distribution-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            platform: linux
+          - os: windows-latest
+            platform: win
+          - os: macos-15
+            platform: mac
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    environment: ${{ github.ref_type == 'tag' && 'distribution-signing' || 'distribution-check' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Validate tag and channel
+        env:
+          SLOTH_TEST_CHANNEL: ${{ inputs.channel }}
+          SLOTH_SIGN_TAGS: ${{ vars.SLOTH_SIGN_TAGS }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            test "$GITHUB_REF_NAME" = "v$version" || {
+              echo "Release tag must match package.json (v$version)." >&2
+              exit 1
+            }
+            case "$version" in
+              *-beta.*) channel=beta ;;
+              *-*) echo "Use a beta prerelease version or a stable version." >&2; exit 1 ;;
+              *) channel=stable ;;
+            esac
+          else
+            channel=$SLOTH_TEST_CHANNEL
+          fi
+          sign=0
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$SLOTH_SIGN_TAGS" = true ]; then sign=1; fi
+          echo "SLOTH_RELEASE_CHANNEL=$channel" >> "$GITHUB_ENV"
+          echo "SLOTH_SIGN_RELEASE=$sign" >> "$GITHUB_ENV"
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Prepare Windows N-API binding
+        if: runner.os == 'Windows'
+        run: npm rebuild get-windows --foreground-scripts
+      - name: Check source tests
+        run: npm test
+      - name: Prepare immutable public configuration
+        env:
+          SLOTH_UPDATE_FEED_URL: ${{ vars.SLOTH_UPDATE_FEED_URL }}
+          SLOTH_UPDATE_PUBLIC_KEY: ${{ vars.SLOTH_UPDATE_PUBLIC_KEY }}
+          SLOTH_REPORT_URL: ${{ vars.SLOTH_REPORT_URL }}
+        run: node packaging/public-config.cjs
+      - name: Package unsigned build or Linux AppImage
+        if: env.SLOTH_SIGN_RELEASE != '1' || runner.os == 'Linux'
+        run: npm run dist:${{ matrix.platform }}
+      - name: Sign Windows installer with Artifact Signing
+        if: env.SLOTH_SIGN_RELEASE == '1' && runner.os == 'Windows'
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          SLOTH_AZURE_SIGN_ENDPOINT: ${{ secrets.SLOTH_AZURE_SIGN_ENDPOINT }}
+          SLOTH_AZURE_SIGN_ACCOUNT: ${{ secrets.SLOTH_AZURE_SIGN_ACCOUNT }}
+          SLOTH_AZURE_SIGN_PROFILE: ${{ secrets.SLOTH_AZURE_SIGN_PROFILE }}
+          SLOTH_WIN_PUBLISHER: ${{ vars.SLOTH_WIN_PUBLISHER }}
+        run: npm run dist:win
+      - name: Verify Windows signatures
+        if: env.SLOTH_SIGN_RELEASE == '1' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem dist/SLOTHTAMA-*.exe; Get-ChildItem 'dist/win-unpacked/Sloth Desktop Pet.exe')
+          if ($files.Count -lt 2) { throw 'Expected the application executable and NSIS installer.' }
+          foreach ($file in $files) {
+            $signature = Get-AuthenticodeSignature -FilePath $file.FullName
+            if ($signature.Status -ne 'Valid') { throw "Invalid or untrusted signature on $($file.Name)" }
+          }
+      - name: Sign and notarize universal macOS app
+        if: env.SLOTH_SIGN_RELEASE == '1' && runner.os == 'macOS'
+        env:
+          CSC_LINK: ${{ secrets.MAC_DEVELOPER_ID_P12 }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_DEVELOPER_ID_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          umask 077
+          key_dir=$(mktemp -d "$RUNNER_TEMP/NotarizeKey-XXXXXXXX")
+          APPLE_API_KEY="$key_dir/AuthKey.p8"
+          export APPLE_API_KEY
+          trap 'rm -f -- "$APPLE_API_KEY"; rmdir -- "$key_dir"' EXIT
+          printf '%s\n' "${APPLE_API_KEY_P8:?Missing notarization API key}" > "$APPLE_API_KEY"
+          unset APPLE_API_KEY_P8
+          npm run dist:mac
+      - name: Verify universal macOS app
+        if: runner.os == 'macOS'
+        run: |
+          app='dist/mac-universal/Sloth Desktop Pet.app'
+          test -d "$app"
+          lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/Sloth Desktop Pet"
+          lipo -verify_arch x86_64 arm64 "$app/Contents/Resources/app.asar.unpacked/node_modules/get-windows/main"
+          if [ "$SLOTH_SIGN_RELEASE" = 1 ]; then
+            codesign --verify --deep --strict "$app"
+            xcrun stapler validate "$app"
+            spctl --assess --type execute "$app"
+          fi
+      - name: Launch packaged Linux app in an isolated X11 session
+        if: runner.os == 'Linux'
+        run: |
+          image=$(find dist -maxdepth 1 -name 'SLOTHTAMA-*.AppImage' -print -quit)
+          test -n "$image"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/slothtama-config"
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          mkdir -p "$XDG_CONFIG_HOME"
+          exit_code=0
+          xvfb-run -a timeout 16s "./$image" --no-sandbox --disable-gpu > "$RUNNER_TEMP/app.log" 2>&1 || exit_code=$?
+          if [ "$exit_code" != 124 ] || [ -z "$(find "$XDG_CONFIG_HOME" -name sloth-save.json -print -quit)" ]; then
+            cat "$RUNNER_TEMP/app.log"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: distribution-${{ matrix.platform }}
+          if-no-files-found: error
+          path: |
+            dist/SLOTHTAMA-*.AppImage
+            dist/SLOTHTAMA-*.exe
+            dist/SLOTHTAMA-*.dmg
+            dist/SLOTHTAMA-*.zip
+            dist/SLOTHTAMA-*.blockmap
+            dist/latest*.yml
+            dist/beta*.yml
+
+  draft:
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: distribution-draft
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: distribution-*
+          path: candidate
+          merge-multiple: true
+      - name: Create or update an unpublished draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          test "$(find candidate -maxdepth 1 -name '*.exe' | wc -l)" = 1
+          test "$(find candidate -maxdepth 1 -name '*.dmg' | wc -l)" = 1
+          test "$(find candidate -maxdepth 1 -name '*.AppImage' | wc -l)" = 1
+          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null); then
+            test "$draft" = true || { echo 'Existing release is published; refusing to replace artifacts.' >&2; exit 1; }
+            gh release upload "$GITHUB_REF_NAME" candidate/* --clobber
+          else
+            flags=()
+            case "$GITHUB_REF_NAME" in *-beta.*) flags+=(--prerelease);; esac
+            gh release create "$GITHUB_REF_NAME" candidate/* --verify-tag --draft --generate-notes "${flags[@]}"
+          fi
