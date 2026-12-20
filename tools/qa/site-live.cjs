@@ -39,6 +39,7 @@ async function run() {
       await page.setViewportSize({width, height: 900});
       const navigation = await page.goto(url.href);
       assert.ok([200, 304].includes(navigation.status()), 'The project page could not be loaded.');
+      assert.ok(await page.getByRole('heading',{name:'A sloth for your desktop',exact:true}).isVisible());
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), canonical);
       assert.equal(await page.locator('[data-download]').count(), published.length);
@@ -51,7 +52,7 @@ async function run() {
       nodes.map(node => new URL(node.getAttribute('href') || node.getAttribute('src') || node.getAttribute('poster'), location.href).href));
     for (const link of new Set(assets.filter(link => link.startsWith(url.origin)))) {
       assert.ok(link.startsWith(url.href), 'Resource leaves the project subpath: ' + link);
-      assert.equal((await context.request.get(link)).status(), 200, link);
+      assert.equal((await fetch(link)).status, 200, link);
     }
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => document.activeElement.className), 'skip');
@@ -64,15 +65,26 @@ async function run() {
     assert.equal(await page.evaluate(() => document.activeElement.id), 'load-demo');
     await page.keyboard.press('Enter');
     await page.frameLocator('#demo-frame iframe').getByRole('button', {name:'Pet', exact:true}).waitFor({timeout:60000});
+    const animal = page.frameLocator('#demo-frame iframe').locator('#animal');
+    await animal.evaluate(canvas => new Promise((resolve,reject) => {
+      const deadline = performance.now() + 5000;
+      function sample() {
+        const pixels = canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data;
+        if (pixels.some((value,index)=>index%4===3 && value>0)) return resolve();
+        if (performance.now() > deadline) return reject(Error('Blank demo canvas'));
+        requestAnimationFrame(sample);
+      }
+      sample();
+    }));
     assert.equal((await context.cookies()).length, 0);
     assert.deepEqual(issues, []);
     const missing = await context.newPage();
     assert.equal((await missing.goto(new URL('missing-for-verification/nested/', url).href)).status(), 404);
     assert.ok(await missing.getByRole('heading', {name:'Page not found', exact:true}).isVisible());
     assert.equal(await missing.getByRole('link', {name:'Slothy! home'}).evaluate(link => link.href), url.href);
-    assert.equal((await context.request.get(new URL('robots.txt', url).href)).status(), 200);
-    const sitemap = await context.request.get(new URL('sitemap.xml', url).href);
-    assert.equal(sitemap.status(), 200);
+    assert.equal((await fetch(new URL('robots.txt', url))).status, 200);
+    const sitemap = await fetch(new URL('sitemap.xml', url));
+    assert.equal(sitemap.status, 200);
     assert.ok((await sitemap.text()).includes('<loc>' + canonical + '</loc>'));
     const noJS = await browser.newContext({javaScriptEnabled:false});
     const staticPage = await noJS.newPage();
