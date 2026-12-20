@@ -150,6 +150,12 @@ The content producer and loader share a fixed allowlist of renderer files. The e
 
 `problem-reports.js` exposes `createReports({directory,endpoint,diagnostics,onStatus,fetchImpl})` returning `{status(),prepare(input),submit(input),setAutomatic(enabled),capture(error),retry(),close()}`. Main owns app-specific diagnostics, capture, explicit screenshot review and backup picker. A report can include explicit description, reviewed screenshot, selected diagnostics and an explicitly chosen backup. Automatic reports use redacted error details and start disabled. The backend validates and bounds requests, rate-limits and deduplicates them, stores pending delivery state, supports email or server-side webhook plus GitHub issue, and supports a weekly digest. Server credentials stay server-side. Default endpoint is empty.
 
-### Agent ownership for this pass
+### Original distribution ownership
 
 Release packaging owns package.json, package-lock.json, electron-builder.yml, release-public.json, .github/workflows/release.yml, packaging assets and release packaging documentation. Content bundle owns content-update.js, its unit tests, content pack command and content protocol documentation. Update feeds owns release-updates.js, its unit tests and update policy documentation. Reporting owns problem-reports.js, its unit tests, reporting server and delivery documentation. Trust owns THIRD_PARTY_LICENSES.md, the legal drafts, landing page and the site build command. Root owns integration, testing commands, frontend wiring, release preview assets, README, and changes to this contract.
+
+### Release review
+
+Keep existing module exports, IPC names, and the v1 portable save format. There are no new runtime modules. A later write must never replace a newer journal record with stale memory. A damaged modern profile must enter recovery if no verified state survives. Only migrate an original legacy profile once. An interrupted update must leave a verified fallback available. The website root is the Slothy! desktop download page. The limited preview belongs under `demo/`. Derive the public base URL from GitHub Pages.
+
+Parallel reviewers have read-only scopes for native packaging, asset provenance, and desktop behavior. They report findings to the integrator. The integrator owns edits, tests, builds, commits and any approved deployment.
