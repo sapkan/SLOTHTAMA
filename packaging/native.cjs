@@ -4,7 +4,6 @@ const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '../node_modules/get-windows');
@@ -27,23 +26,15 @@ async function prepare() {
       createHash('sha256').update(bytes).digest('hex'),
       '9c8a6e96ac285bad3d1f1c02b1a5b6b1777a753129ed86b09dc63e1bb1a32d5a'
     );
-    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'slothy-binding-'));
-    try {
-      const file = path.join(temp, archive);
-      fs.writeFileSync(file, bytes);
-      fs.mkdirSync(bindingRoot, { recursive: true });
-      execFileSync('tar', [
-        '-xzf',
-        file,
-        '-C',
-        bindingRoot,
-        'napi-9-win32-unknown-x64/node-get-windows.node',
-      ]);
-      const addon = require(require('@mapbox/node-pre-gyp').find(pkg));
-      assert.equal(typeof addon.getOpenWindows, 'function');
-    } finally {
-      fs.rmSync(temp, { recursive: true, force: true });
-    }
+    // Git Bash's tar interprets a drive prefix such as C: as a remote host.
+    // Feed the verified bytes through stdin and use a relative member name.
+    fs.mkdirSync(bindingRoot, { recursive: true });
+    execFileSync('tar', ['-xzf', '-', 'napi-9-win32-unknown-x64/node-get-windows.node'], {
+      input: bytes,
+      cwd: bindingRoot,
+    });
+    const addon = require(require('@mapbox/node-pre-gyp').find(pkg));
+    assert.equal(typeof addon.getOpenWindows, 'function');
   }
   if (process.platform === 'darwin') fs.accessSync(path.join(root, 'main'), fs.constants.X_OK);
   // Only trim the disposable install in the packaging workflow.
