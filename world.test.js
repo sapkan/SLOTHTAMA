@@ -21,6 +21,36 @@ test('quaternion paths cross the signed-angle seam and respect double cover',()=
   assert.ok(Math.abs(F.angleBetween(q,F.slerp(q,opposite,.8)))<1e-10);
 });
 
+test('window corner rotation keeps three planted claws on the actual support',()=>{
+  const bounds={x:0,y:0,width:1280,height:960};
+  const obstacles=[{x:175,y:550,width:720,height:240,id:'1',foreground:true}];
+  const world=F.createWorld({area:bounds,random:()=>.5,save:{}});
+  world.restore({support:{edge:'window-top',fraction:.9999,direction:1,state:'travel',windowId:'1'}},obstacles);
+  let turns=0;
+  for (let i=0;i<1300;i++) {
+    const frame=world.advance(1/60,{save:{},obstacles});
+    if (frame.route.state!=='turn') continue;
+    turns++;
+    assert.ok(frame.grips>=3,'lost support at frame '+i);
+    for (const limb of frame.rig.limbs) {
+      if (!limb.planted) continue;
+      const p=frame.toWorld(limb.contact.point);
+      assert.ok(frame.route.gripSurfaces.some(surface=>distance(p,surface.point(surface.project(p)))<.1));
+    }
+  }
+  assert.ok(turns>60);
+});
+
+test('the first frame after shrinking a screen stays on the new work area',()=>{
+  const world=F.createWorld({area:{x:0,y:0,width:3840,height:2160},random:()=>.5,save:{}});
+  world.restore({support:{edge:'floor',fraction:.91,direction:1,state:'travel'}});
+  assert.ok(world.advance(.5).point.x>3000);
+  world.setArea({x:0,y:0,width:1280,height:720});
+  const frame=world.advance(0);
+  assert.ok(frame.point.x<=1280 && frame.point.y<=720);
+  assert.ok(frame.grips>=3);
+});
+
 test('20,000 seeded ticks bound transfers, gravity, turn rate, grip and head motion', t=>{
   const random=seeded(3490);
   const save=initialSave(7);

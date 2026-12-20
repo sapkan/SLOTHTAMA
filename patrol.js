@@ -80,9 +80,19 @@
       if (trip) trip=vineRoute(trip[0]);
       const replacement = (mode === 'WINDOW' && smoothed ? arch(smoothed) : trip || [...edges, ...branches])
         .find(item => item.id === edge?.id);
-      if (replacement && !body && state !== 'held') setEdge(replacement, distance);
+      if (replacement && !body && state !== 'held') {
+        const fraction=edge.length ? distance/edge.length : 0;
+        setEdge(replacement,mode==='DESKTOP' && !trip ? replacement.length*fraction : distance);
+      }
       else if (!replacement && mode === 'DESKTOP' && edges.length && !body && state !== 'held') {
         setEdge(edges[0], edges[0].project(point));
+      }
+      if (edges.length && (point.x<area.x || point.x>area.x+area.width ||
+          point.y<area.y || point.y>area.y+area.height)) {
+        trip=turn=body=reversal=pendingTarget=target=smoothed=undefined;
+        mode='DESKTOP';
+        state='travel';
+        setEdge(edges[0],edges[0].project(point));
       }
     }
 

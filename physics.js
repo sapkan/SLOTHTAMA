@@ -204,10 +204,13 @@
       }};
   }
 
+  // Allow the orientation spring to lag by half a degree around a corner.
+  // The wrist still has to meet the actual grip point before it can plant.
+  const SUPPORT_ANGLE = .01;
   // Snapshots own their positions. The mutable solver runs ahead by one tick.
   function projectRig(raw,frame,view,previous,alpha=1,solving=false) {
     const transferred = length(difference(frame.point,raw.point))<.25 &&
-      length(difference(frame.n,raw.n))<.002;
+      length(difference(frame.n,raw.n))<SUPPORT_ANGLE;
     const world = v => solving && !transferred ? frame.toWorld(v) : raw.toWorld(v);
     function position(p,old) {
       const next = world(p);
@@ -361,6 +364,7 @@
       swing(swingBody, input.reducedMotion ? 0 : .032*Math.sin(time*1.12)+swayForce,5);
       const raw=rig.step(v,STEP,{intent:command,gait,cursor,stats:input.save?.stats,
         reducedMotion: input.reducedMotion,sway:clamp(swingBody.angle,-.25,.25)*49});
+      follow ??= carrier(raw.point);
       const {point,velocity}=follow(raw.point);
       // On transfer between a back hold and a hanging grip, the
       // support normal reverses but the muzzle still faces forward.
@@ -384,7 +388,7 @@
       }
       const n=scale(vector(orientation),polarity);
       const frame=frameAt(point,n,side(raw.d,raw.n),driver.SCALE);
-      const mismatch=length(difference(point,raw.point))>=.25 || Math.abs(angleBetween(orientation,target))>=.002;
+      const mismatch=length(difference(point,raw.point))>=.25 || Math.abs(angleBetween(orientation,target))>=SUPPORT_ANGLE;
       const support=supportFor(v);
       swayForce=held ? clamp(-velocity.x*.003,-2,2) : 0;
       const pose=raw.rig.view;
@@ -453,7 +457,20 @@
         if (route.restore(checkpoint.support,obstacles)) follow=carrier(route.snapshot().point);
         mind.restore(checkpoint.behavior);
       },
-      setArea:route.setArea,setBranches:route.setBranches};
+      setArea(next,nextDisplay) {
+        route.setArea(next,nextDisplay);
+        const p=current?.point;
+        if (!p || (p.x>=next.x && p.y>=next.y && p.x<=next.x+next.width && p.y<=next.y+next.height &&
+            length(difference(current.route.point,route.snapshot().point))<.25)) return;
+        // A removed part of the desktop cannot be crossed by the normal
+        // acceleration-limited carrier. Drop both old interpolation frames.
+        rig.reset();
+        follow=undefined;
+        previous=current=orientation=undefined;
+        spin=0;
+        accumulator=STEP;
+      },
+      setBranches:route.setBranches};
   }
 
   const api = { createWorld, faceFrame, quat, angleBetween, slerp, rotateToward, STEP, pendulum, swing, neck, stepNeck, fall,
