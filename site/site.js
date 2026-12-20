@@ -1,10 +1,16 @@
 'use strict';
 (() => {
   const agent = navigator.userAgent;
-  const mobile = /Android|iPad|iPhone|iPod/i.test(agent) ||
+  const mobile =
+    /Android|iPad|iPhone|iPod/i.test(agent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const platform = /Windows/i.test(agent) ? 'windows' :
-    /Macintosh|Mac OS/i.test(agent) ? 'macos' : /Linux/i.test(agent) ? 'linux' : '';
+  const platform = /Windows/i.test(agent)
+    ? 'windows'
+    : /Macintosh|Mac OS/i.test(agent)
+      ? 'macos'
+      : /Linux/i.test(agent)
+        ? 'linux'
+        : '';
   const action = document.querySelector('#primary-download');
   if (mobile) {
     document.querySelector('#mobile-note').hidden = false;
@@ -20,7 +26,7 @@
       }
     };
   } else if (platform && action) {
-    const download = document.querySelector('[data-download="'+platform+'"]');
+    const download = document.querySelector('[data-download="' + platform + '"]');
     if (download) {
       action.href = download.href;
       action.textContent = download.textContent;
@@ -44,18 +50,25 @@
   const toggle = document.querySelector('#motion');
   video.controls = false;
   toggle.hidden = false;
-  video.addEventListener('play',()=>{toggle.textContent='Pause clip';});
-  video.addEventListener('pause',()=>{toggle.textContent='Play clip';});
-  toggle.onclick=()=>{
-    if (video.paused) video.play().catch(()=>{toggle.textContent='Retry clip';});
+  video.addEventListener('play', () => {
+    toggle.textContent = 'Pause clip';
+  });
+  video.addEventListener('pause', () => {
+    toggle.textContent = 'Play clip';
+  });
+  toggle.onclick = () => {
+    if (video.paused)
+      video.play().catch(() => {
+        toggle.textContent = 'Retry clip';
+      });
     else video.pause();
   };
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   function updateMotion() {
     if (motion.matches) video.pause();
-    else if (!navigator.connection?.saveData) video.play().catch(()=>{});
+    else if (!navigator.connection?.saveData) video.play().catch(() => {});
   }
-  motion.addEventListener('change',updateMotion);
-  if ('requestIdleCallback' in window) requestIdleCallback(updateMotion,{timeout:2000});
-  else window.addEventListener('load',updateMotion,{once:true});
+  motion.addEventListener('change', updateMotion);
+  if ('requestIdleCallback' in window) requestIdleCallback(updateMotion, { timeout: 2000 });
+  else window.addEventListener('load', updateMotion, { once: true });
 })();

@@ -1,4 +1,13 @@
-# Bugs fixed for the Slothy! rename
+# Slothy! fixes
+
+| Symptom | Cause | Fix | Regression |
+| --- | --- | --- | --- |
+| A rename disappeared on the next flush | A successful journal rename could be followed by a disk error while memory kept the old state | Recheck the exact record after directory sync, or pause writes on uncertainty | Post-rename and verification faults in recovery.test.js |
+| An old mirror could silently replace a corrupt save | Legacy fallback accepted incomplete profiles after migration | Verify vitals, original migration source and traits. Protect modern files | Corrupt pointer, unreadable journal, stale mirror and damaged Sanctuary tests |
+| A withdrawn trial could become permanent | The health timer survived cancellation | Roll back on withdrawal and recheck current displays at acceptance | desktop-content.test.js and live-update smoke |
+| Lost grips and offscreen poses | Orientation lag exceeded the transfer threshold and the old carrier interpolated through removed screen space | Keep wrist verification, allow small angle lag and rebase after a resize | Window turn and first-frame resize tests in world.test.js |
+| The limited demo could stay blank on a failed request | The loading message sat underneath the canvas | Display a real still until the first painted frame with a retry link | Playwright broken catalog test |
+| No link for an approved beta | GitHub excludes prereleases from the latest stable endpoint | Check public beta metadata only when no stable exists, verify tag and file names, show unsigned status | tools/site-downloads.test.cjs and browser fixture downloads |
 
 | Symptom | Root cause | Fix | Verification |
 | --- | --- | --- | --- |

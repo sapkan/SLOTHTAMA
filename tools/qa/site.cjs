@@ -1,164 +1,279 @@
 'use strict';
-const {chromium,firefox,webkit}=require('playwright');
-const http=require('node:http');
-const fs=require('node:fs');
-const os=require('node:os');
-const path=require('node:path');
-const {createHash}=require('node:crypto');
-const {execFileSync}=require('node:child_process');
-const assert=require('node:assert/strict');
-const {latest,releases,verifyAsset}=require('../site-downloads.cjs');
-const root=path.resolve(__dirname,'../..');
-const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.webm':'video/webm','.svg':'image/svg+xml','.json':'application/json'};
-const agents={
-  windows:'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-  macos:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
-  linux:'Mozilla/5.0 (X11; Linux x86_64)',
-  mobile:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+const { chromium, firefox, webkit } = require('playwright');
+const http = require('node:http');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createHash } = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+const assert = require('node:assert/strict');
+const { latest, releases, verifyAsset } = require('../site-downloads.cjs');
+const root = path.resolve(__dirname, '../..');
+const types = {
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.html': 'text/html',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.webm': 'video/webm',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json',
 };
-async function run(){
-  const engine=process.env.PREVIEW_ENGINE||'chromium';
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'slothy-site-'));
-  const payload=Buffer.from('Download verification fixture for Slothy!');
-  const assetByOS={};
-  for(const [osName,suffix] of Object.entries({windows:'win-x64.exe',macos:'mac-universal.dmg',linux:'linux-x64.AppImage'})){
-    const name='Slothy-1.2.3-'+suffix;
-    assetByOS[osName]={name,url:releases+'/download/v1.2.3/'+name,bytes:payload.length,
-      date:'2026-01-01T12:00:00Z',sha256:createHash('sha256').update(payload).digest('hex')};
+const agents = {
+  windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+  macos: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+  linux: 'Mozilla/5.0 (X11; Linux x86_64)',
+  mobile: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)',
+};
+async function run() {
+  const engine = process.env.PREVIEW_ENGINE || 'chromium';
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'slothy-site-'));
+  const payload = Buffer.from('Download verification fixture for Slothy!');
+  const assetByOS = {};
+  for (const [osName, suffix] of Object.entries({
+    windows: 'win-x64.exe',
+    macos: 'mac-universal.dmg',
+    linux: 'linux-x64.AppImage',
+  })) {
+    const name = 'Slothy-1.2.3-' + suffix;
+    assetByOS[osName] = {
+      name,
+      url: releases + '/download/v1.2.3/' + name,
+      bytes: payload.length,
+      date: '2026-01-01T12:00:00Z',
+      sha256: createHash('sha256').update(payload).digest('hex'),
+    };
   }
-  const manifest=path.join(temp,'downloads.json');
-  fs.writeFileSync(manifest,JSON.stringify({version:'1.2.3',downloads:assetByOS}));
-  const unavailableManifest=path.join(temp,'unavailable.json');
-  fs.writeFileSync(unavailableManifest,JSON.stringify({version:null,status:'unavailable',
-    downloads:{windows:null,macos:null,linux:null}}));
-  for(const [site,args] of [['pending',[]],['approved',[manifest]],['unavailable',[unavailableManifest]]]){
-    execFileSync(process.execPath,[path.join(root,'tools/build-site.cjs'),path.join(temp,site),...args]);
+  const manifest = path.join(temp, 'downloads.json');
+  fs.writeFileSync(manifest, JSON.stringify({ version: '1.2.3', downloads: assetByOS }));
+  const unavailableManifest = path.join(temp, 'unavailable.json');
+  fs.writeFileSync(
+    unavailableManifest,
+    JSON.stringify({
+      version: null,
+      status: 'unavailable',
+      downloads: { windows: null, macos: null, linux: null },
+    })
+  );
+  for (const [site, args] of [
+    ['pending', []],
+    ['approved', [manifest]],
+    ['unavailable', [unavailableManifest]],
+  ]) {
+    execFileSync(process.execPath, [path.join(root, 'tools/build-site.cjs'), path.join(temp, site), ...args]);
   }
-  const server=http.createServer((req,res)=>{
-    const pathname=new URL(req.url,'http://localhost/').pathname;
-    const filename=pathname.split('/').pop();
-    if(Object.values(assetByOS).some(asset=>asset.name===filename)){
-      if(pathname.startsWith('/redirect/')){
-        res.writeHead(302,{location:'/asset/'+filename});res.end();return;
+  const server = http.createServer((req, res) => {
+    const pathname = new URL(req.url, 'http://localhost/').pathname;
+    const filename = pathname.split('/').pop();
+    if (Object.values(assetByOS).some(asset => asset.name === filename)) {
+      if (pathname.startsWith('/redirect/')) {
+        res.writeHead(302, { location: '/asset/' + filename });
+        res.end();
+        return;
       }
-      if(pathname.startsWith('/asset/')){
-        res.writeHead(200,{'content-type':'application/octet-stream',
-          'content-disposition':'attachment; filename="'+filename+'"','content-length':payload.length});
-        res.end(payload);return;
+      if (pathname.startsWith('/asset/')) {
+        res.writeHead(200, {
+          'content-type': 'application/octet-stream',
+          'content-disposition': 'attachment; filename="' + filename + '"',
+          'content-length': payload.length,
+        });
+        res.end(payload);
+        return;
       }
     }
-    const file=path.join(temp,pathname,pathname.endsWith('/')?'index.html':'');
-    fs.readFile(file,(error,data)=>{
-      if(error){res.writeHead(404);res.end();return;}
-      res.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'});
+    const file = path.join(temp, pathname, pathname.endsWith('/') ? 'index.html' : '');
+    fs.readFile(file, (error, data) => {
+      if (error) {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
+      res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
       // Serve fixture bytes over HTTP so browser download managers see a real redirect.
-      res.end(pathname==='/approved/' && new URL(req.url,'http://localhost/').searchParams.has('fixtures')
-        ? Object.values(assetByOS).reduce((html,asset)=>html.replaceAll(asset.url,'/redirect/'+asset.name),data.toString())
-        : data);
+      res.end(
+        pathname === '/approved/' && new URL(req.url, 'http://localhost/').searchParams.has('fixtures')
+          ? Object.values(assetByOS).reduce(
+              (html, asset) => html.replaceAll(asset.url, '/redirect/' + asset.name),
+              data.toString()
+            )
+          : data
+      );
     });
   });
-  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  const base='http://127.0.0.1:'+server.address().port;
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const base = 'http://127.0.0.1:' + server.address().port;
   let browser;
   try {
-    const rateLimited=await latest(async()=>new Response('',{status:429}));
-    assert.equal(rateLimited.status,'unavailable');
-    assert.equal((await latest(async()=>new Response('',{status:404}))).status,'empty');
-    const asset=assetByOS.linux;
-    assert.equal(await verifyAsset(asset,async url=>url===asset.url ? Response.redirect('https://cdn.example.com/asset')
-      : new Response(payload,{headers:{'Content-Disposition':'attachment; filename="'+asset.name+'"'}})),payload.length);
-    await assert.rejects(()=>verifyAsset({...asset,sha256:'0'.repeat(64)},async()=>new Response(payload)),/mismatch/);
-    browser=await {chromium,firefox,webkit}[engine].launch({executablePath:process.env.PREVIEW_BROWSER||undefined});
-    const context=await browser.newContext({reducedMotion:'reduce'});
-    const page=await context.newPage();
-    const errors=[];
-    page.on('pageerror',error=>errors.push(error.message));
-    page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
-    for(const width of [360,768,1280,1920]){
-      await page.setViewportSize({width,height:900});
-      await page.goto(base+'/pending/');
-      assert.equal(await page.title(),'Slothy! · A sloth for your desktop');
-      assert.equal(await page.locator('.platforms button:disabled').count(),3);
-      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
-      assert.equal(await page.locator('video').evaluateAll(videos=>videos.length===2 && videos.every(video=>video.paused && video.muted)),true);
-      const paths=await page.locator('a[href], iframe[src], img[src], video[poster], source[src]').evaluateAll(nodes=>
-        nodes.map(node=>new URL(node.getAttribute('href')||node.getAttribute('src')||node.getAttribute('poster'),location.href).href));
-      for(const url of new Set(paths.filter(url=>url.startsWith(base)))) assert.equal((await page.request.get(url)).status(),200,url);
-      if(process.env.SLOTH_SITE_SHOTS) await page.screenshot({path:path.join(process.env.SLOTH_SITE_SHOTS,engine+'-'+width+'.png'),fullPage:true});
+    const rateLimited = await latest(async () => new Response('', { status: 429 }));
+    assert.equal(rateLimited.status, 'unavailable');
+    assert.equal((await latest(async () => new Response('', { status: 404 }))).status, 'empty');
+    const asset = assetByOS.linux;
+    assert.equal(
+      await verifyAsset(asset, async url =>
+        url === asset.url
+          ? Response.redirect('https://cdn.example.com/asset')
+          : new Response(payload, {
+              headers: { 'Content-Disposition': 'attachment; filename="' + asset.name + '"' },
+            })
+      ),
+      payload.length
+    );
+    await assert.rejects(
+      () => verifyAsset({ ...asset, sha256: '0'.repeat(64) }, async () => new Response(payload)),
+      /mismatch/
+    );
+    browser = await { chromium, firefox, webkit }[engine].launch({
+      executablePath: process.env.PREVIEW_BROWSER || undefined,
+    });
+    const context = await browser.newContext({ reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    for (const width of [360, 768, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(base + '/pending/');
+      assert.equal(await page.title(), 'Slothy! · A sloth for your desktop');
+      assert.equal(await page.locator('.platforms button:disabled').count(), 3);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+      assert.equal(
+        await page
+          .locator('video')
+          .evaluateAll(videos => videos.length === 2 && videos.every(video => video.paused && video.muted)),
+        true
+      );
+      const paths = await page
+        .locator('a[href], iframe[src], img[src], video[poster], source[src]')
+        .evaluateAll(nodes =>
+          nodes.map(
+            node =>
+              new URL(
+                node.getAttribute('href') || node.getAttribute('src') || node.getAttribute('poster'),
+                location.href
+              ).href
+          )
+        );
+      for (const url of new Set(paths.filter(url => url.startsWith(base))))
+        assert.equal((await page.request.get(url)).status(), 200, url);
+      if (process.env.SLOTH_SITE_SHOTS)
+        await page.screenshot({
+          path: path.join(process.env.SLOTH_SITE_SHOTS, engine + '-' + width + '.png'),
+          fullPage: true,
+        });
     }
     await page.keyboard.press('Tab');
-    assert.equal(await page.evaluate(()=>document.activeElement.className),'skip');
+    assert.equal(await page.evaluate(() => document.activeElement.className), 'skip');
     await page.keyboard.press('Enter');
     assert.ok(page.url().endsWith('#main'));
-    const localAssets=page.frames().flatMap(frame=>[frame.url()]).filter(url=>url.startsWith('http'));
-    assert.ok(localAssets.every(url=>url.startsWith(base)));
-    if(process.env.SLOTH_AXE){
-      for (const scheme of ['light','dark']) {
-        await page.emulateMedia({colorScheme:scheme});
-        await page.evaluate(script=>{ (0,eval)(script); },fs.readFileSync(process.env.SLOTH_AXE,'utf8'));
-        const results=await page.evaluate(()=>axe.run(document,{exclude:[['iframe']]}));
-        assert.deepEqual(results.violations.map(v=>({id:v.id,targets:v.nodes.map(n=>n.target)})),[]);
+    const localAssets = page
+      .frames()
+      .flatMap(frame => [frame.url()])
+      .filter(url => url.startsWith('http'));
+    assert.ok(localAssets.every(url => url.startsWith(base)));
+    if (process.env.SLOTH_AXE) {
+      for (const scheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await page.evaluate(fs.readFileSync(process.env.SLOTH_AXE, 'utf8'));
+        const results = await page.evaluate(() => axe.run(document, { exclude: [['iframe']] }));
+        assert.deepEqual(
+          results.violations.map(v => ({ id: v.id, targets: v.nodes.map(n => n.target) })),
+          []
+        );
       }
     }
-    assert.equal(await context.cookies().then(cookies=>cookies.length),0);
-    assert.equal(await page.locator('iframe').count(),0);
+    assert.equal(await context.cookies().then(cookies => cookies.length), 0);
+    assert.equal(await page.locator('iframe').count(), 0);
     await page.locator('.gallery summary').click();
-    await page.locator('.gallery img').evaluateAll(images=>Promise.all(images.map(image=>image.decode())));
-    await page.evaluate(()=>localStorage.setItem('silent','true'));
+    await page
+      .locator('.gallery img')
+      .evaluateAll(images => Promise.all(images.map(image => image.decode())));
+    await page.evaluate(() => localStorage.setItem('silent', 'true'));
     await page.locator('#load-demo').click();
-    const demo=page.frameLocator('#demo-frame iframe');
-    await demo.getByRole('button',{name:'Pet',exact:true}).waitFor({timeout:60000});
-    assert.deepEqual(await demo.locator('body').evaluate(()=>[SlothAudio.muted,
-      localStorage.getItem('slothy-demo-muted'),localStorage.getItem('silent')]),[true,'true','true']);
-    assert.deepEqual(errors,[]);
-    for(const [osName,userAgent] of Object.entries(agents)){
-      const client=await browser.newContext({userAgent,reducedMotion:'reduce',acceptDownloads:true});
+    const demo = page.frameLocator('#demo-frame iframe');
+    await demo.getByRole('button', { name: 'Pet', exact: true }).waitFor({ timeout: 60000 });
+    assert.deepEqual(
+      await demo
+        .locator('body')
+        .evaluate(() => [
+          SlothAudio.muted,
+          localStorage.getItem('slothy-demo-muted'),
+          localStorage.getItem('silent'),
+        ]),
+      [true, 'true', 'true']
+    );
+    assert.deepEqual(errors, []);
+    for (const [osName, userAgent] of Object.entries(agents)) {
+      const client = await browser.newContext({ userAgent, reducedMotion: 'reduce', acceptDownloads: true });
       try {
-        const current=await client.newPage();
-        if(osName==='mobile'){
-          await current.goto(base+'/approved/');
-          assert.equal(await current.locator('#mobile-note').isVisible(),true);
-          assert.equal(await current.locator('#primary-download').getAttribute('href'),'#download');
-          await current.getByRole('button',{name:'Copy page link'}).click();
-          await current.getByRole('status').filter({hasText:/Page link copied|Copy the address/}).waitFor();
-        }else{
-          const expected=assetByOS[osName];
-          await current.goto(base+'/approved/?fixtures');
-          assert.equal(await current.locator('#primary-download').getAttribute('href'),base+'/redirect/'+expected.name);
-          for(const selector of ['#primary-download','[data-download="'+osName+'"]']){
-            const event=current.waitForEvent('download');
+        const current = await client.newPage();
+        if (osName === 'mobile') {
+          await current.goto(base + '/approved/');
+          assert.equal(await current.locator('#mobile-note').isVisible(), true);
+          assert.equal(await current.locator('#primary-download').getAttribute('href'), '#download');
+          await current.getByRole('button', { name: 'Copy page link' }).click();
+          await current
+            .getByRole('status')
+            .filter({ hasText: /Page link copied|Copy the address/ })
+            .waitFor();
+        } else {
+          const expected = assetByOS[osName];
+          await current.goto(base + '/approved/?fixtures');
+          assert.equal(
+            await current.locator('#primary-download').getAttribute('href'),
+            base + '/redirect/' + expected.name
+          );
+          for (const selector of ['#primary-download', '[data-download="' + osName + '"]']) {
+            const event = current.waitForEvent('download');
             await current.locator(selector).click();
-            const download=await event;
-            assert.equal(download.suggestedFilename(),expected.name);
-            const file=await download.path();
-            assert.equal(createHash('sha256').update(fs.readFileSync(file)).digest('hex'),expected.sha256);
+            const download = await event;
+            assert.equal(download.suggestedFilename(), expected.name);
+            const file = await download.path();
+            assert.equal(createHash('sha256').update(fs.readFileSync(file)).digest('hex'), expected.sha256);
           }
         }
-      }finally{await client.close();}
+      } finally {
+        await client.close();
+      }
     }
-    await page.goto(base+'/unavailable/');
-    assert.equal(await page.locator('.platforms button:disabled').count(),3);
+    await page.goto(base + '/unavailable/');
+    assert.equal(await page.locator('.platforms button:disabled').count(), 3);
     assert.ok(await page.getByText(/Release information is unavailable/).isVisible());
-    assert.equal(await page.getByRole('link',{name:'Browse GitHub Releases'}).getAttribute('href'),releases);
-    assert.deepEqual(errors,[]);
-    const noJS=await browser.newContext({javaScriptEnabled:false});
-    const staticPage=await noJS.newPage();
-    await staticPage.goto(base+'/approved/');
-    assert.deepEqual(await staticPage.locator('[data-download]').evaluateAll(links=>links.map(link=>link.href)),
-      Object.values(assetByOS).map(asset=>asset.url));
-    assert.equal(await staticPage.getByText('A sloth for your desktop',{exact:true}).isVisible(),true);
+    assert.equal(
+      await page.getByRole('link', { name: 'Browse GitHub Releases' }).getAttribute('href'),
+      releases
+    );
+    assert.deepEqual(errors, []);
+    const noJS = await browser.newContext({ javaScriptEnabled: false });
+    const staticPage = await noJS.newPage();
+    await staticPage.goto(base + '/approved/');
+    assert.deepEqual(
+      await staticPage.locator('[data-download]').evaluateAll(links => links.map(link => link.href)),
+      Object.values(assetByOS).map(asset => asset.url)
+    );
+    assert.equal(await staticPage.getByText('A sloth for your desktop', { exact: true }).isVisible(), true);
     await noJS.close();
-    const broken=await browser.newPage();
-    await broken.route('**/items.json',route=>route.fulfill({status:200,body:'missing'}));
-    await broken.goto(base+'/pending/demo/');
-    await broken.locator('#preview-loading span').filter({hasText:'unavailable'}).waitFor();
-    assert.ok(await broken.locator('#preview-loading img').evaluate(img=>img.complete && img.naturalWidth>0));
+    const broken = await browser.newPage();
+    await broken.route('**/items.json', route => route.fulfill({ status: 200, body: 'missing' }));
+    await broken.goto(base + '/pending/demo/');
+    await broken.locator('#preview-loading span').filter({ hasText: 'unavailable' }).waitFor();
+    assert.ok(
+      await broken.locator('#preview-loading img').evaluate(img => img.complete && img.naturalWidth > 0)
+    );
     await broken.close();
-  }finally{
+  } finally {
     await browser?.close();
-    await new Promise(resolve=>server.close(resolve));
-    fs.rmSync(temp,{recursive:true,force:true});
+    await new Promise(resolve => server.close(resolve));
+    fs.rmSync(temp, { recursive: true, force: true });
   }
-  console.log(engine+' checked 4 widths, keyboard navigation, assets, fallback, JS-off, mobile, and 6 download events with fixture hashes.');
+  console.log(
+    engine +
+      ' checked 4 widths, keyboard navigation, assets, fallback, JS-off, mobile, and 6 download events with fixture hashes.'
+  );
 }
-run().catch(error=>{console.error(error);process.exitCode=1;});
+run().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

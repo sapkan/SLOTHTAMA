@@ -8,21 +8,21 @@ test('pendulum reacts to torque and damps at 120 Hz', () => {
   swing(sway, 6);
   assert.ok(sway.angle > 0 && sway.velocity > 0);
   for (let tick = 0; tick < 1200; tick++) swing(sway);
-  assert.ok(Math.abs(sway.angle) < .001);
-  assert.ok(Math.abs(sway.velocity) < .001);
+  assert.ok(Math.abs(sway.angle) < 0.001);
+  assert.ok(Math.abs(sway.velocity) < 0.001);
 });
 
 test('Verlet neck pins its root and limits both segment lengths', () => {
   const chain = neck({ x: 0, y: 0 });
   for (let tick = 0; tick < 120; tick++) {
-    const root = { x: Math.sin(tick * .08) * 4, y: 1 };
+    const root = { x: Math.sin(tick * 0.08) * 4, y: 1 };
     stepNeck(chain, root, { x: 0, y: 1 });
     assert.equal(chain[0].x, root.x);
     assert.equal(chain[0].y, root.y);
     for (let index = 1; index < chain.length; index++) {
       const a = chain[index - 1];
       const b = chain[index];
-      assert.ok(Math.abs(Math.hypot(a.x - b.x, a.y - b.y) - 9) < .05);
+      assert.ok(Math.abs(Math.hypot(a.x - b.x, a.y - b.y) - 9) < 0.05);
     }
   }
   assert.ok(chain[2].y > chain[0].y);
@@ -47,8 +47,8 @@ test('drag follows the pointer while retaining smoothed release velocity and swa
   const sway = pendulum();
   const pointer = { x: 30, y: 10 };
   const position = drag(grab, { x: 20, y: 15 }, pointer, sway);
-  assert.ok(position.x>20 && position.x<pointer.x && position.y<15);
-  assert.ok(Math.hypot(grab.vx,grab.vy)<=require('./config').MAX_ACCELERATION*STEP+1e-6);
+  assert.ok(position.x > 20 && position.x < pointer.x && position.y < 15);
+  assert.ok(Math.hypot(grab.vx, grab.vy) <= require('./config').MAX_ACCELERATION * STEP + 1e-6);
   assert.notEqual(position, pointer);
   assert.ok(grab.vx > 0 && grab.vx < 10 / STEP);
   assert.ok(grab.vy < 0 && grab.vy > -5 / STEP);
@@ -75,14 +75,20 @@ test('alternating releases and grips apply opposing impulses only at phase bound
 test('nearest grip respects finite surfaces, inclusive range and tie order', () => {
   const edge = (id, y) => ({
     id,
-    project({ x }) { return Math.max(0, Math.min(10, x)); },
-    point(x) { return { x, y }; },
+    project({ x }) {
+      return Math.max(0, Math.min(10, x));
+    },
+    point(x) {
+      return { x, y };
+    },
   });
   const first = edge('first', 0);
   const second = edge('second', 8);
   const point = { x: 13, y: 4 };
   assert.deepEqual(nearestGrip([first, second], point, 5), {
-    surface: first, point: { x: 10, y: 0 }, gap: 5,
+    surface: first,
+    point: { x: 10, y: 0 },
+    gap: 5,
   });
   assert.equal(nearestGrip([first, second], point, 4.99), null);
   assert.equal(nearestGrip([], point, 10), null);

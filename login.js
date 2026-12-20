@@ -24,9 +24,7 @@ function quoteDesktopArgument(argument) {
 
 function desktopEntry() {
   const configHome = process.env.XDG_CONFIG_HOME;
-  const config = path.isAbsolute(configHome || '')
-    ? configHome
-    : path.join(app.getPath('home'), '.config');
+  const config = path.isAbsolute(configHome || '') ? configHome : path.join(app.getPath('home'), '.config');
   // Keep the executable token fixed so GLib can validate paths before field expansion.
   // AppImage executes Electron from a temporary mount or extraction.
   const executable = path.isAbsolute(process.env.APPIMAGE || '') ? process.env.APPIMAGE : process.execPath;
@@ -39,10 +37,12 @@ function desktopEntry() {
 }
 
 function launchAgent() {
-  const argumentsXml = [process.execPath, ...launchArgs()].map((argument) => {
-    const escaped = argument.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    return `    <string>${escaped}</string>`;
-  }).join('\n');
+  const argumentsXml = [process.execPath, ...launchArgs()]
+    .map(argument => {
+      const escaped = argument.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return `    <string>${escaped}</string>`;
+    })
+    .join('\n');
 
   return {
     file: path.join(app.getPath('home'), 'Library', 'LaunchAgents', `${LOGIN_ID}.plist`),
@@ -103,11 +103,11 @@ function setLoginEnabled(enabled) {
 function refreshLoginEntry() {
   const entry = startupFile();
   // Preserve the installed registration ID, and update its executable in place.
-  if (entry && fs.existsSync(entry.file) && fs.readFileSync(entry.file,'utf8')!==entry.contents) {
+  if (entry && fs.existsSync(entry.file) && fs.readFileSync(entry.file, 'utf8') !== entry.contents) {
     setLoginEnabled(true);
-  } else if (process.platform==='win32') {
+  } else if (process.platform === 'win32') {
     const settings = app.getLoginItemSettings(windowsLoginOptions());
-    if (settings.launchItems?.some(item=>item.name===LOGIN_ID && item.enabled)) setLoginEnabled(true);
+    if (settings.launchItems?.some(item => item.name === LOGIN_ID && item.enabled)) setLoginEnabled(true);
   }
 }
 module.exports = { isLoginEnabled, setLoginEnabled, refreshLoginEntry };

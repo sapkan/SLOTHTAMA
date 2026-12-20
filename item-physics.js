@@ -3,7 +3,7 @@
 
   const GRAVITY = 650; // CSS px/s²
   const MAX_SPEED = 420;
-  const FRICTION = .48;
+  const FRICTION = 0.48;
   const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
   // Fixed-step accessory solver. The shop supplies the rotated bounds and the
@@ -19,8 +19,7 @@
       for (const item of descriptors) {
         const old = bodies.get(item.id);
         // Keep settled objects in place when a different item changes.
-        const body = old && old.key === item.key
-          ? old : { ...item, vx: 0, vy: 0 };
+        const body = old && old.key === item.key ? old : { ...item, vx: 0, vy: 0 };
         next.set(item.id, body);
       }
       bodies = next;

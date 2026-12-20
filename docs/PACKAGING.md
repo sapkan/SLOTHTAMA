@@ -26,6 +26,8 @@ The build hook checks that UI, updater, tray and habitat assets are present in t
 
 ## Signing and publication
 
+On the unsigned beta path, macOS uses a local ad hoc signature for Apple silicon. It provides no publisher assurance or notarization. Windows installers are unsigned. The workflow exercises the Linux AppImage, the app inside the mounted DMG and the installed Windows app against a pre-rename profile.
+
 A manual run of **Distribution candidates** builds unsigned artifacts. A version tag of the form `v1.2.3-beta.1` or `v1.2.3` must match the version in `package.json`. Tagged builds upload to an unpublished GitHub Release draft. The owner reviews the candidates and chooses when to publish the draft. Published release assets cannot be replaced by this workflow.
 
 Before a signed tag build, create GitHub environments named `distribution-signing` and `distribution-draft`. Limit them to approved release references and add required reviewers where available. Put signing credentials in the signing environment secrets. Set its variable `SLOTH_SIGN_TAGS` to `true` when all signing credentials are ready. A tagged signing run requires both sets of credentials. Temporary Apple key material lives in the runner's private temporary directory and is removed at the end of the step. [GitHub environment access controls](https://docs.github.com/actions/deployment/targeting-different-environments/managing-environments-for-deployment)

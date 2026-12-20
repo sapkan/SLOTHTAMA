@@ -71,7 +71,9 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Prepare Windows N-API binding
         if: runner.os == 'Windows'
-        run: npm rebuild get-windows --foreground-scripts
+        run: |
+          npm rebuild get-windows --foreground-scripts
+          node -e "const pkg=require('node:path').resolve('node_modules/get-windows/package.json');const addon=require(require('@mapbox/node-pre-gyp').find(pkg));require('node:assert/strict').equal(typeof addon.getOpenWindows,'function')"
       - name: Check source tests
         run: npm test
       - name: Prepare immutable public configuration
@@ -128,25 +130,30 @@ jobs:
           test -d "$app"
           lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/Slothy"
           lipo -verify_arch x86_64 arm64 "$app/Contents/Resources/app.asar.unpacked/node_modules/get-windows/main"
+          codesign --verify --deep --strict "$app"
           if [ "$SLOTH_SIGN_RELEASE" = 1 ]; then
-            codesign --verify --deep --strict "$app"
             xcrun stapler validate "$app"
             spctl --assess --type execute "$app"
           fi
+          mount="$RUNNER_TEMP/slothy-volume"
+          hdiutil attach dist/Slothy-*.dmg -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          node tools/qa/packaged.cjs "$mount/Slothy.app/Contents/MacOS/Slothy"
+      - name: Install and launch the Windows candidate
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = (Get-ChildItem dist/Slothy-*.exe -File | Select-Object -First 1).FullName
+          $destination = Join-Path $env:RUNNER_TEMP 'SlothyTest'
+          $setup = Start-Process -FilePath $installer -ArgumentList "/S /D=$destination" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Installer exited with $($setup.ExitCode)" }
+          node tools/qa/packaged.cjs (Join-Path $destination 'Slothy.exe')
       - name: Launch packaged Linux app in an isolated X11 session
         if: runner.os == 'Linux'
         run: |
           image=$(find dist -maxdepth 1 -name 'Slothy-*.AppImage' -print -quit)
           test -n "$image"
-          export XDG_CONFIG_HOME="$RUNNER_TEMP/slothy-config"
-          export APPIMAGE_EXTRACT_AND_RUN=1
-          mkdir -p "$XDG_CONFIG_HOME"
-          exit_code=0
-          xvfb-run -a timeout 16s "./$image" --no-sandbox --disable-gpu > "$RUNNER_TEMP/app.log" 2>&1 || exit_code=$?
-          if [ "$exit_code" != 124 ] || [ -z "$(find "$XDG_CONFIG_HOME" -name sloth-save.json -print -quit)" ]; then
-            cat "$RUNNER_TEMP/app.log"
-            exit 1
-          fi
+          xvfb-run -a timeout 120s node tools/qa/packaged.cjs "$image"
       - uses: actions/upload-artifact@v7
         with:
           name: distribution-${{ matrix.platform }}

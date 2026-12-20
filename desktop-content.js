@@ -5,16 +5,27 @@ const TRIAL_MS = 120000;
 
 // Only main can activate content. The renderer supplies an optional pose
 // checkpoint when it is ready to give up the current view.
-function createContentSession({store, beforeSwitch, reload, windows, notify,
-  readyTimeout = READY_TIMEOUT_MS, trialTime = TRIAL_MS}) {
-  let available, expires = Infinity, trial, timer, message = '';
+function createContentSession({
+  store,
+  beforeSwitch,
+  reload,
+  windows,
+  notify,
+  readyTimeout = READY_TIMEOUT_MS,
+  trialTime = TRIAL_MS,
+}) {
+  let available,
+    expires = Infinity,
+    trial,
+    timer,
+    message = '';
 
   function publish() {
     notify(status());
   }
 
   function status() {
-    return {available:Date.now()<expires ? available : undefined, testing:Boolean(trial), message};
+    return { available: Date.now() < expires ? available : undefined, testing: Boolean(trial), message };
   }
 
   function offer(version, metadata = {}) {
@@ -32,7 +43,7 @@ function createContentSession({store, beforeSwitch, reload, windows, notify,
 
   function rollback(reason) {
     if (!trial) return false;
-    const {checkpoint} = trial;
+    const { checkpoint } = trial;
     trial = available = undefined;
     cancelTimer();
     message = reason;
@@ -41,21 +52,24 @@ function createContentSession({store, beforeSwitch, reload, windows, notify,
     } catch {
       message += ' Reopen the app if recovery needs another attempt.';
     }
-    reload(checkpoint, {fallback: true});
+    reload(checkpoint, { fallback: true });
     publish();
     return true;
   }
 
   function apply(version, checkpoint) {
-    if (!available || version !== available || trial || Date.now()>=expires) return false;
+    if (!available || version !== available || trial || Date.now() >= expires) return false;
     // A save failure leaves both overlays and the active bundle as they were.
     beforeSwitch(version);
     store.activate(version);
-    trial = {version, checkpoint, ready: new Set()};
+    trial = { version, checkpoint, ready: new Set() };
     available = undefined;
     message = 'Checking the new content…';
     cancelTimer();
-    timer = setTimeout(() => rollback('The content update took too long to start. The previous version was restored.'), readyTimeout);
+    timer = setTimeout(
+      () => rollback('The content update took too long to start. The previous version was restored.'),
+      readyTimeout
+    );
     timer.unref?.();
     publish();
     try {
@@ -80,7 +94,10 @@ function createContentSession({store, beforeSwitch, reload, windows, notify,
       if (trial.observing) {
         cancelTimer();
         trial.observing = false;
-        timer = setTimeout(() => rollback('A display did not restart. The previous content was restored.'), readyTimeout);
+        timer = setTimeout(
+          () => rollback('A display did not restart. The previous content was restored.'),
+          readyTimeout
+        );
         timer.unref?.();
       }
       return;
@@ -110,19 +127,25 @@ function createContentSession({store, beforeSwitch, reload, windows, notify,
   }
 
   return {
-    offer, apply, ready, reconcile,
+    offer,
+    apply,
+    ready,
+    reconcile,
     invalidate() {
-      available=undefined;
+      available = undefined;
       if (trial) return rollback('The release was withdrawn. The previous content was restored.');
-      message='';
+      message = '';
       publish();
     },
     failed(version) {
-      return version === trial?.version && rollback('The content update crashed. The previous version was restored.');
+      return (
+        version === trial?.version &&
+        rollback('The content update crashed. The previous version was restored.')
+      );
     },
     status,
     close: cancelTimer,
   };
 }
 
-module.exports = {createContentSession};
+module.exports = { createContentSession };

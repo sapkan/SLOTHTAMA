@@ -29,7 +29,10 @@ test('only usable manifest entries produce clip paths and stride speed', () => {
 
 test('perimeter connects around an offset work area and placed branches project locally', () => {
   const sides = perimeter({ x: 10, y: 24, width: 400, height: 300 });
-  assert.deepEqual(sides.map(item => item.kind), ['floor', 'wall', 'ceiling', 'wall']);
+  assert.deepEqual(
+    sides.map(item => item.kind),
+    ['floor', 'wall', 'ceiling', 'wall']
+  );
   for (let index = 0; index < sides.length; index++) {
     const current = sides[index];
     assert.deepEqual(current.point(current.length), sides[(index + 1) % sides.length].start);
@@ -45,7 +48,21 @@ test('perimeter connects around an offset work area and placed branches project 
 
 function contextWith(overrides) {
   const context = vm.createContext(overrides);
-  for (const name of ['config.js', 'behavior.js', 'clips.js', 'surfaces.js', 'physics.js', 'pose.js', 'patrol.js', 'study-rig.js', 'coat.js', 'portrait.js', 'study-art.js', 'desktop-rig.js', 'pet.js']) {
+  for (const name of [
+    'config.js',
+    'behavior.js',
+    'clips.js',
+    'surfaces.js',
+    'physics.js',
+    'pose.js',
+    'patrol.js',
+    'study-rig.js',
+    'coat.js',
+    'portrait.js',
+    'study-art.js',
+    'desktop-rig.js',
+    'pet.js',
+  ]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, name), 'utf8'), context);
   }
   return context;
@@ -54,13 +71,17 @@ function contextWith(overrides) {
 test('distance drives gait frames and a pending seek retains the last usable frame', () => {
   const video = { readyState: 2, currentTime: 0, pause() {}, addEventListener() {} };
   const cache = { getContext: () => ({ clearRect() {}, drawImage() {} }) };
-  const context = contextWith({ document: { createElement: tag => tag === 'video' ? video : cache } });
+  const context = contextWith({ document: { createElement: tag => (tag === 'video' ? video : cache) } });
   const player = context.SlothClips.createPlayer({ walk });
-  const compositor = { drawImage(source) { assert.equal(source, cache); } };
+  const compositor = {
+    drawImage(source) {
+      assert.equal(source, cache);
+    },
+  };
   player.select('walk');
   assert.equal(video.src, 'app/assets/sloth/walk.webm');
   assert.equal(player.draw(compositor, { x: 0, y: 0, width: 128, height: 128 }, 8), true);
-  assert.equal(video.currentTime, .5);
+  assert.equal(video.currentTime, 0.5);
   video.readyState = 1;
   video.seeking = true;
   assert.equal(player.draw(compositor, { x: 0, y: 0, width: 128, height: 128 }, 12), true);
@@ -79,30 +100,45 @@ test('brain mounts procedural art, pets once, climbs a placed branch, then drops
   const timers = new Map();
   const listeners = new Map();
   const windowListeners = new Map();
-  const ctx = new Proxy({}, {
-    get(target, name) {
-      if (name === 'createLinearGradient' || name === 'createRadialGradient') return () => ({ addColorStop() {} });
-      return target[name] ?? (() => {});
-    },
-  });
+  const ctx = new Proxy(
+    {},
+    {
+      get(target, name) {
+        if (name === 'createLinearGradient' || name === 'createRadialGradient')
+          return () => ({ addColorStop() {} });
+        return target[name] ?? (() => {});
+      },
+    }
+  );
   const canvas = {
     style: {},
     dataset: {},
     getContext: () => ctx,
     addEventListener: (name, callback) => listeners.set(name, callback),
-    removeEventListener: (name) => listeners.delete(name),
-    hasPointerCapture: (id) => pointerId === id,
-    setPointerCapture: (id) => { pointerId = id; },
-    releasePointerCapture: () => { pointerId = undefined; },
+    removeEventListener: name => listeners.delete(name),
+    hasPointerCapture: id => pointerId === id,
+    setPointerCapture: id => {
+      pointerId = id;
+    },
+    releasePointerCapture: () => {
+      pointerId = undefined;
+    },
   };
   const context = contextWith({
     window: {
-      innerWidth: 420, innerHeight: 350, devicePixelRatio: 2,
+      innerWidth: 420,
+      innerHeight: 350,
+      devicePixelRatio: 2,
       addEventListener: (name, callback) => windowListeners.set(name, callback),
-      removeEventListener: (name) => windowListeners.delete(name),
+      removeEventListener: name => windowListeners.delete(name),
     },
-    innerWidth: 420, innerHeight: 350,
-    OffscreenCanvas: class { getContext() { return ctx; } },
+    innerWidth: 420,
+    innerHeight: 350,
+    OffscreenCanvas: class {
+      getContext() {
+        return ctx;
+      }
+    },
     performance: { now: () => now },
     setTimeout: (callback, delay) => {
       timers.set(++timerId, { callback, time: now + delay });
@@ -110,7 +146,7 @@ test('brain mounts procedural art, pets once, climbs a placed branch, then drops
     },
     clearTimeout: id => timers.delete(id),
   });
-  const advance = (ms) => {
+  const advance = ms => {
     const target = now + ms;
     while (true) {
       const [id, entry] = [...timers].sort((a, b) => a[1].time - b[1].time)[0] || [];
@@ -121,15 +157,28 @@ test('brain mounts procedural art, pets once, climbs a placed branch, then drops
     }
     now = target;
   };
-  const pointer = (type, x, y) => listeners.get(type)({
-    type, button: 0, pointerId: 1, clientX: x, clientY: y,
-  });
+  const pointer = (type, x, y) =>
+    listeners.get(type)({
+      type,
+      button: 0,
+      pointerId: 1,
+      clientX: x,
+      clientY: y,
+    });
 
   const brain = context.SlothBrain.createBrain({
-    canvas, clips: {}, getPlacedSurfaces: () => branches,
-    setRect: next => { rect = next; },
-    setCapture: next => { captured = next; },
-    onPet: () => { petCount++; },
+    canvas,
+    clips: {},
+    getPlacedSurfaces: () => branches,
+    setRect: next => {
+      rect = next;
+    },
+    setCapture: next => {
+      captured = next;
+    },
+    onPet: () => {
+      petCount++;
+    },
   });
   brain.setLayout({ active: true, scaleFactor: 1, area: { x: 0, y: 20, width: 400, height: 300 } });
   advance(80);

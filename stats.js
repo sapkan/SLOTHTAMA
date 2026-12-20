@@ -8,19 +8,19 @@
   const WEARABLE_SLOTS = ['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura', 'outfit'];
 
   function validSetting(key, value) {
-    if (key === 'personality') return typeof value === 'string' && Object.hasOwn(presets,value);
+    if (key === 'personality') return typeof value === 'string' && Object.hasOwn(presets, value);
     if (key === 'weather') return weatherOptions.includes(value);
-    return ['sound','weekly','baby'].includes(key) && typeof value === 'boolean';
+    return ['sound', 'weekly', 'baby'].includes(key) && typeof value === 'boolean';
   }
 
   function initialSave(now, raw) {
-    const dna=economy.profile(now,raw?.dna);
+    const dna = economy.profile(now, raw?.dna);
     return {
       version: 1,
       updatedAt: now,
       dna,
       economy: economy.ledger(raw?.economy),
-      wellness: wellness.normalize(raw?.wellness,raw?.updatedAt),
+      wellness: wellness.normalize(raw?.wellness, raw?.updatedAt),
       dye: 'Original',
       stats: {
         energy: config.START_ENERGY,
@@ -63,36 +63,38 @@
     return result;
   }
 
-  function normalizeSave(raw, now, items = [], {keepUnavailable = false} = {}) {
+  function normalizeSave(raw, now, items = [], { keepUnavailable = false } = {}) {
     if (raw?.version !== 1) {
-      const save=initialSave(now);
-      save.preferences=save.dna.quirks;
+      const save = initialSave(now);
+      save.preferences = save.dna.quirks;
       return save;
     }
     const save = { ...raw, ...initialSave(now, raw) };
 
-    if (wellness.colors.some(c=>c.name===raw.dye && c.unlock<=save.wellness.bond)) save.dye=raw.dye;
-    save.preferences=save.dna.quirks;
+    if (wellness.colors.some(c => c.name === raw.dye && c.unlock <= save.wellness.bond)) save.dye = raw.dye;
+    save.preferences = save.dna.quirks;
     if (Number.isFinite(raw.updatedAt) && raw.updatedAt >= 0) save.updatedAt = raw.updatedAt;
     for (const key of ['energy', 'hunger', 'affection']) {
       save.stats[key] = percentage(raw.stats?.[key], save.stats[key]);
     }
     if (Number.isInteger(raw.preferences) && raw.preferences >= 0 && raw.preferences < 16) {
       save.preferences = raw.preferences;
-      if (!raw.dna?.generatorVersion) save.dna.quirks=raw.preferences;
+      if (!raw.dna?.generatorVersion) save.dna.quirks = raw.preferences;
     }
     for (const key of Object.keys(defaultSettings)) {
-      if (validSetting(key,raw.settings?.[key])) save.settings[key] = raw.settings[key];
+      if (validSetting(key, raw.settings?.[key])) save.settings[key] = raw.settings[key];
     }
     save.stats.coins = count(raw.stats?.coins, save.stats.coins);
     const catalog = knownItems(items);
     // Installed content can roll back while the save still contains
     // inventory from a newer catalog. Keep those IDs out of the UI
     // until the content that paints them is available again.
-    const unavailable = id => keepUnavailable && typeof id === 'string' &&
-      /^[a-z0-9][a-z0-9_-]{0,79}$/.test(id) && !catalog.has(id);
+    const unavailable = id =>
+      keepUnavailable && typeof id === 'string' && /^[a-z0-9][a-z0-9_-]{0,79}$/.test(id) && !catalog.has(id);
     save.inventory = Object.fromEntries(
-      Object.entries(raw.inventory || {}).filter(([itemId, quantity]) => (catalog.has(itemId) || unavailable(itemId)) && count(quantity) > 0)
+      Object.entries(raw.inventory || {}).filter(
+        ([itemId, quantity]) => (catalog.has(itemId) || unavailable(itemId)) && count(quantity) > 0
+      )
     );
     for (const slot of WEARABLE_SLOTS) {
       const itemId = raw.equipped?.[slot];
@@ -101,9 +103,17 @@
 
     const ids = new Set();
     for (const item of Array.isArray(raw.placed) ? raw.placed : []) {
-      if (!item || typeof item.id !== 'string' || !item.id || ids.has(item.id) ||
-          (!catalog.has(item.itemId) && !unavailable(item.itemId)) || catalog.get(item.itemId)?.slot ||
-          !validFraction(item.x) || !validFraction(item.y)) continue;
+      if (
+        !item ||
+        typeof item.id !== 'string' ||
+        !item.id ||
+        ids.has(item.id) ||
+        (!catalog.has(item.itemId) && !unavailable(item.itemId)) ||
+        catalog.get(item.itemId)?.slot ||
+        !validFraction(item.x) ||
+        !validFraction(item.y)
+      )
+        continue;
       ids.add(item.id);
       save.placed.push(placement(item.id, item.itemId, item));
     }
@@ -130,11 +140,16 @@
     const start = Math.max(save.updatedAt, now - config.OFFLINE_CAP_MS);
     const hours = (now - start) / HOUR_MS;
     economy.rollover(next, now);
-    wellness.advance(next.wellness,now);
+    wellness.advance(next.wellness, now);
     next.updatedAt = now;
-    next.stats.energy = percentage(Math.max(Math.min(25,save.stats.energy),save.stats.energy - hours * config.ENERGY_PER_HOUR));
+    next.stats.energy = percentage(
+      Math.max(Math.min(25, save.stats.energy), save.stats.energy - hours * config.ENERGY_PER_HOUR)
+    );
     const appetite = presets[next.settings.personality].appetite;
-    next.stats.hunger = Math.min(config.GRAZE_AT,save.stats.hunger + hours * config.HUNGER_PER_HOUR * (.75 + .5 * appetite));
+    next.stats.hunger = Math.min(
+      config.GRAZE_AT,
+      save.stats.hunger + hours * config.HUNGER_PER_HOUR * (0.75 + 0.5 * appetite)
+    );
     return next;
   }
 
@@ -154,7 +169,10 @@
     const previous = Object.hasOwn(inventory, itemId) ? inventory[itemId] : 0;
     if (previous === Number.MAX_SAFE_INTEGER) throw new Error('Inventory is full for this item.');
     Object.defineProperty(inventory, itemId, {
-      value: previous + 1, enumerable: true, configurable: true, writable: true,
+      value: previous + 1,
+      enumerable: true,
+      configurable: true,
+      writable: true,
     });
   }
 
@@ -175,14 +193,14 @@
     const next = copySave(save);
     switch (action?.type) {
       case 'tend':
-        wellness.tend(next.wellness,action.tool,next.updatedAt);
-        next.stats.affection=percentage(next.stats.affection+2);
+        wellness.tend(next.wellness, action.tool, next.updatedAt);
+        next.stats.affection = percentage(next.stats.affection + 2);
         economy.care(next);
         return next;
       case 'dye': {
-        const shade=wellness.colors.find(c=>c.name===action.color);
-        if (!shade || shade.unlock>next.wellness.bond) throw new Error('This fabric color is locked.');
-        next.dye=shade.name;
+        const shade = wellness.colors.find(c => c.name === action.color);
+        if (!shade || shade.unlock > next.wellness.bond) throw new Error('This fabric color is locked.');
+        next.dye = shade.name;
         return next;
       }
       case 'rebirth':
@@ -192,24 +210,28 @@
         if (action.slothId !== undefined && action.slothId !== next.dna.slothId) {
           throw Error('Open the sloth whose notes you were editing.');
         }
-        if (typeof action.text!=='string' || action.text.length>3000) throw Error('Notes can have up to 3,000 characters.');
-        next.notes=action.text;
+        if (typeof action.text !== 'string' || action.text.length > 3000)
+          throw Error('Notes can have up to 3,000 characters.');
+        next.notes = action.text;
         return next;
       case 'rename':
-        if (typeof action.name!=='string' || !action.name.trim() || action.name.trim().length>36) {
+        if (typeof action.name !== 'string' || !action.name.trim() || action.name.trim().length > 36) {
           throw Error('Choose a name from 1 to 36 characters.');
         }
-        next.dna.name=action.name.trim();
+        next.dna.name = action.name.trim();
         return next;
       case 'sanctuary-restore': {
-        const archive=Array.isArray(next.sanctuary) ? next.sanctuary : [];
-        const index=archive.findIndex(entry=>entry.dna?.slothId===action.id);
-        if(index<0 || action.confirmed!==true) throw Error('Choose a sloth from the Sanctuary.');
-        const current={...next};
+        const archive = Array.isArray(next.sanctuary) ? next.sanctuary : [];
+        const index = archive.findIndex(entry => entry.dna?.slothId === action.id);
+        if (index < 0 || action.confirmed !== true) throw Error('Choose a sloth from the Sanctuary.');
+        const current = { ...next };
         delete current.sanctuary;
-        const restored=normalizeSave(archive[index],next.updatedAt,items,options);
-        return {...restored,updatedAt:next.updatedAt,
-          sanctuary:[...archive.filter((_,i)=>i!==index),current]};
+        const restored = normalizeSave(archive[index], next.updatedAt, items, options);
+        return {
+          ...restored,
+          updatedAt: next.updatedAt,
+          sanctuary: [...archive.filter((_, i) => i !== index), current],
+        };
       }
       case 'nap':
         next.stats.energy = percentage(next.stats.energy + 10);
@@ -218,23 +240,28 @@
       case 'groom':
       case 'pet':
         next.stats.affection = percentage(next.stats.affection + config.PET_AFFECTION);
-        if (action.type==='groom' && ['brush','cloth'].includes(next.wellness.moment)) {
-          wellness.tend(next.wellness,next.wellness.moment,next.updatedAt);
+        if (action.type === 'groom' && ['brush', 'cloth'].includes(next.wellness.moment)) {
+          wellness.tend(next.wellness, next.wellness.moment, next.updatedAt);
           economy.care(next);
         } else spendTime(next);
         return next;
       case 'drives':
-        if (![action.energy,action.affection].every(validFraction)) throw new Error('Check the sloth drives.');
-        next.stats.energy = action.energy*100;
-        next.stats.affection = action.affection*100;
+        if (![action.energy, action.affection].every(validFraction))
+          throw new Error('Check the sloth drives.');
+        next.stats.energy = action.energy * 100;
+        next.stats.affection = action.affection * 100;
         return next;
       case 'settings': {
         const patch = action.settings;
-        if (!patch || typeof patch !== 'object' || Array.isArray(patch) ||
-            !Object.entries(patch).every(([key,value]) => validSetting(key,value))) {
+        if (
+          !patch ||
+          typeof patch !== 'object' ||
+          Array.isArray(patch) ||
+          !Object.entries(patch).every(([key, value]) => validSetting(key, value))
+        ) {
           throw new Error('Check the sloth settings.');
         }
-        Object.assign(next.settings,patch);
+        Object.assign(next.settings, patch);
         return next;
       }
       case 'tick':
@@ -251,7 +278,11 @@
         if (!item || !Number.isSafeInteger(item.price) || item.price < 0) {
           throw new Error('This item is unavailable.');
         }
-        if (item.slot && item.price===0 && (next.inventory[item.id] || next.equipped[item.slot]===item.id)) {
+        if (
+          item.slot &&
+          item.price === 0 &&
+          (next.inventory[item.id] || next.equipped[item.slot] === item.id)
+        ) {
           throw new Error('This gift is already in your collection.');
         }
         if (next.stats.coins < item.price) throw new Error('You need more coins for this item.');
@@ -296,7 +327,8 @@
         if (typeof id !== 'string' || !id || next.placed.some(item => item.id === id)) {
           throw new Error('Could not create a unique placement.');
         }
-        const index = Number.isSafeInteger(action.index) && action.index >= 0 ? action.index : next.placed.length;
+        const index =
+          Number.isSafeInteger(action.index) && action.index >= 0 ? action.index : next.placed.length;
         next.placed.splice(index, 0, placement(id, item.id, action));
         return next;
       }

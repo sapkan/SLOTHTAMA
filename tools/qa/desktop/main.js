@@ -4,157 +4,204 @@ const os = require('node:os');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { setTimeout: delay } = require('node:timers/promises');
-const failures=[];
-const project=process.env.PET_PROJECT || path.resolve(__dirname,'../../..');
+const failures = [];
+const project = process.env.PET_PROJECT || path.resolve(__dirname, '../../..');
 app.setAppPath(project);
 app.on('browser-window-created', (_event, win) => {
-  win.webContents.on('console-message', event => { if(event.level==='error')failures.push(event.message); console.log('renderer:',event.message); });
+  win.webContents.on('console-message', event => {
+    if (event.level === 'error') failures.push(event.message);
+    console.log('renderer:', event.message);
+  });
 });
-const mockHome=fs.mkdtempSync(path.join(os.tmpdir(),'sloth-electron-qa-'));
-app.setPath('userData',mockHome);
-process.on('exit',()=>fs.rmSync(mockHome,{force:true,recursive:true}));
-const saveFile=mockHome+"/sloth-save.json";
-const initTime=Date.now()-2*3600000;
-fs.writeFileSync(saveFile,JSON.stringify({version:1,updatedAt:initTime,wellness:{leaves:3},stats:{energy:95,hunger:20,affection:0,coins:305}}));
-require(project+"/save").openSave(saveFile,{now:initTime});
-const backupPath=path.join(mockHome,'exported.sloth');
-dialog.showSaveDialog=async()=>({canceled:false,filePath:backupPath});
-dialog.showOpenDialog=async()=>({canceled:false,filePaths:[backupPath]});
-dialog.showMessageBox=async()=>({response:1});
+const mockHome = fs.mkdtempSync(path.join(os.tmpdir(), 'sloth-electron-qa-'));
+app.setPath('userData', mockHome);
+process.on('exit', () => fs.rmSync(mockHome, { force: true, recursive: true }));
+const saveFile = mockHome + '/sloth-save.json';
+const initTime = Date.now() - 2 * 3600000;
+fs.writeFileSync(
+  saveFile,
+  JSON.stringify({
+    version: 1,
+    updatedAt: initTime,
+    wellness: { leaves: 3 },
+    stats: { energy: 95, hunger: 20, affection: 0, coins: 305 },
+  })
+);
+require(project + '/save').openSave(saveFile, { now: initTime });
+const backupPath = path.join(mockHome, 'exported.sloth');
+dialog.showSaveDialog = async () => ({ canceled: false, filePath: backupPath });
+dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [backupPath] });
+dialog.showMessageBox = async () => ({ response: 1 });
 let trayMenu;
-const buildMenu=Menu.buildFromTemplate;
-Menu.buildFromTemplate=function(template) {
-  const menu=buildMenu.call(this,template);
-  if(menu.items.some(item=>item.label==='Show sloth')) trayMenu=menu;
+const buildMenu = Menu.buildFromTemplate;
+Menu.buildFromTemplate = function (template) {
+  const menu = buildMenu.call(this, template);
+  if (menu.items.some(item => item.label === 'Show sloth')) trayMenu = menu;
   return menu;
 };
-require(project+'/main.js');
+require(project + '/main.js');
 
-async function until(check, ms=12500) {
-  for (let end=Date.now()+ms;Date.now()<end;) {
-    const result=await check();
-    if(result) return result;
+async function until(check, ms = 12500) {
+  for (let end = Date.now() + ms; Date.now() < end; ) {
+    const result = await check();
+    if (result) return result;
     await delay(45);
   }
-  throw new Error('Timed out: '+check);
+  throw new Error('Timed out: ' + check);
 }
-const upgraded=fs.existsSync(path.join(project,'recovery-ui.js'));
-const started=performance.now();
-app.whenReady().then(async()=>{
- const win=await until(()=>BrowserWindow.getAllWindows().find(w=>w.isVisible()));
- const run=code=>win.webContents.executeJavaScript(code);
- await until(()=>run('!!document.querySelector(".care-view canvas")'));
- console.log('startup_ms',Math.round(performance.now()-started));
- await run(`window.frameSamples=[];
+const upgraded = fs.existsSync(path.join(project, 'recovery-ui.js'));
+const started = performance.now();
+app
+  .whenReady()
+  .then(async () => {
+    const win = await until(() => BrowserWindow.getAllWindows().find(w => w.isVisible()));
+    const run = code => win.webContents.executeJavaScript(code);
+    await until(() => run('!!document.querySelector(".care-view canvas")'));
+    console.log('startup_ms', Math.round(performance.now() - started));
+    await run(`window.frameSamples=[];
   const canvas=document.querySelector("body > canvas");
   const original=CanvasRenderingContext2D.prototype.clearRect;
   CanvasRenderingContext2D.prototype.clearRect=function(...args) {
     if(this.canvas===canvas && frameSamples.length<180) frameSamples.push(performance.now());
     return original.apply(this,args);
   }; void 0;`);
- await delay(4200);
- const samples=await run('frameSamples');
- const gaps=samples.slice(1).map((t,i)=>t-samples[i]).filter(t=>t>4).sort((a,b)=>a-b);
- console.log('frames',gaps.length+1,'fps',1000/gaps[Math.floor(gaps.length/2)],'p95_ms',gaps[Math.floor(gaps.length*.95)]);
- if(upgraded) {
-   await run('document.querySelector("#pet-launcher").click()');
-   await until(()=>run('document.querySelector("#pet-panel").classList.contains("open")'));
-   const click=selector=>run('document.querySelector('+JSON.stringify(selector)+').click()');
-   const snapshot=()=>run('petHost.getData().then(data=>data.save)');
-   const initial=await snapshot();
-   assert.equal(initial.wellness.moment,'brush');
-   await click('.care-brush');
-   await click('.care-view');
-   await until(async()=>(await snapshot()).wellness.moment===null);
-   assert.equal((await snapshot()).wellness.bond,1);
-   assert.equal((await snapshot()).stats.coins,initial.stats.coins+15);
-   await until(()=>run('document.querySelector(".care-brush small").textContent==="For fun"'));
-   await click('.care-brush');
-   await click('.care-view');
-   await until(()=>run('document.querySelector(".care-thought").textContent.includes("relaxes under the brush")'));
-   assert.equal((await snapshot()).wellness.bond,1);
-   await click('.care-actions button');
-   await until(()=>run('document.querySelector(".care-thought").textContent.includes(document.querySelector(".care-name").textContent) && !document.querySelector(".care-thought").textContent.includes("under the brush")'));
-   await click('.care-progress summary');
-   assert.equal(await run('document.querySelector(".care-progress").open'),true);
-   await click('#boutique-tab');
-   await click('.bt-fast');
-   const preview='[aria-label="Preview Harbor tee"]';
-   await click(preview);
-   await until(()=>run('!!document.querySelector(".bt-preview .fitting")'));
-   await click('[aria-label="Collect free Harbor tee"]');
-   await until(()=>run('!!document.querySelector(\'[aria-label="Equip Harbor tee"]\')'));
-   await click('[aria-label="Equip Harbor tee"]');
-   await until(async()=>(await snapshot()).equipped.outfit==='harbor');
-   await click('[aria-label="Ocean dye"]');
-   await until(async()=>(await snapshot()).dye==='Ocean');
-   await click('[aria-label="Buy Clover checks for 125 coins"]');
-   await until(()=>run('!!document.querySelector(\'[aria-label="Equip Clover checks"]\')'));
-   await click('[aria-label="Equip Clover checks"]');
-   await until(async()=>(await snapshot()).equipped.outfit==='clover');
-   const dressed=await snapshot();
-   assert.equal(dressed.stats.coins,initial.stats.coins+15-125);
-   assert.equal(dressed.inventory.harbor,1);
-   console.log('single-tap care, pet feedback, free gift, try-on, dye and outfit swap verified');
-   await run('document.querySelector("#dna-tab").click(); document.querySelector(".recovery-code").open=true');
-   await until(()=>run('document.querySelector(".recovery-code code").textContent.length>20'));
-   const before=await run('petHost.getData().then(d=>d.save.dna)');
-   await run(`const form=document.querySelector(".rename-sloth");form.querySelector("input").value="Almond";form.requestSubmit();`);
-   await until(()=>run('document.querySelector(".sloth-name").textContent==="Almond"'));
-   const after=await run('petHost.getData().then(d=>d.save.dna)');
-   assert.equal(before.slothId,after.slothId);
-   assert.ok(fs.readdirSync(saveFile+'.journal').length>=2);
-   console.log('certificate, recovery QR, rename, and durable journal verified');
-   await click('.backup-out');
-   await until(()=>run('document.querySelector(".recovery-feedback").textContent==="Backup downloaded."'));
-   const {readBundle}=require(project+'/save');
-   assert.equal(readBundle(fs.readFileSync(backupPath,'utf8')).state.dna.name,'Almond');
-   await run('petHost.dispatch({type:"rename",name:"Juniper"})');
-   await click('.backup-in');
-   await until(()=>run('document.querySelector(".recovery-feedback").textContent==="Your sloth is ready."'));
-   assert.equal((await snapshot()).dna.name,'Almond');
-   console.log('backup exported and restored through Electron IPC');
-   await run('window.cursorUpdates=0; petHost.onCursor(()=>window.cursorUpdates++); void 0;');
-   await delay(120);
-   const updates=await run('window.cursorUpdates');
-   win.close();
-   await until(()=>!win.isVisible());
-   assert.equal(await run('petHost.dispatch({type:"pet"}).then(result=>result.ok)'),false);
-   trayMenu.items.find(item=>item.label==='Show sloth').click();
-   await until(()=>win.isVisible());
-   await until(()=>run('window.cursorUpdates > '+updates));
-   console.log('close-to-tray and stationary-cursor tracking after reopening verified');
-   const loaded=new Promise(resolve=>win.webContents.once('did-finish-load',resolve));
-   win.webContents.forcefullyCrashRenderer();
-   await Promise.race([loaded,delay(7000).then(()=>{throw Error('Renderer did not recover');})]);
-   await until(()=>run('!!document.querySelector(".care-view canvas")'));
-   assert.equal(await run('petHost.getData().then(d=>d.save.dna.name)'),'Almond');
-   const restored=await snapshot();
-   assert.equal(restored.wellness.bond,1);
-   assert.equal(restored.wellness.moment,null);
-   assert.equal(restored.dye,'Ocean');
-   assert.deepEqual(restored.equipped,dressed.equipped);
-   assert.deepEqual(restored.inventory,dressed.inventory);
-   console.log('forced renderer crash recovered the renamed sloth, care and wardrobe');
- }
- const hours=Number(process.env.SLOTH_SOAK_HOURS || 0);
- if(hours>0) {
-   const baseline=await run('performance.memory.usedJSHeapSize');
-   const until=Date.now()+hours*3600000;
-   let peak=baseline;
-   while(Date.now()<until) {
-     // Exercise the dock with saves in progress and check that JS heap
-     // remains bounded after GC cycles during a long session.
-     await run('document.querySelector("#pet-launcher").click()');
-     const state=await run('petHost.getData().then(data=>data.save.dna.slothId)');
-     assert.match(state,/^[a-f0-9-]{36}$/);
-     const bytes=await run('performance.memory.usedJSHeapSize');
-     peak=Math.max(bytes,peak);
-     console.log('heap_bytes',bytes,'peak',peak);
-     await delay(Math.min(30000,Math.max(0,until-Date.now())));
-   }
-   assert.ok(peak-baseline<96*1024*1024,'Heap grew more than 96 MiB');
- }
- assert.deepEqual(failures,[]);
- app.quit();
-}).catch(e=>{console.error(e);app.exit(1)});
+    await delay(4200);
+    const samples = await run('frameSamples');
+    const gaps = samples
+      .slice(1)
+      .map((t, i) => t - samples[i])
+      .filter(t => t > 4)
+      .sort((a, b) => a - b);
+    console.log(
+      'frames',
+      gaps.length + 1,
+      'fps',
+      1000 / gaps[Math.floor(gaps.length / 2)],
+      'p95_ms',
+      gaps[Math.floor(gaps.length * 0.95)]
+    );
+    if (upgraded) {
+      await run('document.querySelector("#pet-launcher").click()');
+      await until(() => run('document.querySelector("#pet-panel").classList.contains("open")'));
+      const click = selector => run('document.querySelector(' + JSON.stringify(selector) + ').click()');
+      const snapshot = () => run('petHost.getData().then(data=>data.save)');
+      const initial = await snapshot();
+      assert.equal(initial.wellness.moment, 'brush');
+      await click('.care-brush');
+      await click('.care-view');
+      await until(async () => (await snapshot()).wellness.moment === null);
+      assert.equal((await snapshot()).wellness.bond, 1);
+      assert.equal((await snapshot()).stats.coins, initial.stats.coins + 15);
+      await until(() => run('document.querySelector(".care-brush small").textContent==="For fun"'));
+      await click('.care-brush');
+      await click('.care-view');
+      await until(() =>
+        run('document.querySelector(".care-thought").textContent.includes("relaxes under the brush")')
+      );
+      assert.equal((await snapshot()).wellness.bond, 1);
+      await click('.care-actions button');
+      await until(() =>
+        run(
+          'document.querySelector(".care-thought").textContent.includes(document.querySelector(".care-name").textContent) && !document.querySelector(".care-thought").textContent.includes("under the brush")'
+        )
+      );
+      await click('.care-progress summary');
+      assert.equal(await run('document.querySelector(".care-progress").open'), true);
+      await click('#boutique-tab');
+      await click('.bt-fast');
+      const preview = '[aria-label="Preview Harbor tee"]';
+      await click(preview);
+      await until(() => run('!!document.querySelector(".bt-preview .fitting")'));
+      await click('[aria-label="Collect free Harbor tee"]');
+      await until(() => run('!!document.querySelector(\'[aria-label="Equip Harbor tee"]\')'));
+      await click('[aria-label="Equip Harbor tee"]');
+      await until(async () => (await snapshot()).equipped.outfit === 'harbor');
+      await click('[aria-label="Ocean dye"]');
+      await until(async () => (await snapshot()).dye === 'Ocean');
+      await click('[aria-label="Buy Clover checks for 125 coins"]');
+      await until(() => run('!!document.querySelector(\'[aria-label="Equip Clover checks"]\')'));
+      await click('[aria-label="Equip Clover checks"]');
+      await until(async () => (await snapshot()).equipped.outfit === 'clover');
+      const dressed = await snapshot();
+      assert.equal(dressed.stats.coins, initial.stats.coins + 15 - 125);
+      assert.equal(dressed.inventory.harbor, 1);
+      console.log('single-tap care, pet feedback, free gift, try-on, dye and outfit swap verified');
+      await run(
+        'document.querySelector("#dna-tab").click(); document.querySelector(".recovery-code").open=true'
+      );
+      await until(() => run('document.querySelector(".recovery-code code").textContent.length>20'));
+      const before = await run('petHost.getData().then(d=>d.save.dna)');
+      await run(
+        `const form=document.querySelector(".rename-sloth");form.querySelector("input").value="Almond";form.requestSubmit();`
+      );
+      await until(() => run('document.querySelector(".sloth-name").textContent==="Almond"'));
+      const after = await run('petHost.getData().then(d=>d.save.dna)');
+      assert.equal(before.slothId, after.slothId);
+      assert.ok(fs.readdirSync(saveFile + '.journal').length >= 2);
+      console.log('certificate, recovery QR, rename, and durable journal verified');
+      await click('.backup-out');
+      await until(() =>
+        run('document.querySelector(".recovery-feedback").textContent==="Backup downloaded."')
+      );
+      const { readBundle } = require(project + '/save');
+      assert.equal(readBundle(fs.readFileSync(backupPath, 'utf8')).state.dna.name, 'Almond');
+      await run('petHost.dispatch({type:"rename",name:"Juniper"})');
+      await click('.backup-in');
+      await until(() =>
+        run('document.querySelector(".recovery-feedback").textContent==="Your sloth is ready."')
+      );
+      assert.equal((await snapshot()).dna.name, 'Almond');
+      console.log('backup exported and restored through Electron IPC');
+      await run('window.cursorUpdates=0; petHost.onCursor(()=>window.cursorUpdates++); void 0;');
+      await delay(120);
+      const updates = await run('window.cursorUpdates');
+      win.close();
+      await until(() => !win.isVisible());
+      assert.equal(await run('petHost.dispatch({type:"pet"}).then(result=>result.ok)'), false);
+      trayMenu.items.find(item => item.label === 'Show sloth').click();
+      await until(() => win.isVisible());
+      await until(() => run('window.cursorUpdates > ' + updates));
+      console.log('close-to-tray and stationary-cursor tracking after reopening verified');
+      const loaded = new Promise(resolve => win.webContents.once('did-finish-load', resolve));
+      win.webContents.forcefullyCrashRenderer();
+      await Promise.race([
+        loaded,
+        delay(7000).then(() => {
+          throw Error('Renderer did not recover');
+        }),
+      ]);
+      await until(() => run('!!document.querySelector(".care-view canvas")'));
+      assert.equal(await run('petHost.getData().then(d=>d.save.dna.name)'), 'Almond');
+      const restored = await snapshot();
+      assert.equal(restored.wellness.bond, 1);
+      assert.equal(restored.wellness.moment, null);
+      assert.equal(restored.dye, 'Ocean');
+      assert.deepEqual(restored.equipped, dressed.equipped);
+      assert.deepEqual(restored.inventory, dressed.inventory);
+      console.log('forced renderer crash recovered the renamed sloth, care and wardrobe');
+    }
+    const hours = Number(process.env.SLOTH_SOAK_HOURS || 0);
+    if (hours > 0) {
+      const baseline = await run('performance.memory.usedJSHeapSize');
+      const until = Date.now() + hours * 3600000;
+      let peak = baseline;
+      while (Date.now() < until) {
+        // Exercise the dock with saves in progress and check that JS heap
+        // remains bounded after GC cycles during a long session.
+        await run('document.querySelector("#pet-launcher").click()');
+        const state = await run('petHost.getData().then(data=>data.save.dna.slothId)');
+        assert.match(state, /^[a-f0-9-]{36}$/);
+        const bytes = await run('performance.memory.usedJSHeapSize');
+        peak = Math.max(bytes, peak);
+        console.log('heap_bytes', bytes, 'peak', peak);
+        await delay(Math.min(30000, Math.max(0, until - Date.now())));
+      }
+      assert.ok(peak - baseline < 96 * 1024 * 1024, 'Heap grew more than 96 MiB');
+    }
+    assert.deepEqual(failures, []);
+    app.quit();
+  })
+  .catch(e => {
+    console.error(e);
+    app.exit(1);
+  });

@@ -4,7 +4,7 @@
 
 ## Using Slothy!
 
-Slothy! is a desktop companion with local saves. In-game items and coins are features of the pet simulation and have no cash value. The app offers no payments, accounts or cloud synchronization. Your browser demo pet is separate from the desktop save.
+Slothy! is a desktop companion with local saves. Virtual items and coins are features of the pet simulation and have no cash value. The app offers no payments, accounts or cloud synchronization. Your browser demo pet is separate from the desktop save.
 
 Use the app and its optional services lawfully. Keep to a reasonable rate when submitting reports, avoid attaching information you lack the right to share, and avoid misleading or abusive submissions.
 

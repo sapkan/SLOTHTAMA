@@ -2,9 +2,9 @@
   'use strict';
 
   function create(root, dispatch) {
-    const card=document.createElement('section');
-    card.className='recovery-card';
-    card.innerHTML=`
+    const card = document.createElement('section');
+    card.className = 'recovery-card';
+    card.innerHTML = `
       <h2>Adoption Certificate</h2>
       <div class="sloth-name"></div>
       <div class="certificate-id"></div>
@@ -27,99 +27,132 @@
       <div class="backup-reminder"><span>Keep a backup of your sloth.</span><button class="remind-off">Dismiss reminders</button></div>
       <p class="recovery-feedback" role="status"></p>`;
     root.append(card);
-    const find=selector=>card.querySelector(selector);
-    const form=find('.rename-sloth');
-    const code=find('.recovery-code');
-    const info=find('.recovery-feedback');
-    const restore=find('.restore-code');
-    let save, state, busy=false, certificateFor;
-    const run=async task=>{
-      if(busy) return;
-      busy=true;
+    const find = selector => card.querySelector(selector);
+    const form = find('.rename-sloth');
+    const code = find('.recovery-code');
+    const info = find('.recovery-feedback');
+    const restore = find('.restore-code');
+    let save,
+      state,
+      busy = false,
+      certificateFor;
+    const run = async task => {
+      if (busy) return;
+      busy = true;
       try {
-        const result=await task();
-        info.textContent=result?.error || (result?.exported ? 'Backup downloaded.' :
-          result?.restored ? 'Your sloth is ready.' : result?.ok ? 'Saved.' : '');
-        if(result?.exported) {
-          localStorage.setItem('sloth-backup-at',String(Date.now()));
-          update(save,state);
+        const result = await task();
+        info.textContent =
+          result?.error ||
+          (result?.exported
+            ? 'Backup downloaded.'
+            : result?.restored
+              ? 'Your sloth is ready.'
+              : result?.ok
+                ? 'Saved.'
+                : '');
+        if (result?.exported) {
+          localStorage.setItem('sloth-backup-at', String(Date.now()));
+          update(save, state);
         }
-      } catch {info.textContent='Could not complete this step. Try again.';}
-      finally {busy=false;}
+      } catch {
+        info.textContent = 'Could not complete this step. Try again.';
+      } finally {
+        busy = false;
+      }
     };
-    form.onsubmit=event=>{
+    form.onsubmit = event => {
       event.preventDefault();
-      void run(()=>dispatch({type:'rename',name:form.querySelector('input').value}));
+      void run(() => dispatch({ type: 'rename', name: form.querySelector('input').value }));
     };
-    restore.onsubmit=event=>{
+    restore.onsubmit = event => {
       event.preventDefault();
-      void run(()=>petHost.recovery({type:'identity',code:restore.querySelector('input').value}));
+      void run(() => petHost.recovery({ type: 'identity', code: restore.querySelector('input').value }));
     };
-    find('.backup-out').onclick=()=>run(()=>petHost.recovery({type:'export'}));
-    find('.backup-in').onclick=()=>run(()=>petHost.recovery({type:'import'}));
-    find('.remind-off').onclick=()=>{
-      localStorage.setItem('sloth-backup-reminder-off','1');
-      update(save,state);
+    find('.backup-out').onclick = () => run(() => petHost.recovery({ type: 'export' }));
+    find('.backup-in').onclick = () => run(() => petHost.recovery({ type: 'import' }));
+    find('.remind-off').onclick = () => {
+      localStorage.setItem('sloth-backup-reminder-off', '1');
+      update(save, state);
     };
 
     async function drawCode() {
-      if(!code.open || !save || state?.readOnly || certificateFor===save.dna.slothId) return;
-      const id=save.dna.slothId;
-      const text=await petHost.certificate();
-      if(!text || save.dna.slothId!==id) return;
-      certificateFor=id;
-      code.querySelector('code').textContent=text;
-      const qr=qrcode(0,'M');
-      qr.addData(text,'Alphanumeric');
+      if (!code.open || !save || state?.readOnly || certificateFor === save.dna.slothId) return;
+      const id = save.dna.slothId;
+      const text = await petHost.certificate();
+      if (!text || save.dna.slothId !== id) return;
+      certificateFor = id;
+      code.querySelector('code').textContent = text;
+      const qr = qrcode(0, 'M');
+      qr.addData(text, 'Alphanumeric');
       qr.make();
-      const canvas=code.querySelector('canvas'), ctx=canvas.getContext('2d');
-      const count=qr.getModuleCount(), size=Math.floor(canvas.width/(count+8));
-      const offset=Math.floor((canvas.width-count*size)/2);
-      ctx.fillStyle='#fff';
-      ctx.fillRect(0,0,canvas.width,canvas.height);
-      ctx.fillStyle='#1d342a';
-      for(let row=0;row<count;row++) for(let col=0;col<count;col++) {
-        if(qr.isDark(row,col)) ctx.fillRect(offset+col*size,offset+row*size,size,size);
-      }
+      const canvas = code.querySelector('canvas'),
+        ctx = canvas.getContext('2d');
+      const count = qr.getModuleCount(),
+        size = Math.floor(canvas.width / (count + 8));
+      const offset = Math.floor((canvas.width - count * size) / 2);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#1d342a';
+      for (let row = 0; row < count; row++)
+        for (let col = 0; col < count; col++) {
+          if (qr.isDark(row, col)) ctx.fillRect(offset + col * size, offset + row * size, size, size);
+        }
     }
-    code.ontoggle=()=>drawCode().catch(()=>{info.textContent='Could not show the Recovery Code.';});
+    code.ontoggle = () =>
+      drawCode().catch(() => {
+        info.textContent = 'Could not show the Recovery Code.';
+      });
 
     let archiveKey;
-    function update(next,status) {
-      if(!next) return;
-      save=next;
-      state=status;
-      const safe=Boolean(status?.readOnly);
-      form.hidden=code.hidden=find('.backup-out').hidden=safe;
-      find('.sloth-name').textContent=safe?'Recover your companion':next.dna.name;
-      find('.certificate-id').textContent=safe?'Choose a backup or enter a Recovery Code.':'Sloth ID '+next.dna.slothId;
-      const input=form.querySelector('input');
-      if(input!==document.activeElement) input.value=next.dna.name;
-      const sanctuary=find('.sanctuary'), list=find('.sanctuary-list');
-      const archive=Array.isArray(next.sanctuary) ? next.sanctuary : [];
-      sanctuary.hidden=safe || !archive.length;
-      const key=next.dna.slothId+JSON.stringify(archive.map(entry=>[entry.dna?.slothId,entry.dna?.name]));
-      if(key!==archiveKey) {
-        archiveKey=key;
+    function update(next, status) {
+      if (!next) return;
+      save = next;
+      state = status;
+      const safe = Boolean(status?.readOnly);
+      form.hidden = code.hidden = find('.backup-out').hidden = safe;
+      find('.sloth-name').textContent = safe ? 'Recover your companion' : next.dna.name;
+      find('.certificate-id').textContent = safe
+        ? 'Choose a backup or enter a Recovery Code.'
+        : 'Sloth ID ' + next.dna.slothId;
+      const input = form.querySelector('input');
+      if (input !== document.activeElement) input.value = next.dna.name;
+      const sanctuary = find('.sanctuary'),
+        list = find('.sanctuary-list');
+      const archive = Array.isArray(next.sanctuary) ? next.sanctuary : [];
+      sanctuary.hidden = safe || !archive.length;
+      const key =
+        next.dna.slothId + JSON.stringify(archive.map(entry => [entry.dna?.slothId, entry.dna?.name]));
+      if (key !== archiveKey) {
+        archiveKey = key;
         list.replaceChildren();
-        for(const entry of archive) {
-          if(!entry.dna) continue;
-          const button=document.createElement('button');
-          button.textContent='Restore '+entry.dna.name;
-          button.onclick=()=>{
-            if(window.confirm('Bring '+entry.dna.name+' back? Your current sloth will move to the Sanctuary.')) {
-              return run(()=>dispatch({type:'sanctuary-restore',id:entry.dna.slothId,confirmed:true}));
+        for (const entry of archive) {
+          if (!entry.dna) continue;
+          const button = document.createElement('button');
+          button.textContent = 'Restore ' + entry.dna.name;
+          button.onclick = () => {
+            if (
+              window.confirm(
+                'Bring ' + entry.dna.name + ' back? Your current sloth will move to the Sanctuary.'
+              )
+            ) {
+              return run(() =>
+                dispatch({ type: 'sanctuary-restore', id: entry.dna.slothId, confirmed: true })
+              );
             }
           };
           list.append(button);
         }
       }
-      const last=Number(localStorage.getItem('sloth-backup-at')) || next.dna.createdAt;
-      find('.backup-reminder').hidden=safe || Date.now()-last<7*86400000 ||
+      const last = Number(localStorage.getItem('sloth-backup-at')) || next.dna.createdAt;
+      find('.backup-reminder').hidden =
+        safe ||
+        Date.now() - last < 7 * 86400000 ||
         Boolean(localStorage.getItem('sloth-backup-reminder-off'));
-      void drawCode().catch(()=>{info.textContent='Could not show the Recovery Code.';});
+      void drawCode().catch(() => {
+        info.textContent = 'Could not show the Recovery Code.';
+      });
     }
-    return {update};
+    return { update };
   }
-  globalThis.SlothRecovery={create};
+  globalThis.SlothRecovery = { create };
 })();

@@ -64,8 +64,8 @@
         }
       } else control.type = 'checkbox';
       control.name = key;
-      fields.set(key,control);
-      row.append(label,control);
+      fields.set(key, control);
+      row.append(label, control);
       preferences.append(row);
       control.addEventListener('change', async () => {
         if (busy) return;
@@ -74,7 +74,7 @@
         for (const field of fields.values()) field.disabled = true;
         feedback.textContent = '';
         try {
-          const result = await dispatch({type:'settings',settings:{[key]:value}});
+          const result = await dispatch({ type: 'settings', settings: { [key]: value } });
           if (result?.save) update(result.save);
           if (!result?.ok) feedback.textContent = result?.error || 'Could not save settings.';
         } catch {
@@ -85,10 +85,10 @@
         }
       });
     }
-    preference('weather','Weather',weatherOptions);
-    preference('baby','Baby sloth');
-    preference('sound','Quiet baby whistles');
-    preference('weekly','Weekly ground visits');
+    preference('weather', 'Weather', weatherOptions);
+    preference('baby', 'Baby sloth');
+    preference('sound', 'Quiet baby whistles');
+    preference('weekly', 'Weekly ground visits');
 
     root.classList.add('sloth-stats');
     root.replaceChildren(summary, readings, feedback, preferences);
@@ -97,13 +97,13 @@
       if (!save?.stats) return;
       latest = save.settings || defaultSettings;
       if (!busy) syncFields();
-      if (!current) display(save.stats,1);
+      if (!current) display(save.stats, 1);
       coins.textContent = `${save.stats.coins.toLocaleString()} ${save.stats.coins === 1 ? 'coin' : 'coins'}`;
     }
 
     function display(values, scale) {
       for (const [key, { meter, value }] of gauges) {
-        const amount = Math.round(values[key] == null ? 50 : values[key]*scale);
+        const amount = Math.round(values[key] == null ? 50 : values[key] * scale);
         if (meter.value !== amount || !value.textContent) {
           meter.value = amount;
           value.textContent = `${amount}%`;
@@ -119,11 +119,11 @@
     function live(snapshot) {
       if (!snapshot?.drives) return;
       current = snapshot.drives;
-      display(current,100);
+      display(current, 100);
       const now = performance.now();
       if (now >= nextSync) {
         nextSync = now + globalThis.SlothConfig.SAVE_TICK_MS;
-        void dispatch({type:'drives', energy:current.energy, affection:current.affection});
+        void dispatch({ type: 'drives', energy: current.energy, affection: current.affection });
       }
     }
     return { update, live };

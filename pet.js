@@ -4,15 +4,54 @@
   const TAU = Math.PI * 2;
 
   const activityLabels = {
-    crawl: 'Crawling', climb: 'Climbing', hang: 'Hanging', sleep: 'Sleeping', look: 'Looking around',
-    stretch: 'Reaching', scratch: 'Scratching', yawn: 'Yawning', held: 'Being held', turn: 'Turning',
-    blink: 'Blinking', nod: 'Nodding off', curl: 'Curling up', wake: 'Waking up', reach: 'Reaching out',
-    idleReach: 'Stretching', happy: 'Content', shy: 'Feeling shy', sniff: 'Sniffing', rake: 'Grooming',
-    lick: 'Grooming', feed: 'Eating leaves', bask: 'Basking', cling: 'Cuddling', dig: 'Digging',
-    land: 'Settling', fall: 'Dropping', alert: 'Alert', pause: 'Resting',
+    crawl: 'Crawling',
+    climb: 'Climbing',
+    hang: 'Hanging',
+    sleep: 'Sleeping',
+    look: 'Looking around',
+    stretch: 'Reaching',
+    scratch: 'Scratching',
+    yawn: 'Yawning',
+    held: 'Being held',
+    turn: 'Turning',
+    blink: 'Blinking',
+    nod: 'Nodding off',
+    curl: 'Curling up',
+    wake: 'Waking up',
+    reach: 'Reaching out',
+    idleReach: 'Stretching',
+    happy: 'Content',
+    shy: 'Feeling shy',
+    sniff: 'Sniffing',
+    rake: 'Grooming',
+    lick: 'Grooming',
+    feed: 'Eating leaves',
+    bask: 'Basking',
+    cling: 'Cuddling',
+    dig: 'Digging',
+    land: 'Settling',
+    fall: 'Dropping',
+    alert: 'Alert',
+    pause: 'Resting',
   };
 
-  function createBrain({ canvas, setRect, setCapture, onPet, getPlacedSurfaces, getSave = () => ({}), onActivity, onIntent, onRender, getFeedback, stepItems, getItems, onWhistle, reduceMotion, restoreCheckpoint }) {
+  function createBrain({
+    canvas,
+    setRect,
+    setCapture,
+    onPet,
+    getPlacedSurfaces,
+    getSave = () => ({}),
+    onActivity,
+    onIntent,
+    onRender,
+    getFeedback,
+    stepItems,
+    getItems,
+    onWhistle,
+    reduceMotion,
+    restoreCheckpoint,
+  }) {
     const ctx = canvas.getContext('2d');
     const motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let nextHud = 0;
@@ -24,7 +63,7 @@
     let dirty = [];
     let elapsed = 0;
     let lastActivity;
-    let renderCost=0;
+    let renderCost = 0;
 
     function resizeCanvas() {
       if (!layout?.active) return;
@@ -56,10 +95,10 @@
       const area = next.patrol || next.area;
       const display = next.display || area;
       const first = !world;
-      if (first) world = SlothPhysics.createWorld({area, display, save:getSave(), stepItems, onWhistle});
+      if (first) world = SlothPhysics.createWorld({ area, display, save: getSave(), stepItems, onWhistle });
       else world.setArea(area, display);
       refreshSurfaces();
-      if (first) world.restore(restoreCheckpoint,obstacles);
+      if (first) world.restore(restoreCheckpoint, obstacles);
       resizeCanvas();
       previous = performance.now();
       frameTimer = setTimeout(frame, 0);
@@ -87,19 +126,19 @@
       const points = bones.map(bone => toWorld(bone.position));
       // The halo and tall hats can extend past the padded skeleton.
       // Include their tips for both X11 clipping and dirty-rect clearing.
-      const gear=getSave().equipped || {};
-      if (gear.hat==='witch' || gear.aura==='halo') {
-        const p=toWorld(rig.spine[5].position);
-        const {angle}=SlothPhysics.faceFrame(rig.view,animation.d,animation.n);
-        const reach=(gear.hat==='witch' ? 53 : 24)*SCALE;
-        points.push({x:p.x+Math.sin(angle)*reach,y:p.y-Math.cos(angle)*reach});
+      const gear = getSave().equipped || {};
+      if (gear.hat === 'witch' || gear.aura === 'halo') {
+        const p = toWorld(rig.spine[5].position);
+        const { angle } = SlothPhysics.faceFrame(rig.view, animation.d, animation.n);
+        const reach = (gear.hat === 'witch' ? 53 : 24) * SCALE;
+        points.push({ x: p.x + Math.sin(angle) * reach, y: p.y - Math.cos(angle) * reach });
       }
       const pad = debug ? 38 : Math.ceil(67 * SCALE);
       const left = Math.max(area.x, Math.floor(Math.min(...points.map(p => p.x)) - pad));
       const top = Math.max(area.y, Math.floor(Math.min(...points.map(p => p.y)) - pad));
       const right = Math.min(area.x + area.width, Math.ceil(Math.max(...points.map(p => p.x)) + pad));
       const bottom = Math.min(area.y + area.height, Math.ceil(Math.max(...points.map(p => p.y)) + pad));
-      return { x: left, y: top, width: Math.max(0, right-left), height: Math.max(0, bottom-top) };
+      return { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
     }
 
     function drawDebug(view, area) {
@@ -108,11 +147,13 @@
       const { rig } = animation;
       const degrees = angle => Math.round(angle / SlothRig.RAD) + '°';
       const { drives, reason } = animation.intent;
-      const percent = key => Math.round(drives[key]*100);
+      const percent = key => Math.round(drives[key] * 100);
       const lines = [
         animation.support + '   ·   ' + animation.speed.toFixed(2) + ' px/s',
-        'Head ' + degrees(SlothPhysics.faceFrame(rig.view,animation.d,animation.n).angle)
-          + '   Neck tilt ' + degrees(rig.view.roll),
+        'Head ' +
+          degrees(SlothPhysics.faceFrame(rig.view, animation.d, animation.n).angle) +
+          '   Neck tilt ' +
+          degrees(rig.view.roll),
         reason,
         `Energy ${percent('energy')}   Hunger ${percent('hunger')}   Warmth ${percent('warmth')}`,
         `Affection ${percent('affection')}   Curiosity ${percent('curiosity')}   Comfort ${percent('comfort')}`,
@@ -126,43 +167,60 @@
           return `${side} ${joint} ${degrees(limb.hinge.rotation)}    ${end} ${degrees(limb.wrist)}`;
         }),
       ];
-      const label = { x: area.x + 12, y: area.y + 68,
-        width: Math.max(...lines.map(text => ctx.measureText(text).width)) + 44, height: 18 * lines.length + 14 };
+      const label = {
+        x: area.x + 12,
+        y: area.y + 68,
+        width: Math.max(...lines.map(text => ctx.measureText(text).width)) + 44,
+        height: 18 * lines.length + 14,
+      };
       ctx.fillStyle = '#182623ed';
       ctx.fillRect(label.x, label.y, label.width, label.height);
       ctx.fillStyle = '#d8fff0';
-      lines.forEach((text, i) => ctx.fillText(text, label.x + 10, label.y + 20 + 18 * i));
+      lines.forEach((text, i) => {
+        ctx.fillText(text, label.x + 10, label.y + 20 + 18 * i);
+      });
       const regions = [label];
       ctx.strokeStyle = '#8de8c3';
       ctx.lineWidth = 2;
       const line = (a, b) => {
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
         const x = Math.floor(Math.min(a.x, b.x) - 3);
         const y = Math.floor(Math.min(a.y, b.y) - 3);
-        regions.push({ x, y, width: Math.ceil(Math.max(a.x, b.x) - x + 3),
-          height: Math.ceil(Math.max(a.y, b.y) - y + 3) });
+        regions.push({
+          x,
+          y,
+          width: Math.ceil(Math.max(a.x, b.x) - x + 3),
+          height: Math.ceil(Math.max(a.y, b.y) - y + 3),
+        });
       };
-      for (const edge of (view.mode === 'WINDOW' ? view.gripSurfaces : view.surfaces)) {
+      for (const edge of view.mode === 'WINDOW' ? view.gripSurfaces : view.surfaces) {
         // Half of a boundary stroke would otherwise fall outside the overlay.
-        line({ x: edge.start.x + edge.n.x, y: edge.start.y + edge.n.y },
-          { x: edge.end.x + edge.n.x, y: edge.end.y + edge.n.y });
+        line(
+          { x: edge.start.x + edge.n.x, y: edge.start.y + edge.n.y },
+          { x: edge.end.x + edge.n.x, y: edge.end.y + edge.n.y }
+        );
         const mid = edge.point(edge.length / 2);
         const tip = { x: mid.x + edge.n.x * 26, y: mid.y + edge.n.y * 26 };
         line(mid, tip);
-        for (const sign of [-1, 1]) line(tip, {
-          x: tip.x - edge.n.x * 7 + edge.d.x * sign * 5,
-          y: tip.y - edge.n.y * 7 + edge.d.y * sign * 5,
-        });
+        for (const sign of [-1, 1])
+          line(tip, {
+            x: tip.x - edge.n.x * 7 + edge.d.x * sign * 5,
+            y: tip.y - edge.n.y * 7 + edge.d.y * sign * 5,
+          });
       }
       ctx.strokeStyle = '#ffc77e';
-      const origin = {x:label.x+label.width-20,y:label.y+8};
-      const tip = {x:origin.x,y:origin.y+27};
-      line(origin,tip);
-      for (const dx of [-5,5]) line(tip,{x:tip.x+dx,y:tip.y-7});
-      for (const limb of rig.limbs) if (limb.contact) {
-        const grip = animation.toWorld(limb.contact.point);
-        ellipse(grip.x,grip.y,3,3,'#93ffe1','#165649');
-      }
+      const origin = { x: label.x + label.width - 20, y: label.y + 8 };
+      const tip = { x: origin.x, y: origin.y + 27 };
+      line(origin, tip);
+      for (const dx of [-5, 5]) line(tip, { x: tip.x + dx, y: tip.y - 7 });
+      for (const limb of rig.limbs)
+        if (limb.contact) {
+          const grip = animation.toWorld(limb.contact.point);
+          ellipse(grip.x, grip.y, 3, 3, '#93ffe1', '#165649');
+        }
       ellipse(animation.point.x, animation.point.y, 4, 4, '#ffcb81');
       return regions;
     }
@@ -186,25 +244,39 @@
       let vine;
       if (view.trip) {
         const { start, end } = view.trip[1];
-        const bark=ctx.createLinearGradient(start.x-4,0,start.x+4,0);
-        bark.addColorStop(0,'#483924');
-        bark.addColorStop(.37,'#9b8455');
-        bark.addColorStop(1,'#4a472c');
-        vine={x:Math.floor(start.x)-1,y:Math.floor(start.y),width:9,height:Math.ceil(end.y-start.y)+2};
-        ctx.fillStyle=bark;
-        ctx.fillRect(start.x,start.y,6,end.y-start.y);
+        const bark = ctx.createLinearGradient(start.x - 4, 0, start.x + 4, 0);
+        bark.addColorStop(0, '#483924');
+        bark.addColorStop(0.37, '#9b8455');
+        bark.addColorStop(1, '#4a472c');
+        vine = {
+          x: Math.floor(start.x) - 1,
+          y: Math.floor(start.y),
+          width: 9,
+          height: Math.ceil(end.y - start.y) + 2,
+        };
+        ctx.fillStyle = bark;
+        ctx.fillRect(start.x, start.y, 6, end.y - start.y);
       }
       const { point, d, n, rig } = animation;
       ctx.translate(point.x, point.y);
-      ctx.transform(d.x*SCALE, d.y*SCALE, n.x*SCALE, n.y*SCALE, 0, 0);
-      const save=getSave();
-      const options={
-        debug, d, n, intent: animation.intent, time: elapsed, state: view.state, kind: view.edge?.kind,
-        reducedMotion: reduceMotion?.() || motionPreference?.matches, equipped: save.equipped,
-        wellness:save.wellness, dye:save.dye, feedback:getFeedback?.(),
+      ctx.transform(d.x * SCALE, d.y * SCALE, n.x * SCALE, n.y * SCALE, 0, 0);
+      const save = getSave();
+      const options = {
+        debug,
+        d,
+        n,
+        intent: animation.intent,
+        time: elapsed,
+        state: view.state,
+        kind: view.edge?.kind,
+        reducedMotion: reduceMotion?.() || motionPreference?.matches,
+        equipped: save.equipped,
+        wellness: save.wellness,
+        dye: save.dye,
+        feedback: getFeedback?.(),
       };
-      SlothArt.draw(ctx,rig,options);
-      onRender?.(rig,options);
+      SlothArt.draw(ctx, rig, options);
+      onRender?.(rig, options);
       ctx.restore();
 
       const sprite = boundsFor(animation, area);
@@ -222,24 +294,29 @@
     function frame() {
       if (!layout.active) return;
       const now = performance.now();
-      if (typeof document!=='undefined' && document.hidden) {
-        previous=now;
-        frameTimer=setTimeout(frame,250);
+      if (typeof document !== 'undefined' && document.hidden) {
+        previous = now;
+        frameTimer = setTimeout(frame, 250);
         return;
       }
-      const seconds = (now-previous)/1000;
+      const seconds = (now - previous) / 1000;
       previous = now;
-      animation = world.advance(seconds, { cursor, obstacles, save:getSave(), items:getItems?.(),
-        reducedMotion: reduceMotion?.() || motionPreference?.matches });
+      animation = world.advance(seconds, {
+        cursor,
+        obstacles,
+        save: getSave(),
+        items: getItems?.(),
+        reducedMotion: reduceMotion?.() || motionPreference?.matches,
+      });
       if (!animation) {
         frameTimer = setTimeout(frame, FRAME_MS);
         return;
       }
-      const view=animation.route;
-      elapsed=animation.time;
+      const view = animation.route;
+      elapsed = animation.time;
       if (elapsed >= nextHud) {
         onIntent?.(animation.intent);
-        nextHud=elapsed+.25;
+        nextHud = elapsed + 0.25;
       }
       const pose = animation?.rig.view;
       if (pose && pose.activity !== lastActivity) {
@@ -257,39 +334,49 @@
         canvas.dataset.grips = String(animation?.rig.limbs.filter(limb => limb.planted).length || 0);
       } else if (canvas.dataset.mode) {
         delete canvas.dataset.mode;
-        for (const key of ['state','activity','support','upright','speed']) delete canvas.dataset[key];
+        for (const key of ['state', 'activity', 'support', 'upright', 'speed']) delete canvas.dataset[key];
         delete canvas.dataset.surface;
         delete canvas.dataset.grips;
       }
       draw(view);
-      const settled = pose.activity === 'sleep' && pose?.curl >= .999 && view.mode !== 'WINDOW' && !held;
-      const cost=performance.now()-now;
-      renderCost+=.08*(cost-renderCost);
-      const interval=settled ? 160 : renderCost>11 || motionPreference?.matches || reduceMotion?.() ?
-        FRAME_MS : FRAME_MS/2;
-      frameTimer = setTimeout(frame,Math.max(1,interval-cost));
+      const settled = pose.activity === 'sleep' && pose?.curl >= 0.999 && view.mode !== 'WINDOW' && !held;
+      const cost = performance.now() - now;
+      renderCost += 0.08 * (cost - renderCost);
+      const interval = settled
+        ? 160
+        : renderCost > 11 || motionPreference?.matches || reduceMotion?.()
+          ? FRAME_MS
+          : FRAME_MS / 2;
+      frameTimer = setTimeout(frame, Math.max(1, interval - cost));
     }
 
     function localPoint(event) {
       return { x: event.clientX, y: event.clientY };
     }
 
-    function respondToPet(hand=false) {
+    function respondToPet(hand = false) {
       world?.signal(hand ? 'hand' : 'pet', cursor);
     }
 
     function track(point) {
       if (!layout?.active || !point) return;
-      const distance = p => Math.hypot(p.x-animation.point.x,p.y-animation.point.y);
-      if (animation && distance(point)<115 && (!cursor || distance(cursor)>115)) world.signal('approach',point);
+      const distance = p => Math.hypot(p.x - animation.point.x, p.y - animation.point.y);
+      if (animation && distance(point) < 115 && (!cursor || distance(cursor) > 115))
+        world.signal('approach', point);
       cursor = point;
     }
 
     function onDown(event) {
       if (!layout?.active || event.button !== 0 || held || !dirty.length) return;
       const pointer = localPoint(event);
-      if (!spriteRect || pointer.x < spriteRect.x || pointer.x >= spriteRect.x + spriteRect.width ||
-          pointer.y < spriteRect.y || pointer.y >= spriteRect.y + spriteRect.height) return;
+      if (
+        !spriteRect ||
+        pointer.x < spriteRect.x ||
+        pointer.x >= spriteRect.x + spriteRect.width ||
+        pointer.y < spriteRect.y ||
+        pointer.y >= spriteRect.y + spriteRect.height
+      )
+        return;
       if (animation.intent.activity === 'sleep') {
         clearTimeout(frameTimer);
         frameTimer = setTimeout(frame, 0);
@@ -297,9 +384,9 @@
       cursor = pointer;
       const hand = animation.rig.limbs.some(limb => {
         const p = animation.toWorld(limb.end.position);
-        return limb.fore && !limb.planted && Math.hypot(pointer.x-p.x,pointer.y-p.y)<17;
+        return limb.fore && !limb.planted && Math.hypot(pointer.x - p.x, pointer.y - p.y) < 17;
       });
-      held = { id:event.pointerId, start:pointer, pointer, dragging:false, hand };
+      held = { id: event.pointerId, start: pointer, pointer, dragging: false, hand };
       canvas.setPointerCapture(event.pointerId);
       setCapture(true);
     }
@@ -331,7 +418,8 @@
 
     canvas.addEventListener('pointerdown', onDown);
     canvas.addEventListener('pointermove', onMove);
-    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(event, onRelease);
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      canvas.addEventListener(event, onRelease);
     window.addEventListener('resize', resizeCanvas);
 
     function destroy() {
@@ -339,16 +427,33 @@
       cancelHold();
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointermove', onMove);
-      for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.removeEventListener(event, onRelease);
+      for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+        canvas.removeEventListener(event, onRelease);
       window.removeEventListener('resize', resizeCanvas);
       setRect(null, []);
     }
 
-    return { setLayout, refreshSurfaces, respondToPet, destroy, track,
-      adopt(save) { world?.adopt(save); },
+    return {
+      setLayout,
+      refreshSurfaces,
+      respondToPet,
+      destroy,
+      track,
+      adopt(save) {
+        world?.adopt(save);
+      },
       checkpoint: () => world?.checkpoint(),
-      signal(type,point) { world?.signal(type,point); }, setObstacles(next) { obstacles = next; },
-      setDebug(value) { debug = value; }, snapshot: () => world?.snapshot()?.route };
+      signal(type, point) {
+        world?.signal(type, point);
+      },
+      setObstacles(next) {
+        obstacles = next;
+      },
+      setDebug(value) {
+        debug = value;
+      },
+      snapshot: () => world?.snapshot()?.route,
+    };
   }
 
   globalThis.SlothBrain = { createBrain };

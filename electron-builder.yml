@@ -53,7 +53,8 @@ mac:
       arch: universal
 linux:
   icon: packaging/icon.png
-  category: Game
+  category: Utility
+  syncDesktopName: true
   executableArgs:
     - --ozone-platform=x11
   executableName: slothy

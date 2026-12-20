@@ -5,73 +5,117 @@ function previewUnavailable() {
 }
 (async () => {
   'use strict';
-  const $=id=>document.getElementById(id);
-  const all=selector=>Array.from(document.querySelectorAll(selector));
-  const canvas=$('animal');
-  const animalControl=$('animal-control');
-  const ctx=canvas.getContext('2d');
-  const response=await fetch('items.json');
+  const $ = id => document.getElementById(id);
+  const all = selector => Array.from(document.querySelectorAll(selector));
+  const canvas = $('animal');
+  const animalControl = $('animal-control');
+  const ctx = canvas.getContext('2d');
+  const response = await fetch('items.json');
   if (!response.ok) throw Error('Cannot load preview items');
-  const items=await response.json();
-  const bark=SlothShop.paintItem(document,items.find(item=>item.id==='oak-branch'));
-  const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  const {tools,normalize,colors,tend,connect}=SlothWellness;
-  const save={settings:SlothBehavior.defaultSettings,stats:{energy:90,hunger:30,affection:55}};
-  const equips={};
-  let world,wellness,feedback,pose,point,stage,perch,scale,selected,drag,debug=false,previous=0;
-  let dye='Original';
-  const logo=$('logo').getContext('2d');
-  logo.setTransform(1.52,0,0,-1.52,60,60);
-  SlothPortrait.draw(logo,{view:{yaw:0,pitch:0,blink:0,curl:0,yawn:0},spine:Array.from({length:6},()=>({position:{x:0,y:0}}))},
-    {d:{x:1,y:0},n:{x:0,y:-1},reducedMotion:true});
+  const items = await response.json();
+  const bark = SlothShop.paintItem(
+    document,
+    items.find(item => item.id === 'oak-branch')
+  );
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const { tools, normalize, colors, tend, connect } = SlothWellness;
+  const save = { settings: SlothBehavior.defaultSettings, stats: { energy: 90, hunger: 30, affection: 55 } };
+  const equips = {};
+  let world,
+    wellness,
+    feedback,
+    pose,
+    point,
+    stage,
+    perch,
+    scale,
+    selected,
+    drag,
+    debug = false,
+    previous = 0;
+  let dye = 'Original';
+  const logo = $('logo').getContext('2d');
+  logo.setTransform(1.52, 0, 0, -1.52, 60, 60);
+  SlothPortrait.draw(
+    logo,
+    {
+      view: { yaw: 0, pitch: 0, blink: 0, curl: 0, yawn: 0 },
+      spine: Array.from({ length: 6 }, () => ({ position: { x: 0, y: 0 } })),
+    },
+    { d: { x: 1, y: 0 }, n: { x: 0, y: -1 }, reducedMotion: true }
+  );
 
   // The web preview borrows the desktop simulation, with an enlarged
   // logical viewport. No purchases, disk writes or desktop IPC occur.
   function resize() {
-    const width=canvas.clientWidth, height=canvas.clientHeight;
-    const ratio=Math.min(devicePixelRatio||1,2);
-    canvas.width=Math.round(width*ratio); canvas.height=Math.round(height*ratio);
-    scale=Math.min(width/300,height/220);
-    stage={x:0,y:0,width:width/scale,height:height/scale-20};
-    perch={x:stage.width/2,y:stage.height*.35};
-    if (!world) world=SlothPhysics.createWorld({area:stage,save});
+    const width = canvas.clientWidth,
+      height = canvas.clientHeight;
+    const ratio = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    scale = Math.min(width / 300, height / 220);
+    stage = { x: 0, y: 0, width: width / scale, height: height / scale - 20 };
+    perch = { x: stage.width / 2, y: stage.height * 0.35 };
+    if (!world) world = SlothPhysics.createWorld({ area: stage, save });
     else world.setArea(stage);
-    const half=122*(.86-.14);
-    world.setBranches([{id:'oak',start:{x:perch.x-half,y:perch.y},end:{x:perch.x+half,y:perch.y}}]);
+    const half = 122 * (0.86 - 0.14);
+    world.setBranches([
+      { id: 'oak', start: { x: perch.x - half, y: perch.y }, end: { x: perch.x + half, y: perch.y } },
+    ]);
   }
-  function place(mode,initial=false) {
-    const p=mode==='branch' ? perch : {x:perch.x,y:stage.height*(mode==='ground'?.96:.49)};
+  function place(mode, initial = false) {
+    const p = mode === 'branch' ? perch : { x: perch.x, y: stage.height * (mode === 'ground' ? 0.96 : 0.49) };
     world.hold(p);
-    if(mode!=='carry') world.release(p);
-    if(initial) {
-      world.advance(1,{save});
-      pose=world.advance(1,{save});
+    if (mode !== 'carry') world.release(p);
+    if (initial) {
+      world.advance(1, { save });
+      pose = world.advance(1, { save });
     }
   }
   function render(now) {
-    if(now-previous<32) return requestAnimationFrame(render);
-    const seconds=Math.min((now-previous)/1000,.12);
-    previous=now;
-    pose=world.advance(seconds,{save,cursor:point,reducedMotion:motion.matches})||pose;
-    const {n,d,rig,route,point:origin}=pose;
-    const mode=route.state==='held'?'carry':route.state==='fall'?''
-      :route.edge.kind==='branch'?'branch':route.edge.kind==='floor'?'ground':'';
+    if (now - previous < 32) return requestAnimationFrame(render);
+    const seconds = Math.min((now - previous) / 1000, 0.12);
+    previous = now;
+    pose = world.advance(seconds, { save, cursor: point, reducedMotion: motion.matches }) || pose;
+    const { n, d, rig, route, point: origin } = pose;
+    const mode =
+      route.state === 'held'
+        ? 'carry'
+        : route.state === 'fall'
+          ? ''
+          : route.edge.kind === 'branch'
+            ? 'branch'
+            : route.edge.kind === 'floor'
+              ? 'ground'
+              : '';
     for (const button of modes) {
-      const pressed=String(mode===button.dataset.place);
-      if(button.getAttribute('aria-pressed')!==pressed) button.setAttribute('aria-pressed',pressed);
+      const pressed = String(mode === button.dataset.place);
+      if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
     }
     ctx.resetTransform();
-    ctx.clearRect(0,0,canvas.width,canvas.height);
-    const zoom=canvas.width/stage.width;
-    ctx.scale(zoom,zoom);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const zoom = canvas.width / stage.width;
+    ctx.scale(zoom, zoom);
     // Extend hardwood beyond the contact interval. Its underside is
     // exactly the same fractional rail as the desktop branch.
-    ctx.drawImage(bark,perch.x-122,perch.y-45*.76,244,45);
-    ctx.translate(origin.x,origin.y);
-    const size=SlothDesktopRig.SCALE;
-    ctx.transform(d.x*size,d.y*size,n.x*size,n.y*size,0,0);
-    SlothArt.draw(ctx,rig,{n,d,debug,time:pose.time,kind:route.edge.kind,state:route.state,
-      intent:pose.intent,reducedMotion:motion.matches,equipped:equips,dye,wellness,feedback});
+    ctx.drawImage(bark, perch.x - 122, perch.y - 45 * 0.76, 244, 45);
+    ctx.translate(origin.x, origin.y);
+    const size = SlothDesktopRig.SCALE;
+    ctx.transform(d.x * size, d.y * size, n.x * size, n.y * size, 0, 0);
+    SlothArt.draw(ctx, rig, {
+      n,
+      d,
+      debug,
+      time: pose.time,
+      kind: route.edge.kind,
+      state: route.state,
+      intent: pose.intent,
+      reducedMotion: motion.matches,
+      equipped: equips,
+      dye,
+      wellness,
+      feedback,
+    });
     if ($('preview-loading')) {
       clearTimeout(previewTimeout);
       $('preview-loading').remove();
@@ -80,166 +124,200 @@ function previewUnavailable() {
   }
 
   function local(event) {
-    const box=canvas.getBoundingClientRect();
-    return {x:(event.clientX-box.left)/scale,y:(event.clientY-box.top)/scale};
+    const box = canvas.getBoundingClientRect();
+    return { x: (event.clientX - box.left) / scale, y: (event.clientY - box.top) / scale };
   }
   function hit(event) {
     if (!pose) return false;
-    const p=local(event);
-    return [...pose.rig.spine,...pose.rig.limbs.flatMap(l=>[l.end,l.hinge])].some(b=>{
-      const anchor=pose.toWorld(b.position);
-      return Math.hypot(p.x-anchor.x,p.y-anchor.y)<26;
+    const p = local(event);
+    return [...pose.rig.spine, ...pose.rig.limbs.flatMap(l => [l.end, l.hinge])].some(b => {
+      const anchor = pose.toWorld(b.position);
+      return Math.hypot(p.x - anchor.x, p.y - anchor.y) < 26;
     });
   }
   function describe(text) {
-    $('message').textContent=text;
+    $('message').textContent = text;
   }
-  const buttons={};
-  let shared=false;
-  const intro='Try a tool, then tap your sloth. Each tool previews a different care moment.';
+  const buttons = {};
+  let shared = false;
+  const intro = 'Try a tool, then tap your sloth. Each tool previews a different care moment.';
   function kit() {
-    for(const [id,button] of Object.entries(buttons)) {
-      button.setAttribute('aria-pressed',String(selected===id));
+    for (const [id, button] of Object.entries(buttons)) {
+      button.setAttribute('aria-pressed', String(selected === id));
     }
-    $('health').textContent=selected==='medicine'?'Sniffles':wellness.recoveringUntil?'Recovering':'Bond '+wellness.bond;
-    canvas.style.cursor=selected ? SlothTending.cursor(selected) : '';
-    animalControl.setAttribute('aria-label',selected ? tools[selected].prompt : 'Pet your sloth');
+    $('health').textContent =
+      selected === 'medicine'
+        ? 'Sniffles'
+        : wellness.recoveringUntil
+          ? 'Recovering'
+          : 'Bond ' + wellness.bond;
+    canvas.style.cursor = selected ? SlothTending.cursor(selected) : '';
+    animalControl.setAttribute('aria-label', selected ? tools[selected].prompt : 'Pet your sloth');
   }
   function choose(tool) {
     // Preview one optional event on demand, without waiting for desktop time.
-    selected=wellness.moment=tool;
-    if (tool) wellness.recoveringUntil=0;
-    describe(tool ? tools[tool].prompt+'. Tap the sloth to use it.' : intro);
+    selected = wellness.moment = tool;
+    if (tool) wellness.recoveringUntil = 0;
+    describe(tool ? tools[tool].prompt + '. Tap the sloth to use it.' : intro);
     kit();
   }
   function use() {
-    const tool=selected;
-    tend(wellness,tool,Date.now());
-    shared=true;
-    world.signal(tool,point);
+    const tool = selected;
+    tend(wellness, tool, Date.now());
+    shared = true;
+    world.signal(tool, point);
     SlothAudio.play('tap');
-    feedback={start:performance.now(),tool};
-    selected=null;
+    feedback = { start: performance.now(), tool };
+    selected = null;
     kit();
-    describe(tools[tool].done+' +1 bond');
-    if (tool==='medicine') setTimeout(()=>{
-      SlothWellness.advance(wellness,Date.now());
-      kit();
-    },SlothWellness.RECOVERY+50);
+    describe(tools[tool].done + ' +1 bond');
+    if (tool === 'medicine')
+      setTimeout(() => {
+        SlothWellness.advance(wellness, Date.now());
+        kit();
+      }, SlothWellness.RECOVERY + 50);
   }
   function spendTime(action) {
-    if (action==='groom' && (selected==='brush' || selected==='cloth')) return use();
+    if (action === 'groom' && (selected === 'brush' || selected === 'cloth')) return use();
     choose(null);
-    const gain=!shared;
+    const gain = !shared;
     if (gain) connect(wellness);
-    shared=true;
+    shared = true;
     kit();
-    world.signal(action,point);
-    describe({pet:'A slow blink and a little lean into your hand.',feed:'A snack of young leaves.',
-      groom:'Fluffed up and cozy.',nap:'Settling in for a nap…'}[action]+(gain?' +1 bond':''));
+    world.signal(action, point);
+    describe(
+      {
+        pet: 'A slow blink and a little lean into your hand.',
+        feed: 'A snack of young leaves.',
+        groom: 'Fluffed up and cozy.',
+        nap: 'Settling in for a nap…',
+      }[action] + (gain ? ' +1 bond' : '')
+    );
   }
-  const trials={brush:'A stray leaf',cloth:'A muddy spot',water:'A cool sip',medicine:'Sniffles'};
-  for(const [id,tool] of Object.entries(tools)) {
-    const b=document.createElement('button');
-    b.append(SlothTending.icon(id),tool.label,document.createElement('small'));
-    b.querySelector('small').textContent=trials[id];
-    b.onclick=()=>choose(id===selected ? null : id);
-    buttons[id]=b;
+  const trials = { brush: 'A stray leaf', cloth: 'A muddy spot', water: 'A cool sip', medicine: 'Sniffles' };
+  for (const [id, tool] of Object.entries(tools)) {
+    const b = document.createElement('button');
+    b.append(SlothTending.icon(id), tool.label, document.createElement('small'));
+    b.querySelector('small').textContent = trials[id];
+    b.onclick = () => choose(id === selected ? null : id);
+    buttons[id] = b;
     $('tools').append(b);
   }
-  SlothTending.bind(canvas,()=>selected,use,hit);
-  animalControl.addEventListener('click',event=>{
+  SlothTending.bind(canvas, () => selected, use, hit);
+  animalControl.addEventListener('click', event => {
     if (event.detail) return; // The canvas handles pointer gestures.
     if (selected) use();
     else spendTime('pet');
   });
-  canvas.addEventListener('pointerdown',event=>{
-    if (event.button!==0 || !hit(event) || drag) return;
-    point=local(event);
-    drag={start:point,id:event.pointerId};
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !hit(event) || drag) return;
+    point = local(event);
+    drag = { start: point, id: event.pointerId };
     canvas.setPointerCapture(event.pointerId);
   });
-  canvas.addEventListener('pointermove',event=>{
-    point=local(event);
-    if (drag?.id!==event.pointerId) return;
-    if(Math.hypot(point.x-drag.start.x,point.y-drag.start.y)>3) drag.active=true;
-    if(drag.active) world.hold(point);
+  canvas.addEventListener('pointermove', event => {
+    point = local(event);
+    if (drag?.id !== event.pointerId) return;
+    if (Math.hypot(point.x - drag.start.x, point.y - drag.start.y) > 3) drag.active = true;
+    if (drag.active) world.hold(point);
   });
-  for (const name of ['pointerup','pointercancel','lostpointercapture']) canvas.addEventListener(name,event=>{
-    if (event.pointerId!==drag?.id) return;
-    if(drag.active) world.release(point);
-    else if(name==='pointerup') spendTime('pet');
-    drag=null;
-  });
-  const modes=all('[data-place]');
-  for(const button of modes) button.onclick=()=>place(button.dataset.place);
-  for(const button of all('[data-action]')) button.onclick=()=>{
-    if (pose.route.state==='held') place('ground');
-    spendTime(button.dataset.action);
-  };
-  for(const button of all('[data-pane]')) button.onclick=()=>{
-    choose(null);
-    for(const option of all('[data-pane]')) {
-      option.setAttribute('aria-pressed',String(option===button));
-      $(option.dataset.pane).hidden=option!==button;
-    }
-  };
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    canvas.addEventListener(name, event => {
+      if (event.pointerId !== drag?.id) return;
+      if (drag.active) world.release(point);
+      else if (name === 'pointerup') spendTime('pet');
+      drag = null;
+    });
+  const modes = all('[data-place]');
+  for (const button of modes) button.onclick = () => place(button.dataset.place);
+  for (const button of all('[data-action]'))
+    button.onclick = () => {
+      if (pose.route.state === 'held') place('ground');
+      spendTime(button.dataset.action);
+    };
+  for (const button of all('[data-pane]'))
+    button.onclick = () => {
+      choose(null);
+      for (const option of all('[data-pane]')) {
+        option.setAttribute('aria-pressed', String(option === button));
+        $(option.dataset.pane).hidden = option !== button;
+      }
+    };
   function rack() {
-    const category=$('category').value;
+    const category = $('category').value;
     $('rack').replaceChildren();
-    $('dyes').hidden=category!=='outfit';
-    for(const item of items.filter(i=>i.slot===category)) {
-      const button=document.createElement('button');
-      const price=document.createElement('small');
-      price.textContent=item.price ? item.price.toLocaleString()+' coins' : 'Free';
-      button.append(SlothAccessories.icon(item),item.name,price);
-      button.setAttribute('aria-pressed',String(equips[item.slot]===item.id));
-      button.title=item.description;
-      button.onclick=()=>{
-        if (equips[item.slot]===item.id) delete equips[item.slot];
-        else equips[item.slot]=item.id;
-        for(const b of $('rack').children) b.setAttribute('aria-pressed',String(b===button&&!!equips[item.slot]));
+    $('dyes').hidden = category !== 'outfit';
+    for (const item of items.filter(i => i.slot === category)) {
+      const button = document.createElement('button');
+      const price = document.createElement('small');
+      price.textContent = item.price ? item.price.toLocaleString() + ' coins' : 'Free';
+      button.append(SlothAccessories.icon(item), item.name, price);
+      button.setAttribute('aria-pressed', String(equips[item.slot] === item.id));
+      button.title = item.description;
+      button.onclick = () => {
+        if (equips[item.slot] === item.id) delete equips[item.slot];
+        else equips[item.slot] = item.id;
+        for (const b of $('rack').children)
+          b.setAttribute('aria-pressed', String(b === button && !!equips[item.slot]));
       };
       $('rack').append(button);
     }
   }
-  for(const [id,label] of Object.entries({outfit:'Outfits',hat:'Headwear',eyes:'Eyewear',scarf:'Neckwear',held:'Held items',aura:'Auras',habitat:'Habitats'})){
-    $('category').add(new Option(label,id));
+  for (const [id, label] of Object.entries({
+    outfit: 'Outfits',
+    hat: 'Headwear',
+    eyes: 'Eyewear',
+    scarf: 'Neckwear',
+    held: 'Held items',
+    aura: 'Auras',
+    habitat: 'Habitats',
+  })) {
+    $('category').add(new Option(label, id));
   }
   for (const color of colors) {
-    const button=document.createElement('button');
-    button.style.backgroundColor=color.value;
-    button.title=color.name;
-    button.setAttribute('aria-label',color.name);
-    button.onclick=()=>{
-      dye=color.name;
-      if(!equips.outfit) {equips.outfit='moss-knit';rack();}
-      for(const b of $('dyes').children) b.textContent=b===button?'✓':'';
+    const button = document.createElement('button');
+    button.style.backgroundColor = color.value;
+    button.title = color.name;
+    button.setAttribute('aria-label', color.name);
+    button.onclick = () => {
+      dye = color.name;
+      if (!equips.outfit) {
+        equips.outfit = 'moss-knit';
+        rack();
+      }
+      for (const b of $('dyes').children) b.textContent = b === button ? '✓' : '';
     };
     $('dyes').append(button);
   }
-  $('category').onchange=rack;
-  $('bones').onclick=()=>{
-    debug=!debug;
-    $('bones').setAttribute('aria-pressed',String(debug));
+  $('category').onchange = rack;
+  $('bones').onclick = () => {
+    debug = !debug;
+    $('bones').setAttribute('aria-pressed', String(debug));
   };
-  $('restart').onclick=()=>location.reload();
-  function volume(){
-    $('sound').setAttribute('aria-pressed',String(SlothAudio.muted));
-    $('sound').title=SlothAudio.muted?'Unmute sound':'Mute sound';
-    $('sound').setAttribute('aria-label',$('sound').title);
+  $('restart').onclick = () => location.reload();
+  function volume() {
+    $('sound').setAttribute('aria-pressed', String(SlothAudio.muted));
+    $('sound').title = SlothAudio.muted ? 'Unmute sound' : 'Mute sound';
+    $('sound').setAttribute('aria-label', $('sound').title);
   }
-  $('sound').onclick=()=>{SlothAudio.toggle();volume();};
-  document.addEventListener('click',event=>{if(event.target.closest('button')) SlothAudio.play('tap');});
-  document.addEventListener('keydown',event=>{if(event.key==='Escape')choose(null);});
-  wellness=normalize();
-  save.wellness=wellness;
-  $('dyes').firstElementChild.textContent='✓';
+  $('sound').onclick = () => {
+    SlothAudio.toggle();
+    volume();
+  };
+  document.addEventListener('click', event => {
+    if (event.target.closest('button')) SlothAudio.play('tap');
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') choose(null);
+  });
+  wellness = normalize();
+  save.wellness = wellness;
+  $('dyes').firstElementChild.textContent = '✓';
   volume();
   choose(null);
   rack();
   resize();
-  place('branch',true);
+  place('branch', true);
   new ResizeObserver(resize).observe(canvas);
   requestAnimationFrame(render);
 })().catch(previewUnavailable);

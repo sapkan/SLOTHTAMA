@@ -66,9 +66,16 @@ function fixture(t, options = {}) {
     return instance;
   };
   return {
-    create, calls, profilePath, contentOffer,
-    feed: value => { feed = value; },
-    bundle: value => { bundle = value; },
+    create,
+    calls,
+    profilePath,
+    contentOffer,
+    feed: value => {
+      feed = value;
+    },
+    bundle: value => {
+      bundle = value;
+    },
   };
 }
 
@@ -101,10 +108,10 @@ test('a signed bundle version must match the signed feed before staging', async 
 
 test('an interrupted response with valid JSON must still match its announced size', async t => {
   const f = fixture(t);
-  const body = JSON.stringify({manifest:{contentVersion:'1.1.0'}});
-  f.bundle(new Response(body, {headers:{'content-length':String(Buffer.byteLength(body)+10)}}));
-  assert.match((await f.create().check()).message,/could not be prepared/);
-  assert.deepEqual(f.calls.staged,[]);
+  const body = JSON.stringify({ manifest: { contentVersion: '1.1.0' } });
+  f.bundle(new Response(body, { headers: { 'content-length': String(Buffer.byteLength(body) + 10) } }));
+  assert.match((await f.create().check()).message, /could not be prepared/);
+  assert.deepEqual(f.calls.staged, []);
 });
 
 test('wrong signatures and changed policies block network staging', async t => {
@@ -130,15 +137,24 @@ test('rollout, content flag, and kill switch gate delivery and invalidate stagin
   f.feed(signed(payload({ issuedAt: new Date(time - 800).toISOString(), content: f.contentOffer })));
   await updates.check();
   assert.equal(f.calls.staged.length, 1);
-  f.feed(signed(payload({
-    issuedAt: new Date(time - 600).toISOString(),
-    flags: { content: false },
-    content: f.contentOffer,
-  })));
+  f.feed(
+    signed(
+      payload({
+        issuedAt: new Date(time - 600).toISOString(),
+        flags: { content: false },
+        content: f.contentOffer,
+      })
+    )
+  );
   await updates.check();
-  assert.equal(f.calls.statuses.some(state => state.invalidateContent), true);
+  assert.equal(
+    f.calls.statuses.some(state => state.invalidateContent),
+    true
+  );
 
-  f.feed(signed(payload({ issuedAt: new Date(time - 400).toISOString(), disabled: true, content: f.contentOffer })));
+  f.feed(
+    signed(payload({ issuedAt: new Date(time - 400).toISOString(), disabled: true, content: f.contentOffer }))
+  );
   assert.match((await updates.check()).message, /paused updates/);
   assert.equal(f.calls.requests.filter(url => url === bundleUrl).length, 1);
 });
@@ -164,7 +180,11 @@ test('a critical minimum explains why the installed shell needs to be updated', 
   const f = fixture(t);
   const minimumShellVersion = '1.0.1';
   const minimumReason = 'Update to receive the critical security fix.';
-  f.feed(signed(payload({ minimumShellVersion, minimumReason, minimumSeverity: 'critical', content: f.contentOffer })));
+  f.feed(
+    signed(
+      payload({ minimumShellVersion, minimumReason, minimumSeverity: 'critical', content: f.contentOffer })
+    )
+  );
   const result = await f.create().check();
   assert.deepEqual(result.minimum, { version: minimumShellVersion, reason: minimumReason });
   assert.deepEqual(f.calls.staged, []);
@@ -180,11 +200,15 @@ test('content must stay on the HTTPS origin and bounded streams must finish', as
   f.feed(signed(payload({ issuedAt: new Date(time - 500).toISOString(), content: f.contentOffer })));
   f.bundle(new Response('', { headers: { 'content-length': '104857600' } }));
   assert.match((await updates.check()).message, /could not be prepared/);
-  f.bundle(new Response(new ReadableStream({
-    pull(stream) {
-      stream.error(new Error('connection interrupted'));
-    },
-  })));
+  f.bundle(
+    new Response(
+      new ReadableStream({
+        pull(stream) {
+          stream.error(new Error('connection interrupted'));
+        },
+      })
+    )
+  );
   assert.match((await updates.check()).message, /could not be prepared/);
   f.feed(new Error('offline'));
   assert.match((await updates.check()).message, /unavailable/);
@@ -212,10 +236,20 @@ function shellFixture(t, platform = 'win32') {
   const autoUpdater = new EventEmitter();
   const calls = { check: 0, download: 0, restart: 0, signature: 0 };
   Object.assign(autoUpdater, {
-    configOnDisk: { value: Promise.resolve({ provider: 'github', owner: 'sapkan', repo: 'SLOTHTAMA', publisherName: 'Fixture' }) },
+    configOnDisk: {
+      value: Promise.resolve({
+        provider: 'github',
+        owner: 'sapkan',
+        repo: 'SLOTHTAMA',
+        publisherName: 'Fixture',
+      }),
+    },
     async checkForUpdates() {
       calls.check++;
-      return { isUpdateAvailable: true, updateInfo: { version: offer.version, files: [{ url: fileName, size: bytes.length }] } };
+      return {
+        isUpdateAvailable: true,
+        updateInfo: { version: offer.version, files: [{ url: fileName, size: bytes.length }] },
+      };
     },
     async downloadUpdate() {
       calls.download++;
@@ -230,16 +264,19 @@ function shellFixture(t, platform = 'win32') {
       assert.deepEqual(publishers, ['Fixture']);
       return null;
     },
-    quitAndInstall() { calls.restart++; },
+    quitAndInstall() {
+      calls.restart++;
+    },
   });
-  const create = overrides => f.create({
-    configuration: { publicKey, feedUrl, channel: 'stable', shellUpdates: true },
-    autoUpdater,
-    isPackaged: true,
-    platform,
-    execPath: file,
-    ...overrides,
-  });
+  const create = overrides =>
+    f.create({
+      configuration: { publicKey, feedUrl, channel: 'stable', shellUpdates: true },
+      autoUpdater,
+      isPackaged: true,
+      platform,
+      execPath: file,
+      ...overrides,
+    });
   return { f, create, file, offer, autoUpdater, calls };
 }
 
@@ -256,7 +293,9 @@ for (const platform of ['win32', 'darwin', 'linux']) {
 
 test('Windows publisher metadata and the matching platform offer are mandatory', async t => {
   const s = shellFixture(t);
-  s.autoUpdater.configOnDisk = { value: Promise.resolve({ provider: 'github', owner: 'sapkan', repo: 'SLOTHTAMA' }) };
+  s.autoUpdater.configOnDisk = {
+    value: Promise.resolve({ provider: 'github', owner: 'sapkan', repo: 'SLOTHTAMA' }),
+  };
   const updates = s.create();
   assert.equal((await updates.check()).shellReady, false);
   assert.equal(s.calls.download, 0);

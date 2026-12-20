@@ -7,24 +7,31 @@ const branch = items.find(item => item.appearance === 'branch');
 const area = { x: 30, y: 20, width: 600, height: 400 };
 
 test('placement fractions use the work-area origin and clamp the preview inside it', () => {
-  assert.deepEqual(placementAt(branch, { x: 330, y: 220 }, area), { x: .5, y: .5 });
+  assert.deepEqual(placementAt(branch, { x: 330, y: 220 }, area), { x: 0.5, y: 0.5 });
   const rect = itemRect(branch, placementAt(branch, { x: -80, y: 900 }, area), area);
   assert.equal(rect.x, area.x);
   assert.equal(rect.y + rect.height, area.y + area.height);
   const tiny = { x: 0, y: 0, width: 50, height: 17 };
-  assert.deepEqual(placementAt(branch, { x: -80, y: 900 }, tiny), { x: .5, y: .5 });
-  assert.deepEqual(itemRect(branch, { x: .2, y: .9 }, tiny), tiny);
+  assert.deepEqual(placementAt(branch, { x: -80, y: 900 }, tiny), { x: 0.5, y: 0.5 });
+  assert.deepEqual(itemRect(branch, { x: 0.2, y: 0.9 }, tiny), tiny);
 });
 
 test('placed branches expose local endpoints with stable instance IDs across displays', () => {
-  const placement = { id: '123', x: .5, y: .5 };
+  const placement = { id: '123', x: 0.5, y: 0.5 };
   const surface = placedSurface(branch, placement, area);
   const wide = placedSurface(branch, placement, { ...area, width: 1000 });
   assert.equal(surface.id, 'placed:123');
   assert.equal(wide.id, surface.id);
   assert.equal(surface.start.y, surface.end.y);
   assert.equal(wide.start.x - surface.start.x, 200);
-  assert.equal(placedSurface(items.find(item => item.appearance === 'plant'), placement, area), null);
+  assert.equal(
+    placedSurface(
+      items.find(item => item.appearance === 'plant'),
+      placement,
+      area
+    ),
+    null
+  );
 });
 
 class Element {
@@ -37,13 +44,25 @@ class Element {
     this.classList = { add() {}, toggle() {} };
   }
 
-  addEventListener(type, listener) { this.listeners.set(type, listener); }
-  setAttribute(name, value) { this.attributes.set(name, value); }
-  append(...children) { this.children.push(...children); }
-  replaceChildren(...children) { this.children = children; }
-  getBoundingClientRect() { return { x: 13, y: 15, width: 220, height: 110 }; }
+  addEventListener(type, listener) {
+    this.listeners.set(type, listener);
+  }
+  setAttribute(name, value) {
+    this.attributes.set(name, value);
+  }
+  append(...children) {
+    this.children.push(...children);
+  }
+  replaceChildren(...children) {
+    this.children = children;
+  }
+  getBoundingClientRect() {
+    return { x: 13, y: 15, width: 220, height: 110 };
+  }
   focus() {}
-  fire(type, event) { return this.listeners.get(type)?.(event); }
+  fire(type, event) {
+    return this.listeners.get(type)?.(event);
+  }
   findLabel(label) {
     if (this.attributes.get('aria-label') === label) return this;
     return this.children.map(child => child.findLabel(label)).find(Boolean);
@@ -58,8 +77,15 @@ function shopFixture() {
     actions.push(action);
     return { ok: true };
   };
-  const shop = createShop({ root, stage, controls, items, dispatch,
-    onRegionsChanged() {}, onSurfacesChanged() {} });
+  const shop = createShop({
+    root,
+    stage,
+    controls,
+    items,
+    dispatch,
+    onRegionsChanged() {},
+    onSurfacesChanged() {},
+  });
   const layout = { active: true, displayId: '1', area };
   const save = { placed: [], inventory: { [branch.id]: 1 }, stats: { coins: 60 } };
   shop.update(save, layout);
@@ -80,20 +106,20 @@ test('draft placement only dispatches on explicit confirmation', async () => {
   stage.fire('pointerdown', { clientX: 330, clientY: 220, button: 0 });
   stage.fire('pointermove', { clientX: 480, clientY: 70 });
   await controls.children.find(button => button.textContent === 'Confirm').fire('click');
-  assert.deepEqual(actions, [{ type: 'place', itemId: branch.id, x: .5, y: .5 }]);
+  assert.deepEqual(actions, [{ type: 'place', itemId: branch.id, x: 0.5, y: 0.5 }]);
   assert.equal(controls.hidden, true);
 });
 
 test('moving a placed item exposes only its committed surface until confirmation', async () => {
   const { shop, root, stage, controls, actions, save, layout } = shopFixture();
-  shop.update({ ...save, placed: [{ id: 'first', itemId: branch.id, x: .3, y: .4 }] }, layout);
+  shop.update({ ...save, placed: [{ id: 'first', itemId: branch.id, x: 0.3, y: 0.4 }] }, layout);
   const [original] = shop.getSurfaces();
   const move = root.findLabel('Move Oak branch');
   move.fire('click');
   stage.fire('pointerdown', { clientX: 330, clientY: 220, button: 0 });
   assert.deepEqual(shop.getSurfaces(), [original]);
   await controls.children.find(button => button.textContent === 'Confirm').fire('click');
-  assert.deepEqual(actions, [{ type: 'move', id: 'first', x: .5, y: .5 }]);
+  assert.deepEqual(actions, [{ type: 'move', id: 'first', x: 0.5, y: 0.5 }]);
   root.findLabel('Put away Oak branch').fire('click');
   await controls.children.find(button => button.textContent === 'Put away').fire('click');
   assert.deepEqual(actions[1], { type: 'remove', id: 'first' });
@@ -117,10 +143,17 @@ test('boutique previews freely, keeps furniture separate and equips purchased it
   const actions = [];
   const { create } = require('./boutique');
   globalThis.SlothAccessories = { icon: () => new Element(root.ownerDocument) };
-  t.after(() => { delete globalThis.SlothAccessories; });
+  t.after(() => {
+    delete globalThis.SlothAccessories;
+  });
   const boutique = create({
-    root, items, preview: item => previews.push(item?.id || null),
-    dispatch: async action => { actions.push(action); return { ok: true }; },
+    root,
+    items,
+    preview: item => previews.push(item?.id || null),
+    dispatch: async action => {
+      actions.push(action);
+      return { ok: true };
+    },
   });
   boutique.update(save);
   assert.equal(furniture.findLabel('Place Felt hat'), undefined);
@@ -153,12 +186,15 @@ test('boutique previews freely, keeps furniture separate and equips purchased it
 test('cosmetics cover each slot and meet the price bands', () => {
   const bands = { Common: [120, 180], Rare: [450, 750], Epic: [2500, 5000], Mythic: [2500, Infinity] };
   const catalog = items.filter(item => item.slot);
-  assert.deepEqual(new Set(catalog.map(item => item.slot)), new Set(['hat','scarf','eyes','held','habitat','aura','outfit']));
+  assert.deepEqual(
+    new Set(catalog.map(item => item.slot)),
+    new Set(['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura', 'outfit'])
+  );
   assert.deepEqual(new Set(catalog.map(item => item.rarity)), new Set(Object.keys(bands)));
   for (const item of catalog) {
-    if (item.id==='harbor') {
-      assert.equal(item.price,0);
-      assert.equal(item.slot,'outfit');
+    if (item.id === 'harbor') {
+      assert.equal(item.price, 0);
+      assert.equal(item.slot, 'outfit');
       continue;
     }
     const [low, high] = bands[item.rarity];
@@ -168,14 +204,14 @@ test('cosmetics cover each slot and meet the price bands', () => {
 
 test('rotation updates grip endpoints, keeps art within bounds and cancels cleanly', async () => {
   const { shop, root, stage, controls, actions, save, layout } = shopFixture();
-  const placement = { id: 'left', itemId: branch.id, x: .5, y: .5, rotation: 30 };
+  const placement = { id: 'left', itemId: branch.id, x: 0.5, y: 0.5, rotation: 30 };
   shop.update({ ...save, placed: [placement] }, layout);
   const [surface] = shop.getSurfaces();
   const [bounds] = shop.getRegions();
   const length = branch.width * (branch.surface.end.x - branch.surface.start.x);
   assert.ok(Math.abs(surface.angle - Math.PI / 6) < 1e-10);
   assert.ok(Math.abs(surface.end.y - surface.start.y - length / 2) < 1e-10);
-  const bottomOffset = branch.height * (branch.surface.start.y - .5);
+  const bottomOffset = branch.height * (branch.surface.start.y - 0.5);
   assert.ok(Math.abs((surface.start.x + surface.end.x) / 2 - (330 - bottomOffset / 2)) < 1e-10);
   assert.ok(Math.abs(bounds.height - (branch.height * Math.cos(Math.PI / 6) + branch.width / 2)) < 1e-10);
 
@@ -201,22 +237,28 @@ test('rotation updates grip endpoints, keeps art within bounds and cancels clean
 
 test('dragging a placed item keeps the grabbed point under the finger', async () => {
   const { shop, stage, controls, actions, save, layout } = shopFixture();
-  const placement = { id: 'perch', itemId: branch.id, x: .5, y: .5, rotation: -15 };
+  const placement = { id: 'perch', itemId: branch.id, x: 0.5, y: 0.5, rotation: -15 };
   shop.update({ ...save, placed: [placement] }, layout);
   shop.setEditMode(true);
-  stage.children[0].fire('pointerdown', { button: 0, pointerId: 4, clientX: 299, clientY: 224, stopPropagation() {} });
+  stage.children[0].fire('pointerdown', {
+    button: 0,
+    pointerId: 4,
+    clientX: 299,
+    clientY: 224,
+    stopPropagation() {},
+  });
   stage.fire('pointermove', { pointerId: 4, clientX: 359, clientY: 264 });
   stage.fire('pointerup', { pointerId: 4 });
   stage.fire('pointermove', { pointerId: 4, clientX: 480, clientY: 42 });
   await controls.children.find(button => button.textContent === 'Confirm').fire('click');
-  assert.deepEqual(actions, [{ type: 'move', id: 'perch', x: .6, y: .6, rotation: -15 }]);
+  assert.deepEqual(actions, [{ type: 'move', id: 'perch', x: 0.6, y: 0.6, rotation: -15 }]);
 });
 
 test('floor and stack contacts settle once, with consistent targets and edit hit boxes', () => {
   const { shop, stage, root, controls, actions, save, layout } = shopFixture();
-  const lower = { id: 'a', itemId: 'moss-cushion', x: .35, y: .5 };
-  const upper = { id: 'b', itemId: 'honey-plush', x: .35, y: .1 };
-  const light = { id: 'c', itemId: 'sun-patch', x: .35, y: .8 };
+  const lower = { id: 'a', itemId: 'moss-cushion', x: 0.35, y: 0.5 };
+  const upper = { id: 'b', itemId: 'honey-plush', x: 0.35, y: 0.1 };
+  const light = { id: 'c', itemId: 'sun-patch', x: 0.35, y: 0.8 };
   shop.update({ ...save, placed: [upper, lower, light] }, layout);
   const positions = () => shop.getTargets();
   const start = positions();
@@ -246,8 +288,8 @@ test('floor and stack contacts settle once, with consistent targets and edit hit
 test('loose items stay on gentle inclines, slide on steep ones and stop under friction', () => {
   for (const angle of [0, 15, -45, 45]) {
     const { shop, save, layout } = shopFixture();
-    const perch = { id: 'mount', itemId: branch.id, x: .5, y: .5, rotation: angle };
-    const toy = { id: 'toy', itemId: 'moss-plush', x: .5, y: .1 };
+    const perch = { id: 'mount', itemId: branch.id, x: 0.5, y: 0.5, rotation: angle };
+    const toy = { id: 'toy', itemId: 'moss-plush', x: 0.5, y: 0.1 };
     shop.update({ ...save, placed: [perch, toy] }, layout);
     const [mount, start] = shop.getTargets();
     for (let i = 0; i < 700; i++) shop.stepItems(1 / 120);
@@ -270,55 +312,65 @@ test('loose items stay on gentle inclines, slide on steep ones and stop under fr
 test('a panel drag opens a draft, Done commits, and history preserves object identity and orientation', async () => {
   const { initialSave, applyAction } = require('./stats');
   const document = { createElement: () => new Element(document) };
-  const [root, stage, controls] = Array.from({length: 3}, () => document.createElement());
-  const layout = {active:true, displayId: '1', area};
+  const [root, stage, controls] = Array.from({ length: 3 }, () => document.createElement());
+  const layout = { active: true, displayId: '1', area };
   let save = initialSave(0);
   let counter = 0;
   let finished = 0;
   save.inventory[branch.id] = 2;
   const dispatch = async action => {
     save = applyAction(save, action, items, () => 'branch-' + ++counter);
-    shop.update(save,layout);
-    return {ok:true,save};
+    shop.update(save, layout);
+    return { ok: true, save };
   };
-  const shop = createShop({root,stage,controls,items,dispatch,
-    onRegionsChanged() {}, onSurfacesChanged() {}, onDone() { finished++; }});
-  shop.update(save,layout);
+  const shop = createShop({
+    root,
+    stage,
+    controls,
+    items,
+    dispatch,
+    onRegionsChanged() {},
+    onSurfacesChanged() {},
+    onDone() {
+      finished++;
+    },
+  });
+  shop.update(save, layout);
   const place = root.findLabel('Place Oak branch');
   const click = text => controls.children.find(button => button.textContent === text).fire('click');
-  place.fire('pointerdown', {button:0,pointerId:5,clientX:560,clientY:260});
-  place.fire('pointermove', {pointerId:5,clientX:553,clientY:260});
-  stage.fire('pointermove', {pointerId:5,clientX:210,clientY:220});
-  stage.fire('pointerup', {pointerId:5});
+  place.fire('pointerdown', { button: 0, pointerId: 5, clientX: 560, clientY: 260 });
+  place.fire('pointermove', { pointerId: 5, clientX: 553, clientY: 260 });
+  stage.fire('pointermove', { pointerId: 5, clientX: 210, clientY: 220 });
+  stage.fire('pointerup', { pointerId: 5 });
   assert.ok(shop.isPlacing());
-  assert.equal(save.placed.length,0);
+  assert.equal(save.placed.length, 0);
   click('Flip');
-  assert.match(stage.children.at(-1).style.transform,/scaleX\(-1\)/);
+  assert.match(stage.children.at(-1).style.transform, /scaleX\(-1\)/);
   await click('Done');
-  assert.equal(finished,1);
-  assert.equal(shop.isEditing(),false);
-  assert.deepEqual(save.placed,[{id:'branch-1',itemId:branch.id,x:.3,y:.5,flipped:true}]);
+  assert.equal(finished, 1);
+  assert.equal(shop.isEditing(), false);
+  assert.deepEqual(save.placed, [{ id: 'branch-1', itemId: branch.id, x: 0.3, y: 0.5, flipped: true }]);
   root.findLabel('Move Oak branch').fire('click');
   click('Duplicate');
   await click('Confirm');
-  assert.equal(save.placed.length,2);
-  assert.equal(save.inventory[branch.id],undefined);
-  assert.equal(save.stats.coins,60);
+  assert.equal(save.placed.length, 2);
+  assert.equal(save.inventory[branch.id], undefined);
+  assert.equal(save.stats.coins, 60);
   const before = save.placed;
   root.findLabel('Move Oak branch').fire('click');
   click('Delete');
-  assert.equal(save.placed.length,2);
+  assert.equal(save.placed.length, 2);
   await click('Put away');
-  assert.equal(save.placed.length,1);
-  assert.equal(shop.canUndo(),true);
+  assert.equal(save.placed.length, 1);
+  assert.equal(shop.canUndo(), true);
   await shop.undo();
-  assert.deepEqual(save.placed,before);
+  assert.deepEqual(save.placed, before);
   await shop.undo();
-  assert.equal(save.inventory[branch.id],1);
-  assert.equal(shop.canRedo(),true);
+  assert.equal(save.inventory[branch.id], 1);
+  assert.equal(shop.canRedo(), true);
   await shop.redo();
-  assert.deepEqual(save.placed,before);
+  assert.deepEqual(save.placed, before);
   await shop.redo();
-  assert.deepEqual(save.placed,[before[1]]);
-  assert.equal(shop.canRedo(),false);
+  assert.deepEqual(save.placed, [before[1]]);
+  assert.equal(shop.canRedo(), false);
 });

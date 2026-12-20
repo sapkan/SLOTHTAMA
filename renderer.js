@@ -7,7 +7,7 @@
   const editButton = $('pet-edit');
   const editBanner = $('edit-banner');
   const controls = $('placement-controls');
-  const tabs = ['care','boutique','dna','home','stats','items','build','settings'];
+  const tabs = ['care', 'boutique', 'dna', 'home', 'stats', 'items', 'build', 'settings'];
   const fake = $('debug-window');
 
   let brain;
@@ -28,132 +28,183 @@
   let lastShape = '';
 
   let refreshQueued = false;
-  let release = {}, applyingUpdate = false;
+  let release = {},
+    applyingUpdate = false;
   let nextOfferAt = 0;
 
   function showRelease(state) {
     if (!state) return;
     release = state;
-    const notice = state.minimum ? 'Version '+state.minimum.version+' or later is recommended. '+state.minimum.reason
-      : state.message || state.statusMessage || (state.configured ? 'Updates are checked in the background.'
-        : 'Updates are unavailable in this build.');
+    const notice = state.minimum
+      ? 'Version ' + state.minimum.version + ' or later is recommended. ' + state.minimum.reason
+      : state.message ||
+        state.statusMessage ||
+        (state.configured
+          ? 'Updates are checked in the background.'
+          : 'Updates are unavailable in this build.');
     const label = $('release-status');
-    const text = 'Content '+state.version+' · '+state.channel+'. '+notice;
-    if (label.textContent!==text) label.textContent=text;
-    $('check-update').hidden=!state.configured || state.testing;
-    $('apply-update').hidden=!state.available;
-    $('install-update').hidden=!state.shellReady;
+    const text = 'Content ' + state.version + ' · ' + state.channel + '. ' + notice;
+    if (label.textContent !== text) label.textContent = text;
+    $('check-update').hidden = !state.configured || state.testing;
+    $('apply-update').hidden = !state.available;
+    $('install-update').hidden = !state.shellReady;
   }
 
-  async function applyUpdate(type, automatic=false) {
+  async function applyUpdate(type, automatic = false) {
     if (applyingUpdate || !layout?.active) return;
-    const blocked = () => held || fakeDrag || uiPressed || shop?.isEditing() || dialog() ||
-      prefs.pinned || prefs.always || saveStatus?.readOnly;
+    const blocked = () =>
+      held ||
+      fakeDrag ||
+      uiPressed ||
+      shop?.isEditing() ||
+      dialog() ||
+      prefs.pinned ||
+      prefs.always ||
+      saveStatus?.readOnly;
     if (blocked()) {
-      if (!automatic) $('release-status').textContent='Finish editing or dragging, close any dialogs, and unpin the dock.';
+      if (!automatic)
+        $('release-status').textContent =
+          'Finish editing or dragging, close any dialogs, and unpin the dock.';
       return;
     }
     if (automatic && panel.classList.contains('open')) return;
-    applyingUpdate=true;
+    applyingUpdate = true;
     try {
       await saveNotes();
       if (blocked() || pendingNotes) return;
-      const checkpoint=brain?.checkpoint();
-      if (type==='apply' && !checkpoint) {
-        if (!automatic) $('release-status').textContent='Wait for your sloth to settle on a surface.';
+      const checkpoint = brain?.checkpoint();
+      if (type === 'apply' && !checkpoint) {
+        if (!automatic) $('release-status').textContent = 'Wait for your sloth to settle on a surface.';
         return;
       }
-      document.body.inert=true;
-      const result=await petHost.update({type,version:release.available,checkpoint});
-      if (!result?.ok && !automatic) $('release-status').textContent=result?.error || 'Check for an update again.';
+      document.body.inert = true;
+      const result = await petHost.update({ type, version: release.available, checkpoint });
+      if (!result?.ok && !automatic)
+        $('release-status').textContent = result?.error || 'Check for an update again.';
     } catch {
-      if (!automatic) $('release-status').textContent='The update could not be applied. Try again later.';
+      if (!automatic) $('release-status').textContent = 'The update could not be applied. Try again later.';
     } finally {
-      document.body.inert=false;
-      applyingUpdate=false;
+      document.body.inert = false;
+      applyingUpdate = false;
     }
   }
 
   petHost.onRelease(showRelease);
-  window.addEventListener('error',event=>petHost.rendererError(event.message || 'The desktop view stopped responding.'));
-  window.addEventListener('unhandledrejection',event=>petHost.rendererError(event.reason?.message || 'A desktop task failed.'));
+  window.addEventListener('error', event =>
+    petHost.rendererError(event.message || 'The desktop view stopped responding.')
+  );
+  window.addEventListener('unhandledrejection', event =>
+    petHost.rendererError(event.reason?.message || 'A desktop task failed.')
+  );
 
   const reveal = SlothReveal.createReveal();
   const defaults = SlothReveal.defaults;
-  const prefs = {radius:defaults.REVEAL_RADIUS_PX,hideRadius:defaults.HIDE_RADIUS_PX,
-    dwellMs:defaults.DWELL_MS,graceMs:defaults.GRACE_MS,fadeMs:defaults.FADE_MS,
-    pinned:false,always:false,reduced:false,alerts:false};
+  const prefs = {
+    radius: defaults.REVEAL_RADIUS_PX,
+    hideRadius: defaults.HIDE_RADIUS_PX,
+    dwellMs: defaults.DWELL_MS,
+    graceMs: defaults.GRACE_MS,
+    fadeMs: defaults.FADE_MS,
+    pinned: false,
+    always: false,
+    reduced: false,
+    alerts: false,
+  };
   const hint = $('first-hint');
   let care, boutique, preview;
   const dialog = () => panel.querySelector('[role="dialog"]:not([hidden]),dialog[open]');
   const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const storageKey = 'sloth-ui-v1';
-  try { Object.assign(prefs,JSON.parse(localStorage.getItem(storageKey))); } catch {}
-  let deadline, hintTimer, command, blurred = false, touch = false, keyboard = false;
-  let uiPressed = false, settingsReady = false, showHint = !localStorage.getItem('sloth-hint-v1');
+  try {
+    Object.assign(prefs, JSON.parse(localStorage.getItem(storageKey)));
+  } catch {}
+  let deadline,
+    hintTimer,
+    command,
+    blurred = false,
+    touch = false,
+    keyboard = false;
+  let uiPressed = false,
+    settingsReady = false,
+    showHint = !localStorage.getItem('sloth-hint-v1');
   let activeTab = 'care';
   let fallback;
   function paintBubble() {
-    const ctx=$('portrait').getContext('2d');
-    ctx.setTransform(1.72,0,0,1.72,72,73);
-    const rig={spine:Array.from({length:6},()=>({position:{x:0,y:0}})),
-      view:{yaw:-.09,pitch:0,blink:0,yawn:0,curl:0,roll:-.1}};
-    ctx.scale(1,-1);
-    SlothPortrait.draw(ctx,rig,{d:{x:1,y:0},n:{x:0,y:-1},reducedMotion:true});
+    const ctx = $('portrait').getContext('2d');
+    ctx.setTransform(1.72, 0, 0, 1.72, 72, 73);
+    const rig = {
+      spine: Array.from({ length: 6 }, () => ({ position: { x: 0, y: 0 } })),
+      view: { yaw: -0.09, pitch: 0, blink: 0, yawn: 0, curl: 0, roll: -0.1 },
+    };
+    ctx.scale(1, -1);
+    SlothPortrait.draw(ctx, rig, { d: { x: 1, y: 0 }, n: { x: 0, y: -1 }, reducedMotion: true });
   }
   function applySettings() {
-    ui.style.setProperty('--fade',prefs.fadeMs+'ms');
-    ui.classList.toggle('reduced',prefs.reduced || systemMotion.matches);
-    $('pin').setAttribute('aria-pressed',String(prefs.pinned));
-    for(const key of Object.keys(prefs)) {
-      const el=$(key);
+    ui.style.setProperty('--fade', prefs.fadeMs + 'ms');
+    ui.classList.toggle('reduced', prefs.reduced || systemMotion.matches);
+    $('pin').setAttribute('aria-pressed', String(prefs.pinned));
+    for (const key of Object.keys(prefs)) {
+      const el = $(key);
       if (!el) continue;
-      if (el.type==='checkbox') el.checked=prefs[key];
-      else el.value=prefs[key];
+      if (el.type === 'checkbox') el.checked = prefs[key];
+      else el.value = prefs[key];
     }
-    if(settingsReady) localStorage.setItem(storageKey,JSON.stringify(prefs));
-    settingsReady=true;
+    if (settingsReady) localStorage.setItem(storageKey, JSON.stringify(prefs));
+    settingsReady = true;
     queueRegions();
   }
   function dismissHint() {
     clearTimeout(hintTimer);
-    hint.hidden=true;
+    hint.hidden = true;
     launcher.classList.remove('hinting');
-    localStorage.setItem('sloth-hint-v1','seen');
+    localStorage.setItem('sloth-hint-v1', 'seen');
     queueRegions();
   }
   function requestControls(action) {
-    command=action;
-    if (['show','toggle','focus'].includes(action)) blurred=false;
+    command = action;
+    if (['show', 'toggle', 'focus'].includes(action)) blurred = false;
     queueRegions();
   }
   function readReveal(editing) {
-    const now=performance.now();
-    const box=visibleRect(launcher);
+    const now = performance.now();
+    const box = visibleRect(launcher);
     if (!box) return reveal.snapshot();
-    const prev=reveal.snapshot();
-    const rects=prev.shown ? [visibleRect(panel),visibleRect(controls)] : [];
-    const focused=panel.contains(document.activeElement) &&
+    const prev = reveal.snapshot();
+    const rects = prev.shown ? [visibleRect(panel), visibleRect(controls)] : [];
+    const focused =
+      panel.contains(document.activeElement) &&
       (keyboard || document.activeElement.matches('input,textarea,select,[contenteditable=true]'));
-    const state=reveal.update(now,{...prefs,command,touch,blurred,editing,focused,
-      dialog:!!dialog(),dragging:!!(uiPressed || shop?.isPlacing()),point:pointer,rects,
-      center:{x:box.x+box.width/2,y:box.y+box.height/2},width:layout.area.width,height:layout.area.height});
-    command=undefined;
+    const state = reveal.update(now, {
+      ...prefs,
+      command,
+      touch,
+      blurred,
+      editing,
+      focused,
+      dialog: !!dialog(),
+      dragging: !!(uiPressed || shop?.isPlacing()),
+      point: pointer,
+      rects,
+      center: { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+      width: layout.area.width,
+      height: layout.area.height,
+    });
+    command = undefined;
     clearTimeout(deadline);
-    const next=reveal.nextAt();
-    if(Number.isFinite(next)) deadline=setTimeout(queueRegions,Math.max(1,Math.ceil(next-now)));
-    launcher.classList.toggle('near',state.near);
-    if (ui.dataset.state!==state.state) {
-      ui.dataset.state=state.state;
-      panel.classList.toggle('open',state.shown);
-      panel.inert=!state.interactive;
-      panel.setAttribute('aria-hidden',String(!state.interactive));
-      launcher.setAttribute('aria-expanded',String(state.shown));
-      if(state.shown && !hint.hidden) dismissHint();
-      if(!state.shown) {
+    const next = reveal.nextAt();
+    if (Number.isFinite(next)) deadline = setTimeout(queueRegions, Math.max(1, Math.ceil(next - now)));
+    launcher.classList.toggle('near', state.near);
+    if (ui.dataset.state !== state.state) {
+      ui.dataset.state = state.state;
+      panel.classList.toggle('open', state.shown);
+      panel.inert = !state.interactive;
+      panel.setAttribute('aria-hidden', String(!state.interactive));
+      launcher.setAttribute('aria-expanded', String(state.shown));
+      if (state.shown && !hint.hidden) dismissHint();
+      if (!state.shown) {
         boutique?.clear();
-        $('shortcuts').hidden=true;
-        $('help').setAttribute('aria-expanded','false');
+        $('shortcuts').hidden = true;
+        $('help').setAttribute('aria-expanded', 'false');
       }
     }
     return state;
@@ -169,12 +220,12 @@
     ui.hidden = !layout?.active;
     stage.hidden = !layout?.active;
     if (!area) return;
-    if(layout.active && showHint) {
-      showHint=false;
-      hint.hidden=false;
+    if (layout.active && showHint) {
+      showHint = false;
+      hint.hidden = false;
       launcher.classList.add('hinting');
-      localStorage.setItem('sloth-hint-v1','seen');
-      hintTimer=setTimeout(dismissHint,5500);
+      localStorage.setItem('sloth-hint-v1', 'seen');
+      hintTimer = setTimeout(dismissHint, 5500);
     }
     for (const [key, value] of Object.entries(area)) {
       document.documentElement.style.setProperty(`--work-${key}`, `${value}px`);
@@ -186,7 +237,12 @@
     const rect = debug.fullscreen ? layout?.area : debug.rect;
     if (!rect) return;
     fake.classList.toggle('is-fullscreen', Boolean(debug.fullscreen));
-    for (const [key, value] of Object.entries({ left: rect.x, top: rect.y, width: rect.width, height: rect.height })) {
+    for (const [key, value] of Object.entries({
+      left: rect.x,
+      top: rect.y,
+      width: rect.width,
+      height: rect.height,
+    })) {
       fake.style[key] = `${value}px`;
     }
   }
@@ -198,37 +254,53 @@
     if (!petHost.linux) return [];
     const { x, y, width, height } = rect;
     return [
-      { x, y, width, height: 5 }, { x, y: y + height - 5, width, height: 5 },
-      { x, y, width: 5, height }, { x: x + width - 5, y, width: 5, height },
+      { x, y, width, height: 5 },
+      { x, y: y + height - 5, width, height: 5 },
+      { x, y, width: 5, height },
+      { x: x + width - 5, y, width: 5, height },
       visibleRect(fake.querySelector('span')),
     ].filter(Boolean);
   }
 
-  fake.addEventListener('pointerdown', (event) => {
+  fake.addEventListener('pointerdown', event => {
     if (event.button !== 0 || debug.fullscreen || !debug.rect) return;
-    fakeDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, rect: debug.rect,
-      resize: event.target.classList.contains('debug-resize') };
+    fakeDrag = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      rect: debug.rect,
+      resize: event.target.classList.contains('debug-resize'),
+    };
     fake.setPointerCapture(event.pointerId);
     queueRegions();
   });
-  fake.addEventListener('pointermove', (event) => {
+  fake.addEventListener('pointermove', event => {
     if (fakeDrag?.id !== event.pointerId || !layout?.active) return;
     const { rect, resize } = fakeDrag;
     const { x, y, width, height } = layout.area;
     const dx = event.clientX - fakeDrag.x;
     const dy = event.clientY - fakeDrag.y;
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-    debug.rect = resize ? { ...rect,
-      width: clamp(rect.width + dx, 200, x + width - rect.x),
-      height: clamp(rect.height + dy, 120, y + height - rect.y),
-    } : { ...rect, x: clamp(rect.x + dx, x, x + width - rect.width),
-      y: clamp(rect.y + dy, y, y + height - rect.height) };
+    debug.rect = resize
+      ? {
+          ...rect,
+          width: clamp(rect.width + dx, 200, x + width - rect.x),
+          height: clamp(rect.height + dy, 120, y + height - rect.y),
+        }
+      : {
+          ...rect,
+          x: clamp(rect.x + dx, x, x + width - rect.width),
+          y: clamp(rect.y + dy, y, y + height - rect.height),
+        };
     showFake();
     petHost.moveFake(debug.rect);
     queueRegions();
   });
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    fake.addEventListener(event, () => { fakeDrag = null; queueRegions(); });
+    fake.addEventListener(event, () => {
+      fakeDrag = null;
+      queueRegions();
+    });
   }
 
   function refreshRegions() {
@@ -246,23 +318,30 @@
       editButton.title = editing ? 'Finish editing (E)' : 'Edit items (E when the pet is focused)';
     }
     editBanner.hidden = !editing || placing || !save?.placed.length;
-    panel.classList.toggle('placing',placing);
-    $('undo').disabled=placing || !shop?.canUndo();
-    $('redo').disabled=placing || !shop?.canRedo();
-    const bubbleRect=visibleRect(launcher);
-    const revealState=readReveal(editing);
-    const painted=revealState.interactive || (petHost.linux && revealState.state==='HIDING');
-    const panelRect=painted ? visibleRect(panel) : null;
-    const shopRect = ['items','clothes','build'].includes(activeTab) && !editing ? panelRect : null;
+    panel.classList.toggle('placing', placing);
+    $('undo').disabled = placing || !shop?.canUndo();
+    $('redo').disabled = placing || !shop?.canRedo();
+    const bubbleRect = visibleRect(launcher);
+    const revealState = readReveal(editing);
+    const painted = revealState.interactive || (petHost.linux && revealState.state === 'HIDING');
+    const panelRect = painted ? visibleRect(panel) : null;
+    const shopRect = ['items', 'clothes', 'build'].includes(activeTab) && !editing ? panelRect : null;
     const reportKey = JSON.stringify(shopRect);
     if (reportKey !== lastPanelReport) {
       lastPanelReport = reportKey;
       petHost.reportPanel(shopRect);
     }
-    const regions = layout?.active ? [
-      bubbleRect, panelRect, visibleRect(hint), visibleRect(controls), slothRect, ...fakeRegions(),
-      ...(shop?.getRegions() || []),
-    ].filter(Boolean) : [];
+    const regions = layout?.active
+      ? [
+          bubbleRect,
+          panelRect,
+          visibleRect(hint),
+          visibleRect(controls),
+          slothRect,
+          ...fakeRegions(),
+          ...(shop?.getRegions() || []),
+        ].filter(Boolean)
+      : [];
     if (petHost.linux) {
       const rectangles = [...regions, ...debugRegions];
       const shape = JSON.stringify(rectangles);
@@ -273,9 +352,16 @@
       return;
     }
 
-    const inside = Boolean(layout?.active && (held || fakeDrag || pointer && regions.some(({ x, y, width, height }) =>
-      pointer.x >= x && pointer.x < x + width && pointer.y >= y && pointer.y < y + height
-    )));
+    const inside = Boolean(
+      layout?.active &&
+        (held ||
+          fakeDrag ||
+          (pointer &&
+            regions.some(
+              ({ x, y, width, height }) =>
+                pointer.x >= x && pointer.x < x + width && pointer.y >= y && pointer.y < y + height
+            )))
+    );
     if (inside !== interactive) {
       interactive = inside;
       petHost.interactive(inside);
@@ -287,28 +373,29 @@
     refreshQueued = true;
     requestAnimationFrame(refreshRegions);
     // A fully clipped X11 overlay can have no compositor frames at startup.
-    fallback=setTimeout(refreshRegions,48);
+    fallback = setTimeout(refreshRegions, 48);
   }
 
   function setTab(tab) {
-    if (tab!=='care') care?.cancel();
-    if (tab!=='dna') dialog()?.querySelector('.dna-cancel')?.click();
-    if (saveStatus?.readOnly) tab='dna';
-    if (tab==='shop') tab='boutique';
-    if(tab!=='boutique') boutique?.clear();
-    more(tabs.indexOf(tab)>=3);
-    panel.scrollTop=0;
+    if (tab !== 'care') care?.cancel();
+    if (tab !== 'dna') dialog()?.querySelector('.dna-cancel')?.click();
+    if (saveStatus?.readOnly) tab = 'dna';
+    if (tab === 'shop') tab = 'boutique';
+    if (tab !== 'boutique') boutique?.clear();
+    more(tabs.indexOf(tab) >= 3);
+    panel.scrollTop = 0;
     if (!tabs.includes(tab)) return;
-    activeTab=tab;
-    panel.dataset.view=tab;
-    const group=['clothes','items','build'].includes(tab) ? 'shop' : tab;
+    activeTab = tab;
+    panel.dataset.view = tab;
+    const group = ['clothes', 'items', 'build'].includes(tab) ? 'shop' : tab;
     for (const name of tabs) {
-      const button=$(name+'-tab');
-      button.tabIndex=name===tab ? 0 : -1;
-      button.setAttribute('aria-selected',String(name===tab));
+      const button = $(name + '-tab');
+      button.tabIndex = name === tab ? 0 : -1;
+      button.setAttribute('aria-selected', String(name === tab));
     }
-    for (const name of ['care','boutique','dna','home','stats','shop','settings']) $(name+'-panel').hidden=name!==group;
-    $(group+'-panel').setAttribute('aria-labelledby',tab+'-tab');
+    for (const name of ['care', 'boutique', 'dna', 'home', 'stats', 'shop', 'settings'])
+      $(name + '-panel').hidden = name !== group;
+    $(group + '-panel').setAttribute('aria-labelledby', tab + '-tab');
     queueRegions();
   }
 
@@ -316,16 +403,16 @@
     care?.cancel();
     finishEdit();
     dialog()?.querySelector('.dna-cancel')?.click();
-    uiPressed=false;
+    uiPressed = false;
     document.activeElement?.blur();
     requestControls('escape');
   }
 
   function syncState() {
     if (save) {
-      const savedNotes=save.notes ?? localStorage.getItem('sloth-notes') ?? '';
-      if (!pendingNotes && $('notes')!==document.activeElement) $('notes').value=savedNotes;
-      recovery?.update(save,saveStatus);
+      const savedNotes = save.notes ?? localStorage.getItem('sloth-notes') ?? '';
+      if (!pendingNotes && $('notes') !== document.activeElement) $('notes').value = savedNotes;
+      recovery?.update(save, saveStatus);
       hud?.update(save);
       care?.update(save);
       boutique?.update(save);
@@ -353,7 +440,7 @@
       shop?.setEditMode(false);
     }
     syncState();
-    if (changed) brain?.setLayout(saveStatus?.readOnly ? {...next,active:false} : next);
+    if (changed) brain?.setLayout(saveStatus?.readOnly ? { ...next, active: false } : next);
     if (next.active && saveStatus?.readOnly) showSaveStatus(saveStatus);
   }
 
@@ -363,45 +450,45 @@
     const call = audio.createOscillator();
     const gain = audio.createGain();
     const t = audio.currentTime;
-    call.frequency.setValueAtTime(650,t);
-    call.frequency.exponentialRampToValueAtTime(960,t+.67);
-    gain.gain.setValueAtTime(0,t);
-    gain.gain.linearRampToValueAtTime(.013,t+.19);
-    gain.gain.linearRampToValueAtTime(0,t+.72);
+    call.frequency.setValueAtTime(650, t);
+    call.frequency.exponentialRampToValueAtTime(960, t + 0.67);
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.013, t + 0.19);
+    gain.gain.linearRampToValueAtTime(0, t + 0.72);
     call.connect(gain).connect(audio.destination);
     call.start(t);
-    call.stop(t+.73);
+    call.stop(t + 0.73);
   }
 
-  async function dispatch(action,hand=false) {
+  async function dispatch(action, hand = false) {
     try {
       if (action.settings?.sound && window.AudioContext) {
         audio ??= new AudioContext();
         await audio.resume();
       }
-      const before=save;
+      const before = save;
       const result = await petHost.dispatch(action);
-      if (result.ok && ['tend','pet','feed','nap','groom'].includes(action.type)) {
-        care?.sharedMoment(action.type==='tend' ? action.tool : action.type,before,result.save);
+      if (result.ok && ['tend', 'pet', 'feed', 'nap', 'groom'].includes(action.type)) {
+        care?.sharedMoment(action.type === 'tend' ? action.tool : action.type, before, result.save);
       }
-      if (result.ok && action.type==='tend') {
-        brain?.signal(action.tool,pointer);
+      if (result.ok && action.type === 'tend') {
+        brain?.signal(action.tool, pointer);
         SlothAudio.play('tap');
       }
       if (result.ok && action.type === 'pet') brain?.respondToPet(hand);
-      if(result.ok && ['buy','equip','rebirth','pet','feed','nap','groom'].includes(action.type)) {
-        if(['buy','rebirth'].includes(action.type)) SlothAudio.play('purchase');
+      if (result.ok && ['buy', 'equip', 'rebirth', 'pet', 'feed', 'nap', 'groom'].includes(action.type)) {
+        if (['buy', 'rebirth'].includes(action.type)) SlothAudio.play('purchase');
         burst();
-        if(['groom','nap'].includes(action.type)) brain?.signal(action.type);
+        if (['groom', 'nap'].includes(action.type)) brain?.signal(action.type);
       }
       if (result.ok && action.type === 'feed') brain?.signal('feed');
       if (result.ok && action.type === 'settings' && action.settings.sound) {
         whistle();
-        brain?.signal('sound',pointer);
+        brain?.signal('sound', pointer);
       }
-      if (result.ok && ['place','move'].includes(action.type)) {
+      if (result.ok && ['place', 'move'].includes(action.type)) {
         const targets = shop.getTargets();
-        brain?.signal('item',targets.find(t=>t.id===action.id) || targets.at(-1));
+        brain?.signal('item', targets.find(t => t.id === action.id) || targets.at(-1));
       }
       return result;
     } catch (error) {
@@ -410,194 +497,255 @@
   }
 
   launcher.addEventListener('click', () => {
-    if(shop?.isEditing()) return closePanel();
+    if (shop?.isEditing()) return closePanel();
     requestControls('toggle');
   });
-  launcher.addEventListener('focus', () => { if(keyboard) requestControls('focus'); });
-  $('pet-close').addEventListener('click',closePanel);
-  $('open-reports').onclick=()=>petHost.openReports();
-  $('check-update').onclick=async()=>{
-    const button=$('check-update');
-    button.disabled=true;
-    $('release-status').textContent='Checking for updates…';
+  launcher.addEventListener('focus', () => {
+    if (keyboard) requestControls('focus');
+  });
+  $('pet-close').addEventListener('click', closePanel);
+  $('open-reports').onclick = () => petHost.openReports();
+  $('check-update').onclick = async () => {
+    const button = $('check-update');
+    button.disabled = true;
+    $('release-status').textContent = 'Checking for updates…';
     try {
-      const result=await petHost.update({type:'check'});
-      if (result.error) $('release-status').textContent=result.error;
+      const result = await petHost.update({ type: 'check' });
+      if (result.error) $('release-status').textContent = result.error;
     } catch {
-      $('release-status').textContent='Updates are unavailable. Try again later.';
-    } finally {button.disabled=false;}
+      $('release-status').textContent = 'Updates are unavailable. Try again later.';
+    } finally {
+      button.disabled = false;
+    }
   };
-  $('apply-update').onclick=()=>applyUpdate('apply');
-  $('install-update').onclick=()=>applyUpdate('restart');
-  $('pin').addEventListener('click',()=>{
-    prefs.pinned=!prefs.pinned;
+  $('apply-update').onclick = () => applyUpdate('apply');
+  $('install-update').onclick = () => applyUpdate('restart');
+  $('pin').addEventListener('click', () => {
+    prefs.pinned = !prefs.pinned;
     applySettings();
   });
-  $('help').addEventListener('click',()=>{
-    $('shortcuts').hidden=!$('shortcuts').hidden;
-    $('help').setAttribute('aria-expanded',String(!$('shortcuts').hidden));
+  $('help').addEventListener('click', () => {
+    $('shortcuts').hidden = !$('shortcuts').hidden;
+    $('help').setAttribute('aria-expanded', String(!$('shortcuts').hidden));
     queueRegions();
   });
-  hint.addEventListener('click',dismissHint);
+  hint.addEventListener('click', dismissHint);
   async function saveNotes() {
     clearTimeout(notesTimer);
-    if(!pendingNotes || saveStatus?.readOnly) return;
-    const draft=pendingNotes;
-    const result=await dispatch({type:'notes',...draft});
-    if(result.ok && pendingNotes===draft) {
-      pendingNotes=undefined;
+    if (!pendingNotes || saveStatus?.readOnly) return;
+    const draft = pendingNotes;
+    const result = await dispatch({ type: 'notes', ...draft });
+    if (result.ok && pendingNotes === draft) {
+      pendingNotes = undefined;
       localStorage.removeItem('sloth-notes');
     }
   }
-  $('notes').addEventListener('input',()=>{
+  $('notes').addEventListener('input', () => {
     if (!save) return;
-    pendingNotes={slothId:save.dna.slothId,text:$('notes').value};
+    pendingNotes = { slothId: save.dna.slothId, text: $('notes').value };
     clearTimeout(notesTimer);
-    notesTimer=setTimeout(saveNotes,450);
+    notesTimer = setTimeout(saveNotes, 450);
   });
   function flushLifecycle() {
     void saveNotes();
     petHost.flush();
   }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden) flushLifecycle();});
-  window.addEventListener('pagehide',flushLifecycle);
-  window.addEventListener('blur',flushLifecycle);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushLifecycle();
+  });
+  window.addEventListener('pagehide', flushLifecycle);
+  window.addEventListener('blur', flushLifecycle);
   function more(open) {
-    panel.classList.toggle('expanded',open);
-    $('more').setAttribute('aria-expanded',String(open));
+    panel.classList.toggle('expanded', open);
+    $('more').setAttribute('aria-expanded', String(open));
   }
-  $('more').onclick=()=> {
-    if (panel.classList.contains('expanded') && tabs.indexOf(activeTab)>2) setTab('care');
+  $('more').onclick = () => {
+    if (panel.classList.contains('expanded') && tabs.indexOf(activeTab) > 2) setTab('care');
     else more(!panel.classList.contains('expanded'));
   };
-  function audioState(){
-    $('mute').setAttribute('aria-pressed',String(SlothAudio.muted));
-    $('mute').title=SlothAudio.muted?'Unmute sounds':'Mute sounds';
-    $('mute').setAttribute('aria-label',$('mute').title);
+  function audioState() {
+    $('mute').setAttribute('aria-pressed', String(SlothAudio.muted));
+    $('mute').title = SlothAudio.muted ? 'Unmute sounds' : 'Mute sounds';
+    $('mute').setAttribute('aria-label', $('mute').title);
   }
-  $('mute').onclick=()=>{SlothAudio.toggle();audioState();};
+  $('mute').onclick = () => {
+    SlothAudio.toggle();
+    audioState();
+  };
   audioState();
-  function burst(){
+  function burst() {
     if (ui.classList.contains('reduced') || panel.inert) return;
-    for (let i=0;i<7;i++) {
-      const fleck=document.createElement('span');
-      fleck.className='fleck';
-      fleck.textContent=i%2?'✦':'❧';
+    for (let i = 0; i < 7; i++) {
+      const fleck = document.createElement('span');
+      fleck.className = 'fleck';
+      fleck.textContent = i % 2 ? '✦' : '❧';
       panel.append(fleck);
-      const flight=fleck.animate([{opacity:0,transform:'translate(0,0)'},{opacity:.95,offset:.24},
-        {opacity:0,transform:'translate('+((i-3)*26)+'px,'+(-38-Math.random()*50)+'px) rotate(45deg)'}],
-        {duration:1150,easing:'ease-out'});
-      flight.onfinish=()=>fleck.remove();
+      const flight = fleck.animate(
+        [
+          { opacity: 0, transform: 'translate(0,0)' },
+          { opacity: 0.95, offset: 0.24 },
+          {
+            opacity: 0,
+            transform: 'translate(' + (i - 3) * 26 + 'px,' + (-38 - Math.random() * 50) + 'px) rotate(45deg)',
+          },
+        ],
+        { duration: 1150, easing: 'ease-out' }
+      );
+      flight.onfinish = () => fleck.remove();
     }
   }
-  ui.addEventListener('pointerover',event=>{
-    const button=event.target.closest('button:enabled');
-    if(button && !button.contains(event.relatedTarget)) SlothAudio.play('hover');
+  ui.addEventListener('pointerover', event => {
+    const button = event.target.closest('button:enabled');
+    if (button && !button.contains(event.relatedTarget)) SlothAudio.play('hover');
   });
-  ui.addEventListener('click',event=>{
-    if(event.target.closest('button:enabled')) SlothAudio.play(event.target.closest('[role=tab]')?'tab':'tap');
-  },true);
-  for(const control of $('ui-settings').querySelectorAll('input')) {
-    control.addEventListener('change',()=>{
-      const key=control.id;
-      prefs[key]=control.type==='checkbox' ? control.checked :
-        Math.max(Number(control.min),Math.min(Number(control.max),Number(control.value)));
-      if (key==='radius') prefs.hideRadius=prefs.radius+50;
-      prefs.hideRadius=Math.max(prefs.hideRadius,prefs.radius+10);
+  ui.addEventListener(
+    'click',
+    event => {
+      if (event.target.closest('button:enabled'))
+        SlothAudio.play(event.target.closest('[role=tab]') ? 'tab' : 'tap');
+    },
+    true
+  );
+  for (const control of $('ui-settings').querySelectorAll('input')) {
+    control.addEventListener('change', () => {
+      const key = control.id;
+      prefs[key] =
+        control.type === 'checkbox'
+          ? control.checked
+          : Math.max(Number(control.min), Math.min(Number(control.max), Number(control.value)));
+      if (key === 'radius') prefs.hideRadius = prefs.radius + 50;
+      prefs.hideRadius = Math.max(prefs.hideRadius, prefs.radius + 10);
       applySettings();
     });
   }
-  systemMotion.addEventListener('change',applySettings);
-  for (const name of tabs) $(name+'-tab').addEventListener('click',()=>setTab(name));
-  panel.querySelector('[role=tablist]').addEventListener('keydown',event=>{
-    if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+  systemMotion.addEventListener('change', applySettings);
+  for (const name of tabs) $(name + '-tab').addEventListener('click', () => setTab(name));
+  panel.querySelector('[role=tablist]').addEventListener('keydown', event => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const i=tabs.indexOf(activeTab)+(event.key==='ArrowRight'?1:-1);
-    setTab(event.key==='Home' ? 'care' : event.key==='End' ? 'settings' : tabs[(i+tabs.length)%tabs.length]);
-    $(activeTab+'-tab').focus();
+    const i = tabs.indexOf(activeTab) + (event.key === 'ArrowRight' ? 1 : -1);
+    setTab(
+      event.key === 'Home' ? 'care' : event.key === 'End' ? 'settings' : tabs[(i + tabs.length) % tabs.length]
+    );
+    $(activeTab + '-tab').focus();
   });
   function finishEdit() {
     shop?.setEditMode(false);
     queueRegions();
   }
   function toggleEdit() {
-    if(!layout?.active || !shop || saveStatus?.readOnly) return;
-    if(shop.isEditing()) return finishEdit();
+    if (!layout?.active || !shop || saveStatus?.readOnly) return;
+    if (shop.isEditing()) return finishEdit();
     shop.setEditMode(true);
     setTab(save.placed.length ? 'build' : 'items');
     requestControls('show');
   }
-  editButton.addEventListener('click',toggleEdit);
-  $('undo').addEventListener('click',()=>shop.undo());
-  $('redo').addEventListener('click',()=>shop.redo());
-  window.addEventListener('keydown', event=>{
-    keyboard=true;
-    if (event.code==='KeyR' && event.shiftKey && (event.ctrlKey || event.metaKey) && !event.repeat) {
-      event.preventDefault();
-      petHost.openReports();
-      return;
-    }
-    if (event.code==='KeyD' && event.shiftKey && (event.ctrlKey || event.metaKey) && !event.repeat) {
-      event.preventDefault();
-      petHost.toggleDeveloperTools();
-      return;
-    }
-    if(event.key==='Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      if (care?.tool) return care.cancel();
-      if(dialog()) dialog().querySelector('.dna-cancel')?.click();
-      else closePanel();
-      return;
-    }
-    if(event.repeat || event.ctrlKey || event.metaKey || event.altKey ||
-      event.target.closest?.('input:not([type=range]),textarea,select,[contenteditable=true]')) return;
-    if(event.key.toLowerCase()==='d') {
-      event.preventDefault();
-      petHost.toggleDebug();
-    } else if(event.key.toLowerCase()==='e') {
-      event.preventDefault();
-      toggleEdit();
-    }
-  },true);
-  window.addEventListener('pointerdown',event=>{
-    keyboard=false;
-    touch=event.pointerType==='touch' || matchMedia('(hover:none)').matches;
-    uiPressed=panel.contains(event.target);
-    if(touch && !launcher.contains(event.target)) requestControls(uiPressed ? 'show' : 'outside');
-    queueRegions();
-  },true);
-  for(const type of ['pointerup','pointercancel']) window.addEventListener(type,()=>{
-    uiPressed=false;
-    queueRegions();
-  },true);
+  editButton.addEventListener('click', toggleEdit);
+  $('undo').addEventListener('click', () => shop.undo());
+  $('redo').addEventListener('click', () => shop.redo());
+  window.addEventListener(
+    'keydown',
+    event => {
+      keyboard = true;
+      if (event.code === 'KeyR' && event.shiftKey && (event.ctrlKey || event.metaKey) && !event.repeat) {
+        event.preventDefault();
+        petHost.openReports();
+        return;
+      }
+      if (event.code === 'KeyD' && event.shiftKey && (event.ctrlKey || event.metaKey) && !event.repeat) {
+        event.preventDefault();
+        petHost.toggleDeveloperTools();
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (care?.tool) return care.cancel();
+        if (dialog()) dialog().querySelector('.dna-cancel')?.click();
+        else closePanel();
+        return;
+      }
+      if (
+        event.repeat ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        event.target.closest?.('input:not([type=range]),textarea,select,[contenteditable=true]')
+      )
+        return;
+      if (event.key.toLowerCase() === 'd') {
+        event.preventDefault();
+        petHost.toggleDebug();
+      } else if (event.key.toLowerCase() === 'e') {
+        event.preventDefault();
+        toggleEdit();
+      }
+    },
+    true
+  );
+  window.addEventListener(
+    'pointerdown',
+    event => {
+      keyboard = false;
+      touch = event.pointerType === 'touch' || matchMedia('(hover:none)').matches;
+      uiPressed = panel.contains(event.target);
+      if (touch && !launcher.contains(event.target)) requestControls(uiPressed ? 'show' : 'outside');
+      queueRegions();
+    },
+    true
+  );
+  for (const type of ['pointerup', 'pointercancel'])
+    window.addEventListener(
+      type,
+      () => {
+        uiPressed = false;
+        queueRegions();
+      },
+      true
+    );
   function updatePointer(point) {
-    if(!layout?.active || !point) return;
-    if (pointer?.x===point.x && pointer?.y===point.y) return;
-    pointer=point;
-    blurred=false;
+    if (!layout?.active || !point) return;
+    if (pointer?.x === point.x && pointer?.y === point.y) return;
+    pointer = point;
+    blurred = false;
     queueRegions();
   }
-  window.addEventListener('pointermove',event=>{
-    if(event.pointerType==='mouse') touch=false;
-    updatePointer({x:event.clientX,y:event.clientY});
-  },{capture:true,passive:true});
-  window.addEventListener('blur',()=>{ blurred=true; uiPressed=false; queueRegions(); });
-  window.addEventListener('focus',()=>{ blurred=false; queueRegions(); });
-  window.addEventListener('focusin',queueRegions);
-  window.addEventListener('focusout',queueRegions);
-  window.addEventListener('resize',queueRegions);
-  window.addEventListener('orientationchange',queueRegions);
-  document.documentElement.addEventListener('pointerleave',event=>{
+  window.addEventListener(
+    'pointermove',
+    event => {
+      if (event.pointerType === 'mouse') touch = false;
+      updatePointer({ x: event.clientX, y: event.clientY });
+    },
+    { capture: true, passive: true }
+  );
+  window.addEventListener('blur', () => {
+    blurred = true;
+    uiPressed = false;
+    queueRegions();
+  });
+  window.addEventListener('focus', () => {
+    blurred = false;
+    queueRegions();
+  });
+  window.addEventListener('focusin', queueRegions);
+  window.addEventListener('focusout', queueRegions);
+  window.addEventListener('resize', queueRegions);
+  window.addEventListener('orientationchange', queueRegions);
+  document.documentElement.addEventListener('pointerleave', event => {
     // Crossing an X11 input-shape edge also emits pointerleave. Only
     // treat a real display exit as a departure from the bubble zone.
-    if(event.clientX<=0 || event.clientY<=0 || event.clientX>=innerWidth-1 || event.clientY>=innerHeight-1) {
-      pointer=undefined;
+    if (
+      event.clientX <= 0 ||
+      event.clientY <= 0 ||
+      event.clientX >= innerWidth - 1 ||
+      event.clientY >= innerHeight - 1
+    ) {
+      pointer = undefined;
       queueRegions();
     }
   });
   const observer = new ResizeObserver(queueRegions);
-  for(const element of [launcher,panel,controls]) observer.observe(element);
+  for (const element of [launcher, panel, controls]) observer.observe(element);
   applySettings();
   paintBubble();
   setTab('care');
@@ -607,8 +755,10 @@
     obstacles = list;
     brain?.setObstacles(list);
   });
-  petHost.onIdle(idle=>brain?.signal(idle?"idle":"presence"));
-  petHost.onCursor(point => { if (!touch) updatePointer(point); });
+  petHost.onIdle(idle => brain?.signal(idle ? 'idle' : 'presence'));
+  petHost.onCursor(point => {
+    if (!touch) updatePointer(point);
+  });
   petHost.onDebug(next => {
     debug = next;
     showFake();
@@ -616,154 +766,207 @@
     queueRegions();
   });
   function showSaveStatus(status) {
-    const recovered=saveStatus?.readOnly && !status.readOnly;
-    saveStatus=status;
-    const away=status.away;
-    const minutes=away?.minutes || 0;
-    const elapsed=minutes>=480 ? '8h+' : minutes<60 ? minutes+'m' :
-      Math.floor(minutes/60)+'h'+(minutes%60 ? ' '+(minutes%60)+'m' : '');
-    const text=status.issue || (away && !sessionStorage.getItem('sloth-away-seen') ?
-      (save?.dna?.name || 'Your sloth')+' saved your spot · '+elapsed+' away' :
-      status.lastSaved ? 'Saved just now' : 'Preparing save…');
-    const label=$('save-status');
-    if(label.textContent!==text) label.textContent=text;
-    label.classList.toggle('problem',!!status.issue);
-    launcher.classList.toggle('save-warning',!!status.issue);
-    if(recovered && layout?.active) brain?.setLayout(layout);
-    if(status.readOnly && layout?.active) {
+    const recovered = saveStatus?.readOnly && !status.readOnly;
+    saveStatus = status;
+    const away = status.away;
+    const minutes = away?.minutes || 0;
+    const elapsed =
+      minutes >= 480
+        ? '8h+'
+        : minutes < 60
+          ? minutes + 'm'
+          : Math.floor(minutes / 60) + 'h' + (minutes % 60 ? ' ' + (minutes % 60) + 'm' : '');
+    const text =
+      status.issue ||
+      (away && !sessionStorage.getItem('sloth-away-seen')
+        ? (save?.dna?.name || 'Your sloth') + ' saved your spot · ' + elapsed + ' away'
+        : status.lastSaved
+          ? 'Saved just now'
+          : 'Preparing save…');
+    const label = $('save-status');
+    if (label.textContent !== text) label.textContent = text;
+    label.classList.toggle('problem', !!status.issue);
+    launcher.classList.toggle('save-warning', !!status.issue);
+    if (recovered && layout?.active) brain?.setLayout(layout);
+    if (status.readOnly && layout?.active) {
       setTab('dna');
       requestControls('show');
     }
-    $('dna-panel').classList.toggle('recovery-only',status.readOnly);
-    editButton.disabled=status.readOnly;
-    recovery?.update(save,status);
+    $('dna-panel').classList.toggle('recovery-only', status.readOnly);
+    editButton.disabled = status.readOnly;
+    recovery?.update(save, status);
   }
-  launcher.addEventListener('click',()=>sessionStorage.setItem('sloth-away-seen','1'));
+  launcher.addEventListener('click', () => sessionStorage.setItem('sloth-away-seen', '1'));
   petHost.onSaveStatus(showSaveStatus);
   petHost.onState((next, restored) => {
-    if(restored || (save && save.dna.slothId!==next.dna.slothId)) {
+    if (restored || (save && save.dna.slothId !== next.dna.slothId)) {
       clearTimeout(notesTimer);
-      pendingNotes=undefined;
-      $('notes').value=next.notes || '';
+      pendingNotes = undefined;
+      $('notes').value = next.notes || '';
       brain?.adopt(next);
     }
-    save=next;
+    save = next;
     syncState();
   });
   petHost.onOpenTab(tab => {
     setTab(tab);
     requestControls('show');
-    keyboard=true;
-    requestAnimationFrame(()=>$(activeTab+'-tab').focus());
+    keyboard = true;
+    requestAnimationFrame(() => $(activeTab + '-tab').focus());
   });
 
   // The dock can cover the real pet. Mirror the same rendered frame in
   // the selected card, without moving the pet or advancing a second rig.
-  const mirror=document.createElement('canvas');
-  mirror.className='fitting';
-  mirror.width=300;
-  mirror.height=144;
-  mirror.setAttribute('aria-hidden','true');
-  const scene=document.querySelector('body > canvas');
+  const mirror = document.createElement('canvas');
+  mirror.className = 'fitting';
+  mirror.width = 300;
+  mirror.height = 144;
+  mirror.setAttribute('aria-hidden', 'true');
+  const scene = document.querySelector('body > canvas');
   function fitPreview() {
     if (!preview || !slothRect || !layout?.active) return;
-    const selected=panel.querySelector('.bt-preview[aria-pressed=true]');
+    const selected = panel.querySelector('.bt-preview[aria-pressed=true]');
     if (!selected) return;
-    if (mirror.parentNode!==selected) selected.querySelector('canvas').after(mirror);
-    const {x,y,width,height}=slothRect;
+    if (mirror.parentNode !== selected) selected.querySelector('canvas').after(mirror);
+    const { x, y, width, height } = slothRect;
     if (!width || !height) return;
-    const ratio=scene.width/innerWidth;
-    const scale=Math.min(mirror.width/width,mirror.height/height);
-    const w=width*scale,h=height*scale;
-    const ctx=mirror.getContext('2d');
-    ctx.clearRect(0,0,mirror.width,mirror.height);
-    ctx.drawImage(scene,x*ratio,y*ratio,width*ratio,height*ratio,
-      (mirror.width-w)/2,(mirror.height-h)/2,w,h);
+    const ratio = scene.width / innerWidth;
+    const scale = Math.min(mirror.width / width, mirror.height / height);
+    const w = width * scale,
+      h = height * scale;
+    const ctx = mirror.getContext('2d');
+    ctx.clearRect(0, 0, mirror.width, mirror.height);
+    ctx.drawImage(
+      scene,
+      x * ratio,
+      y * ratio,
+      width * ratio,
+      height * ratio,
+      (mirror.width - w) / 2,
+      (mirror.height - h) / 2,
+      w,
+      h
+    );
   }
-  petHost.getData().then((data) => {
-    save ??= data.save;
-    showRelease(data.release);
-    if (data.platformNotice) {
-      $('platform-notice').textContent = data.platformNotice;
-      $('platform-notice').hidden = false;
-    }
-    if (save.settings?.sound && window.AudioContext) audio = new AudioContext();
-    SlothAccessories.configure?.(data.items);
-    SlothAudio.configure(data.sounds || {});
-    care=SlothCare.create({root:$('care-panel'),dnaRoot:$('dna-panel'),dispatch,
-      onTool(tool) {
-        const badge=$('tool-badge');
-        badge.hidden=!tool;
-        scene.style.cursor=tool ? SlothTending.cursor(tool) : '';
-        if (tool) badge.style.backgroundImage=`url("${SlothTending.icon(tool).toDataURL()}")`;
-      }});
-    SlothTending.bind(scene,()=>care.tool,care.use,event=>{
-      if (!slothRect || shop?.isEditing()) return false;
-      const {x,y,width,height}=slothRect;
-      return event.clientX>=x && event.clientX<x+width && event.clientY>=y && event.clientY<y+height;
-    },capture=>{held=capture;queueRegions();});
-    recovery=SlothRecovery.create($('dna-panel'),dispatch);
-    showSaveStatus(data.status);
-    boutique=SlothBoutique.create({root:$('boutique-panel'),items:data.items,dispatch,preview:item=>{preview=item;mirror.remove();}});
-    hud = SlothHud.createHud({ root: $('stats-panel'), dispatch });
-    shop = SlothShop.createShop({
-      root: $('shop-panel'), stage, controls, items: data.items, dispatch,
-      onRegionsChanged: queueRegions, onDone:finishEdit,
-      onSurfacesChanged: () => brain?.refreshSurfaces(),
-    });
-    brain = SlothBrain.createBrain({
-      canvas: document.querySelector('canvas[aria-label="Sloth desktop pet"]'),
-      getSave: () => preview ? {...save,equipped:{...save.equipped,[preview.slot]:preview.id}} : save,
-      onActivity: activity => {
-        const indicator = $('pet-activity');
-        if (indicator.textContent !== activity) indicator.textContent = activity;
-      },
-      setRect(rect, marks = []) {
-        slothRect = rect;
-        debugRegions = marks;
-        queueRegions();
-      },
-      setCapture(capture) {
-        held = capture;
-        queueRegions();
-      },
-      getFeedback:()=>care.feedback,
-      onRender(rig,options) {
-        if (activeTab==='care' && panel.classList.contains('open')) care.paint(rig,options);
-      },
-      onPet: hand => dispatch({ type: 'pet' },hand),
-      stepItems: dt => shop.stepItems(dt),
-      getItems: () => shop.getTargets(),
-      reduceMotion:()=>prefs.reduced,
-      restoreCheckpoint:data.checkpoint,
-      onIntent: snapshot => {
-        hud.live(snapshot);
-        care.live(snapshot);
-        if (preview) requestAnimationFrame(fitPreview);
-        launcher.classList.toggle('alert',prefs.alerts && !!save.wellness.moment);
-        if ($('pet-reason').textContent!==snapshot.reason) $('pet-reason').textContent=snapshot.reason;
-        if (release.available && snapshot.activity==='sleep' && performance.now()>=nextOfferAt) {
-          nextOfferAt=performance.now()+8000;
-          void applyUpdate('apply',true);
+  petHost
+    .getData()
+    .then(data => {
+      save ??= data.save;
+      showRelease(data.release);
+      if (data.platformNotice) {
+        $('platform-notice').textContent = data.platformNotice;
+        $('platform-notice').hidden = false;
+      }
+      if (save.settings?.sound && window.AudioContext) audio = new AudioContext();
+      SlothAccessories.configure?.(data.items);
+      SlothAudio.configure(data.sounds || {});
+      care = SlothCare.create({
+        root: $('care-panel'),
+        dnaRoot: $('dna-panel'),
+        dispatch,
+        onTool(tool) {
+          const badge = $('tool-badge');
+          badge.hidden = !tool;
+          scene.style.cursor = tool ? SlothTending.cursor(tool) : '';
+          if (tool) badge.style.backgroundImage = `url("${SlothTending.icon(tool).toDataURL()}")`;
+        },
+      });
+      SlothTending.bind(
+        scene,
+        () => care.tool,
+        care.use,
+        event => {
+          if (!slothRect || shop?.isEditing()) return false;
+          const { x, y, width, height } = slothRect;
+          return (
+            event.clientX >= x &&
+            event.clientX < x + width &&
+            event.clientY >= y &&
+            event.clientY < y + height
+          );
+        },
+        capture => {
+          held = capture;
+          queueRegions();
         }
-      },
-      onWhistle: whistle,
-      getPlacedSurfaces: () => shop.getSurfaces(),
+      );
+      recovery = SlothRecovery.create($('dna-panel'), dispatch);
+      showSaveStatus(data.status);
+      boutique = SlothBoutique.create({
+        root: $('boutique-panel'),
+        items: data.items,
+        dispatch,
+        preview: item => {
+          preview = item;
+          mirror.remove();
+        },
+      });
+      hud = SlothHud.createHud({ root: $('stats-panel'), dispatch });
+      shop = SlothShop.createShop({
+        root: $('shop-panel'),
+        stage,
+        controls,
+        items: data.items,
+        dispatch,
+        onRegionsChanged: queueRegions,
+        onDone: finishEdit,
+        onSurfacesChanged: () => brain?.refreshSurfaces(),
+      });
+      brain = SlothBrain.createBrain({
+        canvas: document.querySelector('canvas[aria-label="Sloth desktop pet"]'),
+        getSave: () =>
+          preview ? { ...save, equipped: { ...save.equipped, [preview.slot]: preview.id } } : save,
+        onActivity: activity => {
+          const indicator = $('pet-activity');
+          if (indicator.textContent !== activity) indicator.textContent = activity;
+        },
+        setRect(rect, marks = []) {
+          slothRect = rect;
+          debugRegions = marks;
+          queueRegions();
+        },
+        setCapture(capture) {
+          held = capture;
+          queueRegions();
+        },
+        getFeedback: () => care.feedback,
+        onRender(rig, options) {
+          if (activeTab === 'care' && panel.classList.contains('open')) care.paint(rig, options);
+        },
+        onPet: hand => dispatch({ type: 'pet' }, hand),
+        stepItems: dt => shop.stepItems(dt),
+        getItems: () => shop.getTargets(),
+        reduceMotion: () => prefs.reduced,
+        restoreCheckpoint: data.checkpoint,
+        onIntent: snapshot => {
+          hud.live(snapshot);
+          care.live(snapshot);
+          if (preview) requestAnimationFrame(fitPreview);
+          launcher.classList.toggle('alert', prefs.alerts && !!save.wellness.moment);
+          if ($('pet-reason').textContent !== snapshot.reason) $('pet-reason').textContent = snapshot.reason;
+          if (release.available && snapshot.activity === 'sleep' && performance.now() >= nextOfferAt) {
+            nextOfferAt = performance.now() + 8000;
+            void applyUpdate('apply', true);
+          }
+        },
+        onWhistle: whistle,
+        getPlacedSurfaces: () => shop.getSurfaces(),
+      });
+      brain.setObstacles(obstacles);
+      brain.setDebug(Boolean(debug.surfaces));
+      syncState();
+      if (layout) brain.setLayout(saveStatus?.readOnly ? { ...layout, active: false } : layout);
+      petHost.rendererReady(data.release.version);
+      if (data.reportAvailable && !localStorage.getItem('sloth-report-choice-v1')) {
+        setTimeout(() => {
+          if (!layout?.active || localStorage.getItem('sloth-report-choice-v1')) return;
+          localStorage.setItem('sloth-report-choice-v1', 'seen');
+          petHost.openReports();
+        }, 1000);
+      }
+    })
+    .catch(error => {
+      console.error('Could not load sloth controls:', error);
+      $('stats-panel').textContent = 'Could not load sloth controls.';
     });
-    brain.setObstacles(obstacles);
-    brain.setDebug(Boolean(debug.surfaces));
-    syncState();
-    if (layout) brain.setLayout(saveStatus?.readOnly ? {...layout,active:false} : layout);
-    petHost.rendererReady(data.release.version);
-    if (data.reportAvailable && !localStorage.getItem('sloth-report-choice-v1')) {
-      setTimeout(()=>{
-        if (!layout?.active || localStorage.getItem('sloth-report-choice-v1')) return;
-        localStorage.setItem('sloth-report-choice-v1','seen');
-        petHost.openReports();
-      },1000);
-    }
-  }).catch((error) => {
-    console.error('Could not load sloth controls:', error);
-    $('stats-panel').textContent = 'Could not load sloth controls.';
-  });
 })();

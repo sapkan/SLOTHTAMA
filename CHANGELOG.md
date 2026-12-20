@@ -1,0 +1,19 @@
+# Slothy! changelog
+
+## 1.0.0-beta.1
+
+An unsigned desktop test build. Stable promotion, code signing, notarization and legal approval remain separate owner decisions.
+
+### Your sloth
+
+- A save that fails just after the journal rename gets another disk check. If the new state cannot be verified, the app pauses writes to protect your progress.
+- Corrupt profiles enter recovery instead of being replaced by stale migration files. Import validates stored personalities and archived sloths.
+- Claws stay planted during window turns. After a monitor shrinks, the sloth returns to the visible work area on the first frame.
+- The tray, installer and website icons now use the upper-left portrait. The habitat has a new original SVG landscape.
+
+### Updates and delivery
+
+- A withdrawn content update rolls back during its trial. All current displays must be ready before the app accepts the new version.
+- The website includes an Electron tour, a screenshot gallery, a fallback still for the limited demo and an explicit unsigned beta label.
+- The native packaging workflow checks the overlay, the dock and an existing profile. The Pages workflow checks the published landing page and demo after deployment.
+- The desktop profile folder, application ID, Recovery Code and backup format remain compatible with the earlier app.

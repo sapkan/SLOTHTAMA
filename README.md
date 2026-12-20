@@ -4,9 +4,11 @@ Formerly Slothtama.
 
 A plain JavaScript Electron app with one transparent canvas overlay per display. The sloth lives on the primary display by default. It crawls the floor, climbs the walls and hangs upside down from the ceiling of that display's work area.
 
+See the [beta changes](CHANGELOG.md) and [QA steps](QA.md). The limited browser preview uses a temporary pet. The desktop app stores your pet locally.
+
 ## Run
 
-Install Node.js 22.12 or later. Open a terminal in the folder containing `package.json` and run the following commands.
+Use Node.js 24. Open a terminal in the folder containing `package.json` and run the following commands.
 
 ```sh
 npm ci
@@ -87,7 +89,7 @@ Build with `node tools/build-preview.js` and serve `build/preview` with any loca
 
 Use `npm run pack` for an unpacked development bundle. Run `npm run dist:linux` on Linux, `npm run dist:win` on Windows, or `npm run dist:mac` on macOS. The build writes an AppImage, NSIS installer, or universal DMG and updater ZIP into `dist/`. The profile remains in the operating system's Electron user-data directory. See [packaging and signing instructions](docs/PACKAGING.md) for platform requirements and verified costs.
 
-The Linux overlay uses X11. On a Wayland desktop with XWayland, start a raw AppImage with `./Slothy-1.0.0-linux-x64.AppImage --ozone-platform=x11` if the compositor selects the native Wayland backend. An X11 session supports window-aware patrol. Under Wayland, Settings explains the fallback.
+The Linux overlay uses X11. On a Wayland desktop with XWayland, start a raw AppImage with `./Slothy-1.0.0-beta.1-linux-x64.AppImage --ozone-platform=x11` if the compositor selects the native Wayland backend. An X11 session supports window-aware patrol. Under Wayland, Settings explains the fallback.
 
 Developer tools are available with **Ctrl+Shift+D** (**Command+Shift+D** on macOS) on the focused overlay, or with `--sloth-developer` at launch. Use **D** to toggle the surface display once developer tools are enabled.
 
@@ -101,4 +103,4 @@ In Settings, **Report a problem** opens the review form. **Ctrl+Shift+R** or **C
 4. Upload reviewed artifacts, then sign the channel policy with the exact content version and installer hashes. Serve the policy and renderer bundles over HTTPS. Use a small beta rollout, verify live reload and rollback, and increase the percentage after reviewing results. See [feed format and controls](docs/UPDATE-FEED.md).
 5. Codex can prepare and test code, document failures, and, with authorization, open a beta PR. The owner holds the private keys, configures GitHub Secrets and hosting, publishes signed policies and releases, and approves promotion to stable.
 
-Build the landing page with `node tools/build-site.cjs`. It includes the browser demo and enables downloads when you supply approved artifact URLs. The [privacy draft](docs/PRIVACY-DRAFT.md), [terms draft](docs/TERMS-DRAFT.md), and [asset notices](THIRD_PARTY_LICENSES.md) are ready for owner review.
+Build the landing page with `node tools/build-site.cjs`. It includes the browser demo and has a separate [GitHub Pages workflow](.github/workflows/pages.yml). Use the `--latest` option after the output path for published release metadata. The [privacy draft](docs/PRIVACY-DRAFT.md), [terms draft](docs/TERMS-DRAFT.md), and [asset notices](THIRD_PARTY_LICENSES.md) are ready for owner review.

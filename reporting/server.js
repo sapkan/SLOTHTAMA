@@ -4,9 +4,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const net = require('node:net');
-const {randomBytes,createHash,createHmac} = require('node:crypto');
-const {DatabaseSync} = require('node:sqlite');
-const {MAX_REQUEST, normalizeReport} = require('./protocol');
+const { randomBytes, createHash, createHmac } = require('node:crypto');
+const { DatabaseSync } = require('node:sqlite');
+const { MAX_REQUEST, normalizeReport } = require('./protocol');
 
 const DAY = 86_400_000;
 const RETENTION = 30 * DAY;
@@ -18,7 +18,7 @@ const MAX_ACTIVE_UPLOADS = 3;
 const DELIVERY_INTERVAL = 60_000;
 
 function openInbox(directory) {
-  fs.mkdirSync(directory, {recursive:true, mode:0o700});
+  fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const file = path.join(directory, 'inbox.sqlite');
   const lock = fs.openSync(file, 'a', 0o600);
   fs.closeSync(lock);
@@ -46,11 +46,17 @@ function openInbox(directory) {
 function problemKey(report) {
   // Group anonymous matching symptoms by build. Cap the text considered
   // for automatic faults to their message and first few stack frames.
-  const message = report.description.toLowerCase().split('\n').slice(0, 4).join(' ')
-    .replace(/\b\d+\b/g, '#').replace(/\s+/g, ' ').trim();
-  return createHash('sha256').update(JSON.stringify([
-    report.kind, report.appVersion, report.contentVersion, report.severity, message,
-  ])).digest('hex');
+  const message = report.description
+    .toLowerCase()
+    .split('\n')
+    .slice(0, 4)
+    .join(' ')
+    .replace(/\b\d+\b/g, '#')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return createHash('sha256')
+    .update(JSON.stringify([report.kind, report.appVersion, report.contentVersion, report.severity, message]))
+    .digest('hex');
 }
 
 function weekOf(time) {
@@ -62,14 +68,29 @@ function weekOf(time) {
 function privateWebhook(value) {
   if (!value) return null;
   const url = new URL(value);
-  if (url.protocol !== 'https:' || !['discord.com','canary.discord.com','ptb.discord.com'].includes(url.hostname) ||
-      url.username || url.password || url.search || url.hash || !/^\/api\/webhooks\/\d+\/[\w-]+$/.test(url.pathname)) {
+  if (
+    url.protocol !== 'https:' ||
+    !['discord.com', 'canary.discord.com', 'ptb.discord.com'].includes(url.hostname) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    !/^\/api\/webhooks\/\d+\/[\w-]+$/.test(url.pathname)
+  ) {
     throw new Error('Provide a valid server-side Discord webhook.');
   }
   return url.href;
 }
 
-function createNotifier({db,discordWebhook,issueRepo,issueToken,fetchImpl=globalThis.fetch,now=Date.now,log=console}) {
+function createNotifier({
+  db,
+  discordWebhook,
+  issueRepo,
+  issueToken,
+  fetchImpl = globalThis.fetch,
+  now = Date.now,
+  log = console,
+}) {
   const discord = privateWebhook(discordWebhook);
   if (Boolean(issueRepo) !== Boolean(issueToken) || (issueRepo && !/^[\w.-]+\/[\w.-]+$/.test(issueRepo))) {
     throw new Error('GitHub delivery needs the repository owner/name and a server-side issue token.');
@@ -82,7 +103,9 @@ function createNotifier({db,discordWebhook,issueRepo,issueToken,fetchImpl=global
   const deliveredDiscord = db.prepare('UPDATE groups SET discordSent=1 WHERE fingerprint=?');
   const deliveredGithub = db.prepare('UPDATE groups SET githubSent=1 WHERE fingerprint=?');
   const getState = db.prepare('SELECT value FROM state WHERE key=?');
-  const setState = db.prepare('INSERT INTO state (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
+  const setState = db.prepare(
+    'INSERT INTO state (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value'
+  );
   const recent = db.prepare(`
     SELECT g.fingerprint, g.appVersion, g.contentVersion, g.severity, g.affected, COUNT(r.id) AS reports
     FROM reports r JOIN groups g ON r.fingerprint=g.fingerprint
@@ -93,14 +116,17 @@ function createNotifier({db,discordWebhook,issueRepo,issueToken,fetchImpl=global
       group.severity + ' · ' + group.reports + ' reports',
       'Affected users estimate: ' + group.affected + ' distinct network sources',
       'App ' + group.appVersion + ' · Content ' + group.contentVersion,
-      'Reference ' + group.fingerprint.slice(0,16),
+      'Reference ' + group.fingerprint.slice(0, 16),
     ].join('\n');
   }
 
   async function post(url, payload, headers = {}) {
     const response = await fetchImpl(url, {
-      method:'POST', redirect:'error', signal:AbortSignal.timeout(10_000),
-      headers:{'content-type':'application/json',...headers}, body:JSON.stringify(payload),
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000),
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify(payload),
     });
     await response.body?.cancel?.().catch(() => {});
     if (!response.ok) throw new Error('The notification service returned HTTP ' + response.status + '.');
@@ -109,21 +135,35 @@ function createNotifier({db,discordWebhook,issueRepo,issueToken,fetchImpl=global
   async function sendGroup(group) {
     if (!group.discordSent && discord) {
       try {
-        await post(discord, {content:'Slothy! problem report\n' + summary(group), allowed_mentions:{parse:[]}});
+        await post(discord, {
+          content: 'Slothy! problem report\n' + summary(group),
+          allowed_mentions: { parse: [] },
+        });
         deliveredDiscord.run(group.fingerprint);
-      } catch { log.warn('Discord delivery failed. The notification will retry.'); }
+      } catch {
+        log.warn('Discord delivery failed. The notification will retry.');
+      }
     }
     if (!group.githubSent && github) {
       try {
-        await post(github, {
-          title:'Slothy! ' + group.severity + ' report in ' + group.appVersion,
-          body:summary(group) + '\n\nReport details are available to the owner through the private reporting inbox.',
-        }, {
-          accept:'application/vnd.github+json', authorization:'Bearer ' + issueToken,
-          'x-github-api-version':'2022-11-28',
-        });
+        await post(
+          github,
+          {
+            title: 'Slothy! ' + group.severity + ' report in ' + group.appVersion,
+            body:
+              summary(group) +
+              '\n\nReport details are available to the owner through the private reporting inbox.',
+          },
+          {
+            accept: 'application/vnd.github+json',
+            authorization: 'Bearer ' + issueToken,
+            'x-github-api-version': '2022-11-28',
+          }
+        );
         deliveredGithub.run(group.fingerprint);
-      } catch { log.warn('GitHub issue delivery failed. The notification will retry.'); }
+      } catch {
+        log.warn('GitHub issue delivery failed. The notification will retry.');
+      }
     }
   }
 
@@ -146,10 +186,12 @@ function createNotifier({db,discordWebhook,issueRepo,issueToken,fetchImpl=global
       }
       await post(discord, {
         content,
-        allowed_mentions:{parse:[]},
+        allowed_mentions: { parse: [] },
       });
       setState.run('digest', week);
-    } catch { log.warn('Weekly digest delivery failed. The notification will retry.'); }
+    } catch {
+      log.warn('Weekly digest delivery failed. The notification will retry.');
+    }
   }
 
   let running;
@@ -164,15 +206,24 @@ function createNotifier({db,discordWebhook,issueRepo,issueToken,fetchImpl=global
   }
   return {
     flush() {
-      if (!running) running = send().finally(() => { running = undefined; });
+      if (!running)
+        running = send().finally(() => {
+          running = undefined;
+        });
       return running;
     },
-    async close() { closed = true; await running; },
+    async close() {
+      closed = true;
+      await running;
+    },
   };
 }
 
 function sendJson(response, status, body) {
-  response.writeHead(status, {'content-type':'application/json; charset=utf-8', 'cache-control':'no-store'});
+  response.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+  });
   response.end(JSON.stringify(body));
 }
 
@@ -184,7 +235,7 @@ function readBody(request) {
       size += chunk.length;
       if (size > MAX_REQUEST) {
         parts.length = 0;
-        reject(Object.assign(new Error('Report is too large.'), {status:413}));
+        reject(Object.assign(new Error('Report is too large.'), { status: 413 }));
       } else parts.push(chunk);
     });
     request.once('error', reject);
@@ -196,12 +247,24 @@ function readBody(request) {
 }
 
 function createReceiver({
-  directory, discordWebhook, issueRepo, issueToken, trustedProxy, fetchImpl, now=Date.now, log=console, automaticDelivery=true,
+  directory,
+  discordWebhook,
+  issueRepo,
+  issueToken,
+  trustedProxy,
+  fetchImpl,
+  now = Date.now,
+  log = console,
+  automaticDelivery = true,
 }) {
   const db = openInbox(directory);
   let notifier;
-  try { notifier = createNotifier({db,discordWebhook,issueRepo,issueToken,fetchImpl,now,log}); }
-  catch (error) { db.close(); throw error; }
+  try {
+    notifier = createNotifier({ db, discordWebhook, issueRepo, issueToken, fetchImpl, now, log });
+  } catch (error) {
+    db.close();
+    throw error;
+  }
   const secret = randomBytes(32);
   const sources = new Map();
   const affectedByProblem = new Map();
@@ -227,7 +290,8 @@ function createReceiver({
     pruneReports.run(at - RETENTION);
     pruneGroups.run(at - RETENTION);
     db.exec('PRAGMA incremental_vacuum(50); PRAGMA wal_checkpoint(TRUNCATE);');
-    for (const [key,entry] of affectedByProblem) if (entry.since < at - 7 * DAY) affectedByProblem.delete(key);
+    for (const [key, entry] of affectedByProblem)
+      if (entry.since < at - 7 * DAY) affectedByProblem.delete(key);
   }
 
   function sourceOf(request) {
@@ -248,22 +312,23 @@ function createReceiver({
     const count = sources.get(source) || 0;
     if (totalRequests >= GLOBAL_REQUESTS_PER_MINUTE || count >= REQUESTS_PER_MINUTE) return false;
     totalRequests++;
-    sources.set(source,count + 1);
+    sources.set(source, count + 1);
     return true;
   }
 
   function store(report, source, at) {
     if (byId.get(report.id)) return;
-    const payload = JSON.stringify(report), bytes = Buffer.byteLength(payload);
+    const payload = JSON.stringify(report),
+      bytes = Buffer.byteLength(payload);
     const current = allSize.get();
     if (current.total >= MAX_REPORTS || current.bytes + bytes > MAX_INBOX_BYTES) {
-      throw Object.assign(new Error('Report inbox is at capacity. Try again later.'), {status:503});
+      throw Object.assign(new Error('Report inbox is at capacity. Try again later.'), { status: 503 });
     }
     const fingerprint = problemKey(report);
     let estimate = affectedByProblem.get(fingerprint);
     if (!estimate) {
-      estimate = {since:at,seen:new Set()};
-      affectedByProblem.set(fingerprint,estimate);
+      estimate = { since: at, seen: new Set() };
+      affectedByProblem.set(fingerprint, estimate);
     }
     // Addresses never go to SQLite or a third party. The in-memory count is
     // an approximate lower bound where multiple users share a network.
@@ -271,7 +336,14 @@ function createReceiver({
     db.exec('BEGIN IMMEDIATE');
     try {
       insert.run(report.id, at, fingerprint, bytes, payload);
-      group.run(fingerprint, report.appVersion, report.contentVersion, report.severity, estimate.seen.size, at);
+      group.run(
+        fingerprint,
+        report.appVersion,
+        report.contentVersion,
+        report.severity,
+        estimate.seen.size,
+        at
+      );
       db.exec('COMMIT');
     } catch (error) {
       db.exec('ROLLBACK');
@@ -280,57 +352,77 @@ function createReceiver({
   }
 
   async function serve(request, response) {
-    if (request.method === 'GET' && request.url === '/health') return sendJson(response, 200, {ready:true});
-    if (request.method !== 'POST' || request.url !== '/v1/reports') return sendJson(response, 404, {error:'Not found.'});
+    if (request.method === 'GET' && request.url === '/health')
+      return sendJson(response, 200, { ready: true });
+    if (request.method !== 'POST' || request.url !== '/v1/reports')
+      return sendJson(response, 404, { error: 'Not found.' });
     const at = now();
     const source = createHmac('sha256', secret).update(sourceOf(request)).digest('hex');
-    if (!allow(source, at)) return sendJson(response, 429, {error:'Too many reports. Try again later.'});
+    if (!allow(source, at)) return sendJson(response, 429, { error: 'Too many reports. Try again later.' });
     if (!/^application\/json(?:\s*;|$)/i.test(request.headers['content-type'] || '')) {
-      return sendJson(response, 415, {error:'Send a JSON report.'});
+      return sendJson(response, 415, { error: 'Send a JSON report.' });
     }
-    if (Number(request.headers['content-length']) > MAX_REQUEST) return sendJson(response, 413, {error:'Report is too large.'});
-    if (activeUploads >= MAX_ACTIVE_UPLOADS) return sendJson(response, 503, {error:'The report inbox is busy. Try again later.'});
+    if (Number(request.headers['content-length']) > MAX_REQUEST)
+      return sendJson(response, 413, { error: 'Report is too large.' });
+    if (activeUploads >= MAX_ACTIVE_UPLOADS)
+      return sendJson(response, 503, { error: 'The report inbox is busy. Try again later.' });
 
     let report;
     activeUploads++;
     try {
       report = normalizeReport(JSON.parse(await readBody(request)));
-    } catch(error) {
-      return sendJson(response, error.status || 400, {error:error.status === 413 ? 'Report is too large.' : 'Invalid report.'});
+    } catch (error) {
+      return sendJson(response, error.status || 400, {
+        error: error.status === 413 ? 'Report is too large.' : 'Invalid report.',
+      });
     } finally {
       activeUploads--;
     }
     try {
       prune(at);
       store(report, source, at);
-      sendJson(response, 202, {accepted:true});
-    } catch(error) {
+      sendJson(response, 202, { accepted: true });
+    } catch (error) {
       if (error.status !== 503) log.error('The report inbox could not accept a submission.');
-      return sendJson(response, 503, {error:'Could not store the report. Try again later.'});
+      return sendJson(response, 503, { error: 'Could not store the report. Try again later.' });
     }
   }
 
-  const server = http.createServer({
-    requestTimeout:15_000, headersTimeout:10_000, connectionsCheckingInterval:1000,
-    keepAliveTimeout:5000, maxHeaderSize:8192,
-  }, (request, response) => {
-    void serve(request,response).catch(() => {
-      if (!response.headersSent) sendJson(response, 503, {error:'Reporting is unavailable.'});
-      else response.end();
-    });
-  });
+  const server = http.createServer(
+    {
+      requestTimeout: 15_000,
+      headersTimeout: 10_000,
+      connectionsCheckingInterval: 1000,
+      keepAliveTimeout: 5000,
+      maxHeaderSize: 8192,
+    },
+    (request, response) => {
+      void serve(request, response).catch(() => {
+        if (!response.headersSent) sendJson(response, 503, { error: 'Reporting is unavailable.' });
+        else response.end();
+      });
+    }
+  );
   // Drop idle connections as well as enforcing the overall request timeout.
   server.on('connection', socket => socket.setTimeout(15_000, () => socket.destroy()));
 
   async function maintenance() {
-    try { prune(now()); await notifier.flush(); }
-    catch { log.error('Reporting maintenance failed. It will retry.'); }
+    try {
+      prune(now());
+      await notifier.flush();
+    } catch {
+      log.error('Reporting maintenance failed. It will retry.');
+    }
   }
-  const timer = automaticDelivery ? setInterval(() => { void maintenance(); }, DELIVERY_INTERVAL) : null;
+  const timer = automaticDelivery
+    ? setInterval(() => {
+        void maintenance();
+      }, DELIVERY_INTERVAL)
+    : null;
   timer?.unref();
   return {
     server,
-    flush:maintenance,
+    flush: maintenance,
     async close() {
       clearInterval(timer);
       if (server.listening) await new Promise(resolve => server.close(resolve));
@@ -344,15 +436,18 @@ if (require.main === module) {
   const env = process.env;
   if (!env.SLOTH_REPORT_DIRECTORY) throw new Error('Set SLOTH_REPORT_DIRECTORY to a private directory.');
   const receiver = createReceiver({
-    directory:env.SLOTH_REPORT_DIRECTORY, discordWebhook:env.SLOTH_DISCORD_WEBHOOK,
-    issueRepo:env.SLOTH_ISSUE_REPO, issueToken:env.SLOTH_ISSUE_TOKEN, trustedProxy:env.SLOTH_REPORT_TRUSTED_PROXY,
+    directory: env.SLOTH_REPORT_DIRECTORY,
+    discordWebhook: env.SLOTH_DISCORD_WEBHOOK,
+    issueRepo: env.SLOTH_ISSUE_REPO,
+    issueToken: env.SLOTH_ISSUE_TOKEN,
+    trustedProxy: env.SLOTH_REPORT_TRUSTED_PROXY,
   });
   const port = Number(env.SLOTH_REPORT_PORT || 8787);
   if (!Number.isSafeInteger(port) || port < 1 || port > 65535) throw new Error('Invalid reporting port.');
   receiver.server.listen(port, '127.0.0.1', () => {
     console.log('Reporting inbox ready on loopback port ' + port + '.');
   });
-  for (const signal of ['SIGINT','SIGTERM']) process.once(signal, () => void receiver.close());
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => void receiver.close());
 }
 
-module.exports = {createReceiver};
+module.exports = { createReceiver };

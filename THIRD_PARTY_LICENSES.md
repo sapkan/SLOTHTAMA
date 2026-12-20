@@ -12,7 +12,7 @@ This inventory covers the checked-in app and its landing page. Review the actual
 | electron-updater 6.8.11 and its runtime dependencies | electron-updater is MIT. Retain dependency notices from the production dependency tree. The lockfile specifies each exact package and its declared license. | Packaged desktop updater. |
 | electron-builder and Playwright | Build and verification tools. Their licenses travel with their own distributions if those tools are distributed. | Release and test tooling. Exclude from desktop installers. |
 
-The license fields in `package-lock.json` are an inventory aid. The actual notices must accompany any production dependency requiring them. At release, compare the app archive and unpacked native files with the lockfile, verify that the required notices survived packaging, and review miscellaneous platform components introduced by the packager. Preserve this file and `vendor/README.md` with the app and source distribution.
+The packaging check writes `THIRD-PARTY-NOTICES.txt` to the app's resources directory from the production dependency tree, including optional dependencies. The published tarballs for lazy-val 1.0.5 and tr46 0.0.3 declare MIT without a separate notice file. The generated notices use their author metadata and the MIT text below. Verify those attributions during legal review. Preserve this file and `vendor/README.md` with the app and source distribution.
 
 ## Visual, sound and content inventory
 

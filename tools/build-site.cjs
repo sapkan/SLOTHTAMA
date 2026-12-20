@@ -1,21 +1,28 @@
 // Build the static site and the isolated demo without requiring a live API.
 'use strict';
-const fs=require('node:fs');
-const path=require('node:path');
-const {execFileSync}=require('node:child_process');
-const {validate,latest,platforms,repo}=require('./site-downloads.cjs');
-const project=path.resolve(__dirname,'..');
-const source=path.join(project,'site');
-const target=path.resolve(process.argv[2]||path.join(project,'build','site'));
-const option=process.argv[3];
-const html=text=>String(text).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
-function card(key,platform,asset,version) {
-  const control=asset ? `<a class="button primary" data-download="${key}" href="${html(asset.url)}">Download for ${platform.label}</a>`
+const fs = require('node:fs');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+const { validate, latest, platforms, repo } = require('./site-downloads.cjs');
+const project = path.resolve(__dirname, '..');
+const source = path.join(project, 'site');
+const target = path.resolve(process.argv[2] || path.join(project, 'build', 'site'));
+const option = process.argv[3];
+const html = text =>
+  String(text).replace(
+    /[&<>"']/g,
+    ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]
+  );
+function card(key, platform, asset, version) {
+  const control = asset
+    ? `<a class="button primary" data-download="${key}" href="${html(asset.url)}">Download for ${platform.label}</a>`
     : '<button class="button" type="button" disabled>Coming soon</button>';
-  const metadata=asset ? `<dl><dt>Version</dt><dd>${html(version)}</dd><dt>Size</dt><dd>${asset.bytes.toLocaleString('en-US')} bytes</dd><dt>Released</dt><dd>${new Date(asset.date).toISOString().slice(0,10)}</dd><dt>SHA-256</dt><dd><code>${asset.sha256}</code></dd></dl>` : '';
+  const metadata = asset
+    ? `<dl><dt>Version</dt><dd>${html(version)}</dd><dt>Size</dt><dd>${asset.bytes.toLocaleString('en-US')} bytes</dd><dt>Released</dt><dd>${new Date(asset.date).toISOString().slice(0, 10)}</dd><dt>SHA-256</dt><dd><code>${asset.sha256}</code></dd></dl>`
+    : '';
   return `<li><h3>${platform.label}</h3><p>${platform.format}</p>${control}${metadata}</li>`;
 }
-function page(title,body,code,base) {
+function page(title, body, code, base) {
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="${code ? 'noindex' : 'index,follow'}"><title>${html(title)} · Slothy!</title>
@@ -23,42 +30,104 @@ ${base ? `<base href="${html(base)}">` : ''}<link rel="stylesheet" href="style.c
 <body><main class="wrap legal"><a href="./">Slothy! home</a><h1>${html(title)}</h1>${body}</main></body></html>`;
 }
 async function run() {
-  if (target===project || target===source || target.startsWith(source+path.sep)) throw Error('Choose a separate output directory.');
-  const manifest=option==='--latest' ? await latest() : validate(JSON.parse(fs.readFileSync(option||path.join(source,'downloads.json'),'utf8')));
-  const canon=process.env.SLOTHY_SITE_URL ? new URL(process.env.SLOTHY_SITE_URL) : null;
-  if(canon && (canon.protocol!=='https:'||canon.search||canon.hash||canon.username||canon.password||!canon.pathname.endsWith('/'))) {
+  if (target === project || target === source || target.startsWith(source + path.sep))
+    throw Error('Choose a separate output directory.');
+  const manifest =
+    option === '--latest'
+      ? await latest()
+      : validate(JSON.parse(fs.readFileSync(option || path.join(source, 'downloads.json'), 'utf8')));
+  const canon = process.env.SLOTHY_SITE_URL ? new URL(process.env.SLOTHY_SITE_URL) : null;
+  if (
+    canon &&
+    (canon.protocol !== 'https:' ||
+      canon.search ||
+      canon.hash ||
+      canon.username ||
+      canon.password ||
+      !canon.pathname.endsWith('/'))
+  ) {
     throw Error('SLOTHY_SITE_URL must be an HTTPS URL ending in a slash.');
   }
-  fs.mkdirSync(target,{recursive:true});
-  for(const name of ['screenshots','site.js','style.css'])fs.cpSync(path.join(source,name),path.join(target,name),{recursive:true});
-  fs.copyFileSync(path.join(project,'tray@2x.png'),path.join(target,'favicon.png'));
-  fs.copyFileSync(path.join(project,'packaging/icon.png'),path.join(target,'apple-touch-icon.png'));
-  const relativeMeta='<meta property="og:image" content="screenshots/slothy-social.jpg"><meta name="twitter:image" content="screenshots/slothy-social.jpg">';
-  const absoluteMeta=canon ? `<link rel="canonical" href="${html(canon.href)}"><meta property="og:url" content="${html(canon.href)}">
-<meta property="og:image" content="${html(new URL('screenshots/slothy-social.jpg',canon))}"><meta name="twitter:image" content="${html(new URL('screenshots/slothy-social.jpg',canon))}">` : relativeMeta;
-  const beta=manifest.status==='unsigned-beta';
-  const status=beta ? 'Unsigned beta for testing. Windows SmartScreen or macOS Gatekeeper may block the installer. Check the SHA-256 and read the release notes before installing.' :
-    manifest.status==='unavailable' ? 'Release information is unavailable. Check GitHub Releases below.' :
-    Object.values(manifest.downloads).some(Boolean) ? 'Choose the installer for your desktop.' :
-      'Desktop downloads are coming soon. The browser demo is available now.';
-  const index=fs.readFileSync(path.join(source,'index.html'),'utf8')
-    .replace('<!-- canonical metadata -->',absoluteMeta)
-    .replaceAll('<!-- repository URL -->', 'https://github.com/'+repo)
-    .replace('        <!-- release badge -->',beta ? '        <span class="beta">Unsigned beta · '+html(manifest.version)+'</span>' : '')
-    .replace('<!-- hero media -->','<video controls muted playsinline loop preload="none" poster="screenshots/slothy-poster.webp" width="800" height="500" aria-label="A sloth resting beneath a branch"><source src="screenshots/slothy-loop.webm" type="video/webm"></video>')
-    .replace('<!-- release status -->',status)
-    .replace('<!-- footer version -->',html(manifest.version?'Version '+manifest.version:'Release pending'))
-    .replace('<!-- download cards -->',Object.entries(platforms).map(([key,value])=>card(key,value,manifest.downloads[key],manifest.version)).join('\n'));
-  fs.writeFileSync(path.join(target,'index.html'),index);
-  fs.writeFileSync(path.join(target,'404.html'),page('Page not found','<p>That page may have moved. <a href="./#download">Find the downloads</a> or <a href="demo/">open the demo</a>.</p>',404,canon?.pathname || '/'));
-  for(const [name,title,file] of [['privacy','Privacy draft','docs/PRIVACY-DRAFT.md'],['terms','Terms draft','docs/TERMS-DRAFT.md'],['license','License notices','THIRD_PARTY_LICENSES.md']]){
-    const document=fs.readFileSync(path.join(project,file),'utf8').replace(/^# .*\n+/,'');
-    fs.writeFileSync(path.join(target,name+'.html'),page(title,'<pre>'+html(document)+'</pre>',name!=='license'));
+  fs.mkdirSync(target, { recursive: true });
+  for (const name of ['screenshots', 'site.js', 'style.css'])
+    fs.cpSync(path.join(source, name), path.join(target, name), { recursive: true });
+  fs.copyFileSync(path.join(project, 'tray@2x.png'), path.join(target, 'favicon.png'));
+  fs.copyFileSync(path.join(project, 'packaging/icon.png'), path.join(target, 'apple-touch-icon.png'));
+  const relativeMeta =
+    '<meta property="og:image" content="screenshots/slothy-social.jpg"><meta name="twitter:image" content="screenshots/slothy-social.jpg">';
+  const absoluteMeta = canon
+    ? `<link rel="canonical" href="${html(canon.href)}"><meta property="og:url" content="${html(canon.href)}">
+<meta property="og:image" content="${html(new URL('screenshots/slothy-social.jpg', canon))}"><meta name="twitter:image" content="${html(new URL('screenshots/slothy-social.jpg', canon))}">`
+    : relativeMeta;
+  const beta = manifest.status === 'unsigned-beta';
+  const status = beta
+    ? 'Unsigned beta for testing. Windows SmartScreen or macOS Gatekeeper may block the installer. Check the SHA-256 and read the release notes before installing.'
+    : manifest.status === 'unavailable'
+      ? 'Release information is unavailable. Check GitHub Releases below.'
+      : Object.values(manifest.downloads).some(Boolean)
+        ? 'Choose the installer for your desktop.'
+        : 'Desktop downloads are coming soon. The browser demo is available now.';
+  const index = fs
+    .readFileSync(path.join(source, 'index.html'), 'utf8')
+    .replace('<!-- canonical metadata -->', absoluteMeta)
+    .replaceAll('<!-- repository URL -->', 'https://github.com/' + repo)
+    .replace(
+      '        <!-- release badge -->',
+      beta ? '        <span class="beta">Unsigned beta · ' + html(manifest.version) + '</span>' : ''
+    )
+    .replace(
+      '<!-- hero media -->',
+      '<video controls muted playsinline loop preload="none" poster="screenshots/slothy-poster.webp" width="800" height="500" aria-label="A sloth resting beneath a branch"><source src="screenshots/slothy-loop.webm" type="video/webm"></video>'
+    )
+    .replace('<!-- release status -->', status)
+    .replace(
+      '<!-- footer version -->',
+      html(manifest.version ? 'Version ' + manifest.version : 'Release pending')
+    )
+    .replace(
+      '<!-- download cards -->',
+      Object.entries(platforms)
+        .map(([key, value]) => card(key, value, manifest.downloads[key], manifest.version))
+        .join('\n')
+    );
+  fs.writeFileSync(path.join(target, 'index.html'), index);
+  fs.writeFileSync(
+    path.join(target, '404.html'),
+    page(
+      'Page not found',
+      '<p>That page may have moved. <a href="./#download">Find the downloads</a> or <a href="demo/">open the demo</a>.</p>',
+      404,
+      canon?.pathname || '/'
+    )
+  );
+  for (const [name, title, file] of [
+    ['privacy', 'Privacy draft', 'docs/PRIVACY-DRAFT.md'],
+    ['terms', 'Terms draft', 'docs/TERMS-DRAFT.md'],
+    ['license', 'License notices', 'THIRD_PARTY_LICENSES.md'],
+  ]) {
+    const document = fs.readFileSync(path.join(project, file), 'utf8').replace(/^# .*\n+/, '');
+    fs.writeFileSync(
+      path.join(target, name + '.html'),
+      page(title, '<pre>' + html(document) + '</pre>', name !== 'license')
+    );
   }
-  fs.writeFileSync(path.join(target,'robots.txt'),'User-agent: *\nAllow: /\n'+(canon?'Sitemap: '+new URL('sitemap.xml',canon)+'\n':''));
-  const loc=canon ? '<url><loc>'+html(canon.href)+'</loc></url>' : '';
-  fs.writeFileSync(path.join(target,'sitemap.xml'),'<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+loc+'</urlset>\n');
-  execFileSync(process.execPath,[path.join(__dirname,'build-preview.js'),path.join(target,'demo')],{stdio:'inherit'});
-  console.log('Built landing page and browser demo at '+target);
+  fs.writeFileSync(
+    path.join(target, 'robots.txt'),
+    'User-agent: *\nAllow: /\n' + (canon ? 'Sitemap: ' + new URL('sitemap.xml', canon) + '\n' : '')
+  );
+  const loc = canon ? '<url><loc>' + html(canon.href) + '</loc></url>' : '';
+  fs.writeFileSync(
+    path.join(target, 'sitemap.xml'),
+    '<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+      loc +
+      '</urlset>\n'
+  );
+  execFileSync(process.execPath, [path.join(__dirname, 'build-preview.js'), path.join(target, 'demo')], {
+    stdio: 'inherit',
+  });
+  console.log('Built landing page and browser demo at ' + target);
 }
-run().catch(error=>{console.error(error.message);process.exitCode=1;});
+run().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

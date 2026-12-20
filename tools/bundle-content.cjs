@@ -6,21 +6,23 @@ const { parseArgs } = require('node:util');
 const { createContentBundle, CONTENT_ENVELOPE_BYTES } = require('../content-update');
 const { writeAtomic } = require('../save');
 
-const usage = 'Usage: node tools/bundle-content.cjs --version VERSION --min-shell VERSION --max-shell VERSION --output FILE';
+const usage =
+  'Usage: node tools/bundle-content.cjs --version VERSION --min-shell VERSION --max-shell VERSION --output FILE';
 try {
   const { values } = parseArgs({
     options: {
-      version: { type:'string' },
-      'min-shell': { type:'string' },
-      'max-shell': { type:'string' },
-      output: { type:'string' },
-      help: { type:'boolean' },
+      version: { type: 'string' },
+      'min-shell': { type: 'string' },
+      'max-shell': { type: 'string' },
+      output: { type: 'string' },
+      help: { type: 'boolean' },
     },
   });
   if (values.help) {
     console.log(usage);
   } else {
-    if (!values.version || !values['min-shell'] || !values['max-shell'] || !values.output) throw new Error(usage);
+    if (!values.version || !values['min-shell'] || !values['max-shell'] || !values.output)
+      throw new Error(usage);
     const envKey = process.env.SLOTH_CONTENT_SIGNING_KEY;
     const keyFile = process.env.SLOTH_CONTENT_SIGNING_KEY_FILE;
     if (Boolean(envKey) === Boolean(keyFile)) {
@@ -45,6 +47,10 @@ try {
   // Avoid printing private-key parse errors, command-line argument values
   // from parseArgs, or local signing paths into build logs.
   const expected = error.code === undefined && typeof error.message === 'string';
-  console.error(expected ? error.message : 'Content bundle failed. Check the arguments, signing configuration and destination.');
+  console.error(
+    expected
+      ? error.message
+      : 'Content bundle failed. Check the arguments, signing configuration and destination.'
+  );
   process.exitCode = 1;
 }

@@ -37,7 +37,11 @@
       const root = limb.shoulder.position;
       const joint = limb.hinge.position;
       const end = limb.end.position;
-      for (const [a, b] of [[limb.root.position, root], [root, joint], [joint, end]]) {
+      for (const [a, b] of [
+        [limb.root.position, root],
+        [root, joint],
+        [joint, end],
+      ]) {
         line(ctx, a, b, 2.6, limb.planted ? '#78efd1' : '#ffcf80');
       }
       for (const p of [root, joint, end]) marker(p, 3.2, '#edffe8');
@@ -55,7 +59,7 @@
   function snuggle(ctx, rig, { intent, d, n }) {
     if (rig.view.activity !== 'cling' || !globalThis.SlothShop?.paintItem) return;
     const progress = rig.view.progress ?? 0;
-    const held = Math.max(0, Math.min(1, (progress-.05)/.24, (.97-progress)/.19));
+    const held = Math.max(0, Math.min(1, (progress - 0.05) / 0.24, (0.97 - progress) / 0.19));
     if (held <= 0) return;
     // The same fleece pattern and stitching are used in the shop and in
     // the arms. Keep the little bear tucked between the chest and forearm.
@@ -67,15 +71,15 @@
     }
     const chest = rig.spine[3].position;
     ctx.save();
-    ctx.translate(chest.x+6, Math.max(26, chest.y-25));
-    ctx.transform(d.x,n.x,d.y,n.y,0,0);
-    ctx.rotate(-d.x*.23);
-    ctx.globalAlpha *= held*held*(3-2*held);
+    ctx.translate(chest.x + 6, Math.max(26, chest.y - 25));
+    ctx.transform(d.x, n.x, d.y, n.y, 0, 0);
+    ctx.rotate(-d.x * 0.23);
+    ctx.globalAlpha *= held * held * (3 - 2 * held);
     const shade = ctx.createRadialGradient(0, 4, 5, 0, 4, 28);
     shade.addColorStop(0, '#281c16a3');
     shade.addColorStop(1, '#281c1600');
     ctx.fillStyle = shade;
-    ctx.fillRect(-29,-25,58,58);
+    ctx.fillRect(-29, -25, 58, 58);
     ctx.drawImage(softToys.get(appearance), -22, -24, 44, 48);
     ctx.restore();
   }
@@ -88,21 +92,21 @@
       shadow.addColorStop(0, '#34251c66');
       shadow.addColorStop(1, '#34251c00');
       ctx.save();
-      ctx.scale(1, .11);
+      ctx.scale(1, 0.11);
       ctx.fillStyle = shadow;
       ctx.fillRect(-100, 0, 200, 100);
       ctx.restore();
     }
-    globalThis.SlothAccessories?.draw(ctx,rig,options,'back');
+    globalThis.SlothAccessories?.draw(ctx, rig, options, 'back');
     for (const limb of rig.limbs) if (limb.far) SlothCoat.drawLimb(ctx, limb, options);
     SlothCoat.drawBody(ctx, rig, options);
-    globalThis.SlothAccessories?.draw(ctx,rig,options,'coat');
+    globalThis.SlothAccessories?.draw(ctx, rig, options, 'coat');
     SlothPortrait.scarf(ctx, rig, options);
     snuggle(ctx, rig, options);
     for (const limb of rig.limbs) if (!limb.far) SlothCoat.drawLimb(ctx, limb, options);
     SlothPortrait.draw(ctx, rig, options);
-    globalThis.SlothAccessories?.draw(ctx,rig,options,'front');
-    globalThis.SlothTending?.paint(ctx,rig,options);
+    globalThis.SlothAccessories?.draw(ctx, rig, options, 'front');
+    globalThis.SlothTending?.paint(ctx, rig, options);
     if (options.debug) skeleton(ctx, rig);
     ctx.restore();
   }

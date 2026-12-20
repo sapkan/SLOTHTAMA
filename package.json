@@ -1,24 +1,39 @@
 {
   "name": "slothy",
   "productName": "Slothy!",
-  "version": "1.0.0",
+  "version": "1.0.0-beta.1",
+  "author": "Slothy! contributors",
+  "desktopName": "slothy.desktop",
   "private": true,
   "description": "A quiet desktop sloth that crawls, climbs, and keeps you company.",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "test": "node --test",
+    "lint": "biome lint --error-on-warnings .",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "test:site": "node tools/qa/site.cjs",
+    "test:desktop": "electron tools/qa/desktop",
+    "test:updates": "electron tools/qa/live-update",
     "pack": "electron-builder --config packaging/release.cjs --dir --publish never",
     "dist:linux": "electron-builder --config packaging/release.cjs --linux AppImage --x64 --publish never",
     "dist:win": "electron-builder --config packaging/release.cjs --win nsis --x64 --publish never",
     "dist:mac": "electron-builder --config packaging/release.cjs --mac dmg zip --universal --publish never"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "axe-core": "4.14.1",
     "electron": "45.8.1",
-    "electron-builder": "26.18.0"
+    "electron-builder": "26.18.0",
+    "playwright": "1.62.1"
   },
   "optionalDependencies": {
     "get-windows": "10.0.0"
+  },
+  "overrides": {
+    "semver@7": "7.8.6",
+    "tar@7": "8.1.9"
   },
   "repository": {
     "type": "git",

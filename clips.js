@@ -2,11 +2,16 @@
   const config = typeof module === 'object' ? require('./config') : globalThis.SlothConfig;
   const { CLIP_DRAW_SIZE, CLIP_REFERENCE_WIDTH } = config;
   const clipOrder = {
-    walk: ['walk'], climb: ['climb'], hang: ['hang', 'climb'],
-    turn: ['turn', 'idle'], pause: ['idle', 'pause'], sleep: ['sleep'],
-    held: ['held'], fall: ['fall'],
+    walk: ['walk'],
+    climb: ['climb'],
+    hang: ['hang', 'climb'],
+    turn: ['turn', 'idle'],
+    pause: ['idle', 'pause'],
+    sleep: ['sleep'],
+    held: ['held'],
+    fall: ['fall'],
   };
-  const positive = (value) => Number.isFinite(value) && value > 0;
+  const positive = value => Number.isFinite(value) && value > 0;
 
   function sanitizeClips(raw) {
     const clips = {};
@@ -14,11 +19,20 @@
     for (const [name, entry] of Object.entries(raw)) {
       if (!/^[a-z0-9][a-z0-9_-]*$/.test(name) || !entry || typeof entry !== 'object') continue;
       const { fps, frame_count, width, height, loop, stride_px } = entry;
-      if (!positive(fps) || typeof loop !== 'boolean' ||
-          ![frame_count, width, height].every(value => Number.isSafeInteger(value) && value > 0) ||
-          !positive(frame_count / fps)) continue;
+      if (
+        !positive(fps) ||
+        typeof loop !== 'boolean' ||
+        ![frame_count, width, height].every(value => Number.isSafeInteger(value) && value > 0) ||
+        !positive(frame_count / fps)
+      )
+        continue;
       clips[name] = {
-        name, fps, frame_count, width, height, loop,
+        name,
+        fps,
+        frame_count,
+        width,
+        height,
+        loop,
         ...(positive(stride_px) ? { stride_px } : {}),
       };
     }
@@ -34,10 +48,20 @@
   }
 
   function speedForClip(clip, displayWidth, fallback) {
-    if (!clip?.loop || !positive(clip.stride_px) || !positive(clip.width) ||
-        !positive(clip.fps) || !positive(clip.frame_count) || !positive(displayWidth)) return fallback;
-    const speed = clip.stride_px * (CLIP_DRAW_SIZE / clip.width) *
-      (clip.fps / clip.frame_count) * (displayWidth / CLIP_REFERENCE_WIDTH);
+    if (
+      !clip?.loop ||
+      !positive(clip.stride_px) ||
+      !positive(clip.width) ||
+      !positive(clip.fps) ||
+      !positive(clip.frame_count) ||
+      !positive(displayWidth)
+    )
+      return fallback;
+    const speed =
+      clip.stride_px *
+      (CLIP_DRAW_SIZE / clip.width) *
+      (clip.fps / clip.frame_count) *
+      (displayWidth / CLIP_REFERENCE_WIDTH);
     return positive(speed) ? speed : fallback;
   }
 
@@ -54,14 +78,17 @@
       video.playsInline = true;
       video.preload = 'auto';
       video.loop = clip.loop;
-      video.addEventListener('error', () => { entry.failed = true; });
+      video.addEventListener('error', () => {
+        entry.failed = true;
+      });
       video.src = `app/assets/sloth/${clip.name}.webm`;
       cache.set(clip.name, entry);
       return entry;
     }
 
     function select(state, name) {
-      const clip = name === undefined ? chooseClip(clips, state) : Object.hasOwn(clips, name) ? clips[name] : null;
+      const clip =
+        name === undefined ? chooseClip(clips, state) : Object.hasOwn(clips, name) ? clips[name] : null;
       if (active?.clip === clip || (!active && !clip)) return;
       stop();
       if (!clip) return;
@@ -73,7 +100,7 @@
     function draw(ctx, { x, y, width, height }, distance, playbackRate = 1) {
       if (!active || active.failed) return false;
       const { video, clip } = active;
-      const gaitDistance = clip.stride_px * CLIP_DRAW_SIZE / clip.width;
+      const gaitDistance = (clip.stride_px * CLIP_DRAW_SIZE) / clip.width;
       try {
         if (clip.loop && positive(gaitDistance) && Number.isFinite(distance)) {
           return drawGait(active, ctx, { x, y, width, height }, distance, gaitDistance);
@@ -82,7 +109,9 @@
         if (!active.playing) {
           active.playing = true;
           active.distanceDriven = false;
-          video.play()?.catch(() => { /* A decoded first frame can still be drawn. */ });
+          video.play()?.catch(() => {
+            /* A decoded first frame can still be drawn. */
+          });
         }
         if (video.readyState < 2) return false;
         ctx.drawImage(video, x, y, width, height);
@@ -109,10 +138,10 @@
           entry.context.drawImage(video, 0, 0, clip.width, clip.height);
           entry.cachedTime = video.currentTime;
         }
-        const phase = ((distance % stride) + stride) % stride / stride;
+        const phase = (((distance % stride) + stride) % stride) / stride;
         const frame = Math.min(clip.frame_count - 1, Math.floor(phase * clip.frame_count));
         const time = frame / clip.fps;
-        if (Math.abs(video.currentTime - time) >= .5 / clip.fps) video.currentTime = time;
+        if (Math.abs(video.currentTime - time) >= 0.5 / clip.fps) video.currentTime = time;
       }
       if (entry.cachedTime === undefined) return false;
       // Seek asynchronously and keep the last good alpha frame on screen.

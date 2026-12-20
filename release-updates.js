@@ -21,7 +21,11 @@ function policyBytes(payload) {
   function canonical(value) {
     if (Array.isArray(value)) return value.map(canonical);
     if (!object(value)) return value;
-    return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])]));
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map(key => [key, canonical(value[key])])
+    );
   }
   return Buffer.from(JSON.stringify(canonical(payload)));
 }
@@ -41,73 +45,124 @@ function newer(candidate, current) {
 
 function secureUrl(value, base) {
   const url = new URL(value, base);
-  if (url.protocol !== 'https:' || url.username || url.password || url.hash ||
-      (base && url.origin !== base.origin)) {
+  if (
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    (base && url.origin !== base.origin)
+  ) {
     throw new Error('Update URLs must use the configured HTTPS origin.');
   }
   return url;
 }
 
 function validArtifact(artifact) {
-  return object(artifact) && typeof artifact.fileName === 'string' &&
+  return (
+    object(artifact) &&
+    typeof artifact.fileName === 'string' &&
     /^[A-Za-z0-9][A-Za-z0-9._ -]{0,179}$/.test(artifact.fileName) &&
-    typeof artifact.sha256 === 'string' && /^[a-f0-9]{64}$/.test(artifact.sha256);
+    typeof artifact.sha256 === 'string' &&
+    /^[a-f0-9]{64}$/.test(artifact.sha256)
+  );
 }
 
 function validatePolicy(payload) {
   const { issuedAt, expiresAt } = payload || {};
   const issued = Date.parse(issuedAt);
   const expires = Date.parse(expiresAt);
-  if (!object(payload) || !CHANNELS.has(payload.channel) ||
-      typeof issuedAt !== 'string' || !Number.isFinite(issued) ||
-      typeof expiresAt !== 'string' || !Number.isFinite(expires) ||
-      expires <= issued || expires - issued > 30 * DAY ||
-      typeof payload.disabled !== 'boolean' ||
-      !Number.isInteger(payload.rollout) || payload.rollout < 0 || payload.rollout > 100) {
+  if (
+    !object(payload) ||
+    !CHANNELS.has(payload.channel) ||
+    typeof issuedAt !== 'string' ||
+    !Number.isFinite(issued) ||
+    typeof expiresAt !== 'string' ||
+    !Number.isFinite(expires) ||
+    expires <= issued ||
+    expires - issued > 30 * DAY ||
+    typeof payload.disabled !== 'boolean' ||
+    !Number.isInteger(payload.rollout) ||
+    payload.rollout < 0 ||
+    payload.rollout > 100
+  ) {
     throw new Error('The signed update policy is invalid.');
   }
   const flags = payload.flags;
-  if (flags !== undefined && (!object(flags) || Object.keys(flags).some(
-    flag => !['content', 'shell'].includes(flag) || typeof flags[flag] !== 'boolean'
-  ))) throw new Error('The signed update policy flags are invalid.');
-  if (payload.minimumShellVersion !== undefined &&
-      (!validVersion(payload.minimumShellVersion) || payload.minimumSeverity !== 'critical' ||
-       typeof payload.minimumReason !== 'string' || !payload.minimumReason.trim() ||
-       payload.minimumReason.length > 240)) {
+  if (
+    flags !== undefined &&
+    (!object(flags) ||
+      Object.keys(flags).some(
+        flag => !['content', 'shell'].includes(flag) || typeof flags[flag] !== 'boolean'
+      ))
+  )
+    throw new Error('The signed update policy flags are invalid.');
+  if (
+    payload.minimumShellVersion !== undefined &&
+    (!validVersion(payload.minimumShellVersion) ||
+      payload.minimumSeverity !== 'critical' ||
+      typeof payload.minimumReason !== 'string' ||
+      !payload.minimumReason.trim() ||
+      payload.minimumReason.length > 240)
+  ) {
     throw new Error('A minimum version requires a critical security reason.');
   }
-  if (payload.content !== undefined &&
-      (!object(payload.content) || !validVersion(payload.content.version) ||
-       typeof payload.content.url !== 'string' || !payload.content.url || payload.content.url.length > 2048)) {
+  if (
+    payload.content !== undefined &&
+    (!object(payload.content) ||
+      !validVersion(payload.content.version) ||
+      typeof payload.content.url !== 'string' ||
+      !payload.content.url ||
+      payload.content.url.length > 2048)
+  ) {
     throw new Error('The signed content offer is invalid.');
   }
   const shell = payload.shell;
-  if (shell !== undefined &&
-      (!object(shell) || !validVersion(shell.version) ||
-       !(validArtifact(shell) || (object(shell.artifacts) && Object.keys(shell.artifacts).length > 0 &&
-         Object.entries(shell.artifacts).every(([key, artifact]) =>
-           /^(win32|darwin|linux)-(x64|arm64|universal)$/.test(key) && validArtifact(artifact)))))) {
+  if (
+    shell !== undefined &&
+    (!object(shell) ||
+      !validVersion(shell.version) ||
+      !(
+        validArtifact(shell) ||
+        (object(shell.artifacts) &&
+          Object.keys(shell.artifacts).length > 0 &&
+          Object.entries(shell.artifacts).every(
+            ([key, artifact]) =>
+              /^(win32|darwin|linux)-(x64|arm64|universal)$/.test(key) && validArtifact(artifact)
+          ))
+      ))
+  ) {
     throw new Error('The signed installer offer is invalid.');
   }
   return { issued, expires };
 }
 
 function verifyPolicy(envelope, publicKey, now, channel) {
-  if (!object(envelope) || !object(envelope.payload) || typeof envelope.signature !== 'string' ||
-      !/^[A-Za-z0-9+/]{86}==$/.test(envelope.signature)) {
+  if (
+    !object(envelope) ||
+    !object(envelope.payload) ||
+    typeof envelope.signature !== 'string' ||
+    !/^[A-Za-z0-9+/]{86}==$/.test(envelope.signature)
+  ) {
     throw new Error('The update policy signature is missing or malformed.');
   }
   const key = typeof publicKey === 'string' ? createPublicKey(publicKey) : publicKey;
   const bytes = policyBytes(envelope.payload);
-  if (key?.asymmetricKeyType !== 'ed25519' ||
-      !verify(null, bytes, key, Buffer.from(envelope.signature, 'base64'))) {
+  if (
+    key?.asymmetricKeyType !== 'ed25519' ||
+    !verify(null, bytes, key, Buffer.from(envelope.signature, 'base64'))
+  ) {
     throw new Error('The update policy signature could not be verified.');
   }
   const { issued, expires } = validatePolicy(envelope.payload);
   if (envelope.payload.channel !== channel || issued > now + 5 * 60 * 1000 || expires <= now) {
     throw new Error('The update policy has expired, is premature, or belongs to another channel.');
   }
-  return { payload: envelope.payload, issued, expires, digest: createHash('sha256').update(bytes).digest('hex') };
+  return {
+    payload: envelope.payload,
+    issued,
+    expires,
+    digest: createHash('sha256').update(bytes).digest('hex'),
+  };
 }
 
 async function fetchJson(fetchImpl, url, limit, signal, timeout) {
@@ -118,8 +173,7 @@ async function fetchJson(fetchImpl, url, limit, signal, timeout) {
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeout)]),
     headers: { accept: 'application/json' },
   });
-  if (!response.ok || !response.body || response.redirected ||
-      (response.url && response.url !== url.href)) {
+  if (!response.ok || !response.body || response.redirected || (response.url && response.url !== url.href)) {
     await response.body?.cancel();
     throw new Error('The update service could not deliver the requested resource.');
   }
@@ -160,8 +214,11 @@ function rememberPolicy(file, channel, policy) {
   const seed = existing?.seed || randomBytes(16).toString('hex');
   if (!/^[a-f0-9]{32}$/.test(seed)) throw new Error('The saved update state is invalid.');
   const remembered = existing?.channels?.[channel];
-  if (remembered && (remembered.issued > policy.issued ||
-      (remembered.issued === policy.issued && remembered.digest !== policy.digest))) {
+  if (
+    remembered &&
+    (remembered.issued > policy.issued ||
+      (remembered.issued === policy.issued && remembered.digest !== policy.digest))
+  ) {
     throw new Error('An older or conflicting update policy was refused.');
   }
   if (!remembered || remembered.issued < policy.issued) {
@@ -198,14 +255,25 @@ async function verifyInstaller(file, artifact) {
 function nameFromMetadata(value) {
   if (typeof value !== 'string' || value.length > 2048) return '';
   const url = new URL(value, 'https://github.com/sapkan/SLOTHTAMA/releases/');
-  if (url.protocol !== 'https:' || url.origin !== 'https://github.com' || url.username || url.password) return '';
+  if (url.protocol !== 'https:' || url.origin !== 'https://github.com' || url.username || url.password)
+    return '';
   return decodeURIComponent(url.pathname.split('/').at(-1));
 }
 
 function createUpdates({
-  configuration, appVersion, profilePath, content, onStatus = () => {}, onContentReady = () => {},
-  autoUpdater, isPackaged, platform = process.platform, execPath = process.env.APPIMAGE || process.execPath,
-  arch = process.arch, fetchImpl = globalThis.fetch, now = Date.now,
+  configuration,
+  appVersion,
+  profilePath,
+  content,
+  onStatus = () => {},
+  onContentReady = () => {},
+  autoUpdater,
+  isPackaged,
+  platform = process.platform,
+  execPath = process.env.APPIMAGE || process.execPath,
+  arch = process.arch,
+  fetchImpl = globalThis.fetch,
+  now = Date.now,
 }) {
   const config = configuration || {};
   const channel = config.channel || 'stable';
@@ -213,8 +281,14 @@ function createUpdates({
   let publicKey;
   let canCheck = false;
   try {
-    if (config.feedUrl && config.publicKey && profilePath && validVersion(appVersion) &&
-        CHANNELS.has(channel) && typeof fetchImpl === 'function') {
+    if (
+      config.feedUrl &&
+      config.publicKey &&
+      profilePath &&
+      validVersion(appVersion) &&
+      CHANNELS.has(channel) &&
+      typeof fetchImpl === 'function'
+    ) {
       feedUrl = secureUrl(config.feedUrl);
       publicKey = createPublicKey(config.publicKey);
       canCheck = publicKey.asymmetricKeyType === 'ed25519';
@@ -234,7 +308,11 @@ function createUpdates({
   let minimumExpiry;
   let stagedVersion;
   let stagedExpiry;
-  const shellConfigured = canCheck && isPackaged && config.shellUpdates === true && autoUpdater &&
+  const shellConfigured =
+    canCheck &&
+    isPackaged &&
+    config.shellUpdates === true &&
+    autoUpdater &&
     Object.hasOwn(EXTENSIONS, platform) &&
     (platform !== 'linux' || (path.isAbsolute(execPath) && /\.appimage$/i.test(execPath)));
 
@@ -261,15 +339,20 @@ function createUpdates({
   }
 
   async function shellOffer(offer, expires) {
-    const artifact = offer.artifacts?.[`${platform}-${arch}`] ||
-      (platform === 'darwin' && offer.artifacts?.['darwin-universal']) || offer;
+    const artifact =
+      offer.artifacts?.[`${platform}-${arch}`] ||
+      (platform === 'darwin' && offer.artifacts?.['darwin-universal']) ||
+      offer;
     const extension = EXTENSIONS[platform];
     if (!validArtifact(artifact) || !artifact.fileName.toLowerCase().endsWith(extension)) {
       ready = undefined;
       return;
     }
-    if (ready?.version === offer.version && ready.artifact.sha256 === artifact.sha256 &&
-        ready.artifact.fileName === artifact.fileName) {
+    if (
+      ready?.version === offer.version &&
+      ready.artifact.sha256 === artifact.sha256 &&
+      ready.artifact.fileName === artifact.fileName
+    ) {
       ready.expires = expires;
       return;
     }
@@ -278,22 +361,36 @@ function createUpdates({
     // Check packaged metadata before calling the provider. In particular,
     // electron-updater skips Authenticode if publisherName is absent.
     const packaging = await autoUpdater.configOnDisk?.value;
-    if (closed || packaging?.provider !== 'github' || packaging.owner?.toLowerCase() !== 'sapkan' ||
-        packaging.repo?.toLowerCase() !== 'slothtama' || packaging.private === true) {
+    if (
+      closed ||
+      packaging?.provider !== 'github' ||
+      packaging.owner?.toLowerCase() !== 'sapkan' ||
+      packaging.repo?.toLowerCase() !== 'slothtama' ||
+      packaging.private === true
+    ) {
       throw new Error('Packaged GitHub update metadata is missing.');
     }
     const publishers = [packaging.publisherName].flat();
-    if (platform === 'win32' && (publishers.some(name => typeof name !== 'string' || !name.trim()) ||
-        !publishers.length || typeof autoUpdater.verifyUpdateCodeSignature !== 'function')) {
+    if (
+      platform === 'win32' &&
+      (publishers.some(name => typeof name !== 'string' || !name.trim()) ||
+        !publishers.length ||
+        typeof autoUpdater.verifyUpdateCodeSignature !== 'function')
+    ) {
       throw new Error('The Windows signing publisher is missing.');
     }
     const result = await autoUpdater.checkForUpdates();
     if (closed || !result?.isUpdateAvailable) return;
     const info = result.updateInfo;
     const files = info?.files?.filter(file => nameFromMetadata(file.url).toLowerCase().endsWith(extension));
-    if (info?.version !== offer.version || files?.length !== 1 ||
-        nameFromMetadata(files[0].url) !== artifact.fileName ||
-        !Number.isSafeInteger(files[0].size) || files[0].size <= 0 || files[0].size > INSTALLER_LIMIT) {
+    if (
+      info?.version !== offer.version ||
+      files?.length !== 1 ||
+      nameFromMetadata(files[0].url) !== artifact.fileName ||
+      !Number.isSafeInteger(files[0].size) ||
+      files[0].size <= 0 ||
+      files[0].size > INSTALLER_LIMIT
+    ) {
       throw new Error('GitHub’s installer metadata differs from the signed offer.');
     }
 
@@ -310,9 +407,10 @@ function createUpdates({
     try {
       const filesOnDisk = await autoUpdater.downloadUpdate(shellToken);
       if (closed) return;
-      const file = downloadedEvent || filesOnDisk?.find(candidate => path.basename(candidate) === artifact.fileName);
+      const file =
+        downloadedEvent || filesOnDisk?.find(candidate => path.basename(candidate) === artifact.fileName);
       await verifyInstaller(file, artifact);
-      if (platform === 'win32' && await autoUpdater.verifyUpdateCodeSignature(publishers, file) !== null) {
+      if (platform === 'win32' && (await autoUpdater.verifyUpdateCodeSignature(publishers, file)) !== null) {
         throw new Error('The Windows installer publisher could not be verified.');
       }
       if (!closed && expires > now()) ready = { version: offer.version, file, artifact, expires };
@@ -332,9 +430,10 @@ function createUpdates({
       if (closed) return;
       const { payload } = policy;
       const admitted = rememberPolicy(policyFile, channel, policy);
-      minimum = !payload.disabled && newer(payload.minimumShellVersion, appVersion)
-        ? { version: payload.minimumShellVersion, reason: payload.minimumReason }
-        : undefined;
+      minimum =
+        !payload.disabled && newer(payload.minimumShellVersion, appVersion)
+          ? { version: payload.minimumShellVersion, reason: payload.minimumReason }
+          : undefined;
       minimumExpiry = minimum && policy.expires;
       if (ready && (ready.expires <= now() || ready.version !== payload.shell?.version)) ready = undefined;
       if (payload.disabled || !admitted) {
@@ -342,13 +441,20 @@ function createUpdates({
         stagedVersion = undefined;
         stagedExpiry = undefined;
         ready = undefined;
-        return status(payload.disabled ? 'The release owner paused updates.' : 'This release is rolling out in stages.', {
-          invalidateContent,
-        });
+        return status(
+          payload.disabled ? 'The release owner paused updates.' : 'This release is rolling out in stages.',
+          {
+            invalidateContent,
+          }
+        );
       }
 
       const offer = payload.content;
-      const contentAllowed = offer && payload.flags?.content !== false && !minimum && content &&
+      const contentAllowed =
+        offer &&
+        payload.flags?.content !== false &&
+        !minimum &&
+        content &&
         (channel === 'beta' || !parseVersion(offer.version).prerelease.length);
       if (stagedVersion && (!contentAllowed || stagedVersion !== offer.version)) {
         stagedVersion = undefined;
@@ -381,15 +487,26 @@ function createUpdates({
       }
 
       const shell = payload.shell;
-      if (shellConfigured && shell && payload.flags?.shell !== false && newer(shell.version, appVersion) &&
-          (channel === 'beta' || !parseVersion(shell.version).prerelease.length)) {
+      if (
+        shellConfigured &&
+        shell &&
+        payload.flags?.shell !== false &&
+        newer(shell.version, appVersion) &&
+        (channel === 'beta' || !parseVersion(shell.version).prerelease.length)
+      ) {
         await shellOffer(shell, policy.expires);
       } else ready = undefined;
       if (contentError) return status('The content update could not be prepared.');
-      return status(ready ? 'A verified installer is ready. Choose Restart to update.' :
-        contentOffered ? 'New content is ready.' : 'Update check finished.', {
-        contentVersion: contentOffered ? stagedVersion : undefined,
-      });
+      return status(
+        ready
+          ? 'A verified installer is ready. Choose Restart to update.'
+          : contentOffered
+            ? 'New content is ready.'
+            : 'Update check finished.',
+        {
+          contentVersion: contentOffered ? stagedVersion : undefined,
+        }
+      );
     } catch {
       if (ready && ready.expires <= now()) ready = undefined;
       if (minimumExpiry && minimumExpiry <= now()) minimum = undefined;
@@ -400,7 +517,9 @@ function createUpdates({
   }
 
   function check() {
-    checking ??= runCheck().finally(() => { checking = undefined; });
+    checking ??= runCheck().finally(() => {
+      checking = undefined;
+    });
     return checking;
   }
 

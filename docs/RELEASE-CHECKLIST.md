@@ -5,13 +5,13 @@
 | Need | Owner action | Cost evidence |
 | --- | --- | --- |
 | GitHub repository and beta publication | Confirm repository access, Actions permissions and the owner-controlled publishing environment. Review beta artifacts and checks before approving any release or promotion. | Standard hosted runners for public repositories are free under the current GitHub Actions rules. Private usage and larger runners have separate billing. [GitHub billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
-| Windows signing | Enroll for an eligible Azure Artifact Signing profile or purchase an accepted signing certificate. Confirm identity validation and publisher name before configuring GitHub Secrets. | Azure lists a Basic plan at US$9.99 per month in displayed US regions. Confirm region, billing currency and allowances in the portal. Certificate pricing and requirements depend on issuer. [Azure pricing](https://azure.microsoft.com/en-us/pricing/details/artifact-signing/) |
+| Windows signing | Enroll for an eligible Azure Artifact Signing profile or purchase an accepted signing certificate. Confirm identity validation and publisher name before configuring GitHub Secrets. | Verify the current quote for your region and signing volume in Azure. Certificate pricing and requirements depend on issuer. [Azure pricing](https://azure.microsoft.com/en-us/pricing/details/artifact-signing/) |
 | macOS signing and notarization | Enroll in Apple Developer Program, obtain a Developer ID Application certificate, and provision notarization credentials. Confirm membership, Team ID and signing authority. | Apple lists US$99 per membership year or local equivalent where available. [Apple Developer Program](https://developer.apple.com/programs/whats-included/) |
 | Update trust and hosting | Hold and back up the private signing key offline, put the production signing credential in protected CI and build the public key into the shell. Assign a public HTTPS host for signed release policy and content. Confirm the stable and beta publishing gates. | Hosting, storage and bandwidth costs depend on provider and traffic. |
 | Reporting service | Choose the reporting host, private review access, issue repository and notification destination. Confirm retention, rate limits, server credentials and child privacy review. | Confirm provider pricing when choosing a host. The default build includes no service access. |
 | Asset and legal review | Confirm the rights and license of the project's code, icon and art. Approve any additional package, font, texture, asset or sound. Obtain legal review for the privacy and terms drafts, especially reporting for children and the associated hosting and retention. | Third-party rights, professional review and operational costs vary. |
 
-Use [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md) for unresolved grants. Resolve the tray icon and its derivatives before the first public artifact.
+Use [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md) for unresolved grants. The tray and installer now use the project portrait. Review the project license and packaged notices.
 
 ## Verify staged installers on real systems
 
@@ -35,4 +35,4 @@ Use [THIRD_PARTY_LICENSES.md](../THIRD_PARTY_LICENSES.md) for unresolved grants.
 3. Verify the exact uploaded beta artifacts and update policy with test machines. The owner approves any promotion to stable and the public download links.
 4. Document the rollback and last known good version. Monitor aggregate bug reports and keep private report details restricted.
 
-The current release still needs real Windows and macOS installation checks, credentialed signing and notarization, production update and report endpoints, and rights confirmation for the tray artwork. Wayland and missing tray integrations vary by compositor. Headless browser tests and virtual X11 checks cannot establish native OS behavior.
+The current release still needs real Windows and macOS installation checks, credentialed signing and notarization, production update and report endpoints, and project license review. Wayland and missing tray integrations vary by compositor. Headless browser tests and virtual X11 checks cannot establish native OS behavior.

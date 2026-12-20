@@ -37,7 +37,7 @@ Use **Slothy! desktop sloth pet** in search-facing copy, alongside phrases such 
 2. Run the commands below. GitHub documents redirects for repository and Git URLs after a rename. Verify both URLs after the change and keep the old name unused so its redirects continue to work. Check any external workflow references separately. [GitHub repository rename guidance](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository)
 3. Point the hosting project, package links, issue and release links, and release tools to the renamed repository. Update the GitHub provider setting and repository validation in `electron-builder.yml`, `release-updates.js`, and `tools/site-downloads.cjs`. Regenerate update metadata and test signed policies against the actual release before enabling updates.
 4. Choose whether to retain `com.slothdesktop.pet`. If you want a new app ID, provide the organization or domain you control and approve the compatibility plan before changing it.
-5. Follow the Cloudflare Pages steps in `site/README.md` to publish from `build/site`. Use the assigned HTTPS address or attach an owned domain. Review the draft legal pages, verify native Windows and macOS installers, and approve publishing a release. Then rebuild the site with `--latest` and run the live download checks.
+5. Keep [GitHub Pages](../site/README.md) on this repository with the GitHub Actions source selected. Redeploy after renaming and verify the new site URL, preview and installer links.
 
 ```sh
 git remote set-url origin https://github.com/sapkan/slothy.git

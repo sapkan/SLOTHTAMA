@@ -11,9 +11,17 @@ const sign = process.env.SLOTH_SIGN_RELEASE === '1';
 
 if (!sign) {
   process.env.CSC_IDENTITY_AUTO_DISCOVERY = 'false';
-  config.mac = { identity: null, notarize: false };
+  // Apple silicon requires a local code signature even for unsigned tests.
+  // This does not establish publisher identity or perform notarization.
+  config.mac = { identity: '-', hardenedRuntime: false, notarize: false };
 } else if (process.platform === 'darwin') {
-  for (const name of ['CSC_LINK', 'CSC_KEY_PASSWORD', 'APPLE_API_KEY', 'APPLE_API_KEY_ID', 'APPLE_API_ISSUER']) {
+  for (const name of [
+    'CSC_LINK',
+    'CSC_KEY_PASSWORD',
+    'APPLE_API_KEY',
+    'APPLE_API_KEY_ID',
+    'APPLE_API_ISSUER',
+  ]) {
     required(name);
   }
   config.forceCodeSigning = true;

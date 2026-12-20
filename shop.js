@@ -1,11 +1,11 @@
 (() => {
-  const { createItemPhysics } = typeof module === 'object'
-    ? require('./item-physics') : globalThis.SlothItemPhysics;
+  const { createItemPhysics } =
+    typeof module === 'object' ? require('./item-physics') : globalThis.SlothItemPhysics;
 
   // CSS rotates about the box center. Use that same center for grip points,
   // desktop hit regions and the work-area margins, even after a display change.
   function geometry(item, position, area) {
-    const radians = (position.rotation || 0) * Math.PI / 180;
+    const radians = ((position.rotation || 0) * Math.PI) / 180;
     const cos = Math.cos(radians);
     const sin = Math.sin(radians);
     const width = Math.min(item.width, area.width);
@@ -13,14 +13,24 @@
     const spanX = Math.abs(cos) * width + Math.abs(sin) * height;
     const spanY = Math.abs(sin) * width + Math.abs(cos) * height;
     const scale = Math.min(1, spanX ? area.width / spanX : 1, spanY ? area.height / spanY : 1);
-    const halfX = spanX * scale / 2;
-    const halfY = spanY * scale / 2;
+    const halfX = (spanX * scale) / 2;
+    const halfY = (spanY * scale) / 2;
     const cx = area.x + Math.max(halfX, Math.min(area.width - halfX, position.x * area.width));
     const cy = area.y + Math.max(halfY, Math.min(area.height - halfY, position.y * area.height));
     return {
-      rect: { x: cx - width * scale / 2, y: cy - height * scale / 2, width: width * scale, height: height * scale },
+      rect: {
+        x: cx - (width * scale) / 2,
+        y: cy - (height * scale) / 2,
+        width: width * scale,
+        height: height * scale,
+      },
       bounds: { x: cx - halfX, y: cy - halfY, width: halfX * 2, height: halfY * 2 },
-      cx, cy, cos, sin, radians, flipped: position.flipped,
+      cx,
+      cy,
+      cos,
+      sin,
+      radians,
+      flipped: position.flipped,
     };
   }
 
@@ -29,14 +39,18 @@
   }
 
   function placementAt(item, point, area, rotation = 0) {
-    const { cx, cy } = geometry(item, {
-      x: area.width ? (point.x - area.x) / area.width : .5,
-      y: area.height ? (point.y - area.y) / area.height : .5,
-      rotation,
-    }, area);
+    const { cx, cy } = geometry(
+      item,
+      {
+        x: area.width ? (point.x - area.x) / area.width : 0.5,
+        y: area.height ? (point.y - area.y) / area.height : 0.5,
+        rotation,
+      },
+      area
+    );
     return {
-      x: area.width ? (cx - area.x) / area.width : .5,
-      y: area.height ? (cy - area.y) / area.height : .5,
+      x: area.width ? (cx - area.x) / area.width : 0.5,
+      y: area.height ? (cy - area.y) / area.height : 0.5,
     };
   }
 
@@ -44,8 +58,8 @@
     if (!item.surface) return null;
     const { rect, cx, cy, cos, sin, radians } = geometry(item, placement, area);
     function project(point) {
-      const dx = (point.x - .5) * rect.width * (placement.flipped ? -1 : 1);
-      const dy = (point.y - .5) * rect.height;
+      const dx = (point.x - 0.5) * rect.width * (placement.flipped ? -1 : 1);
+      const dy = (point.y - 0.5) * rect.height;
       return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
     }
     return {
@@ -72,7 +86,9 @@
     }
     function shade(x1, y1, x2, y2, colors) {
       const gradient = ctx.createLinearGradient(x1, y1, x2, y2);
-      colors.forEach((color, i) => gradient.addColorStop(i / (colors.length - 1), color));
+      colors.forEach((color, i) => {
+        gradient.addColorStop(i / (colors.length - 1), color);
+      });
       return gradient;
     }
     function stroke(path, color, width) {
@@ -92,11 +108,11 @@
     function texture(path, horizontal) {
       ctx.save();
       ctx.clip(path);
-      for (let i = 0; i < item.width * item.height / 2; i++) {
+      for (let i = 0; i < (item.width * item.height) / 2; i++) {
         const x = random() * item.width;
         const y = random() * item.height;
-        const size = horizontal ? .2 + random() * 3 : .2 + random() * .4;
-        oval(x, y, size, random() * .42, random() > .5 ? '#ffebc92e' : '#1f181535', (random() - .5) * .3);
+        const size = horizontal ? 0.2 + random() * 3 : 0.2 + random() * 0.4;
+        oval(x, y, size, random() * 0.42, random() > 0.5 ? '#ffebc92e' : '#1f181535', (random() - 0.5) * 0.3);
       }
       ctx.restore();
     }
@@ -107,7 +123,9 @@
       fill(fork, shade(116, 9, 120, 18, ['#c3ab8e', '#71543c', '#372b25']));
       texture(fork, true);
       // Straight underside between the grip endpoints, with an irregular upper ridge.
-      const bark = new Path2D(`M6 16 Q39 19 62 16 T121 18 Q145 15 168 20 L166 32 L148 ${underside} H24 L5 31 Z`);
+      const bark = new Path2D(
+        `M6 16 Q39 19 62 16 T121 18 Q145 15 168 20 L166 32 L148 ${underside} H24 L5 31 Z`
+      );
       fill(bark, shade(0, 15, 0, underside, ['#a69274', '#b69e7a', '#826349', '#695039', '#3e3026']));
       ctx.save();
       ctx.clip(bark);
@@ -116,8 +134,13 @@
         const y = 16 + random() * 18;
         const crack = new Path2D();
         crack.moveTo(x, y);
-        crack.quadraticCurveTo(x + random() * 9, y + 4 * random() - 2, x + random() * 31, y + random() * 3 - 1.5);
-        stroke(crack, i % 3 ? '#3426197a' : '#e4ce985e', .35 + random() * .9);
+        crack.quadraticCurveTo(
+          x + random() * 9,
+          y + 4 * random() - 2,
+          x + random() * 31,
+          y + random() * 3 - 1.5
+        );
+        stroke(crack, i % 3 ? '#3426197a' : '#e4ce985e', 0.35 + random() * 0.9);
       }
       ctx.restore();
       texture(bark, true);
@@ -137,7 +160,7 @@
       const rim = new Path2D('M12 46 Q30 49 47 46 V52 Q30 55 12 52 Z');
       fill(rim, shade(12, 0, 47, 0, ['#ac6952', '#df9970', '#b17047', '#713821']));
       oval(29, 46, 17, 3.5, '#493321');
-      for (const tilt of [-.81, .75, -.34, .27, .03, -.99, 1.02, -.59, .51]) {
+      for (const tilt of [-0.81, 0.75, -0.34, 0.27, 0.03, -0.99, 1.02, -0.59, 0.51]) {
         ctx.save();
         ctx.translate(29, 46);
         ctx.rotate(tilt);
@@ -145,12 +168,12 @@
         const stem = new Path2D();
         stem.moveTo(0, 0);
         stem.quadraticCurveTo(-2, -length / 2, 0, -length);
-        stroke(stem, '#526439', .85);
+        stroke(stem, '#526439', 0.85);
         for (let i = 1; i <= 9; i++) {
           const spread = (1 - i / 12) * 5;
           for (const sign of [-1, 1]) {
             const green = sign > 0 ? '#46623a' : '#81a05a';
-            oval(-1 + sign * spread * .72, -i * length / 10, spread + .6, 1.2, green, -.63 * sign);
+            oval(-1 + sign * spread * 0.72, (-i * length) / 10, spread + 0.6, 1.2, green, -0.63 * sign);
           }
         }
         ctx.restore();
@@ -162,20 +185,20 @@
       const seam = new Path2D('M6 32 Q38 37 74 32');
       stroke(seam, '#384229', 1.3);
       ctx.setLineDash([1, 2]);
-      stroke(seam, '#c5c19c', .65);
+      stroke(seam, '#c5c19c', 0.65);
     } else if (item.appearance === 'sun-patch') {
       ctx.translate(item.width / 2, item.height / 2);
       ctx.scale(item.width / item.height, 1);
       const light = ctx.createRadialGradient(0, 0, 1, 0, 0, item.height / 2);
       light.addColorStop(0, '#fff4bbc9');
-      light.addColorStop(.47, '#fadb8fad');
-      light.addColorStop(.78, '#f1ba4f52');
+      light.addColorStop(0.47, '#fadb8fad');
+      light.addColorStop(0.78, '#f1ba4f52');
       light.addColorStop(1, '#ffc04400');
       oval(0, 0, 42, 42, light);
       for (let k = 0; k < 50; k++) {
         const angle = random() * Math.PI * 2;
         const radius = Math.sqrt(random()) * 33;
-        oval(Math.cos(angle) * radius, Math.sin(angle) * radius, .28, .48, '#fffbd3ac');
+        oval(Math.cos(angle) * radius, Math.sin(angle) * radius, 0.28, 0.48, '#fffbd3ac');
       }
     } else if (item.appearance.endsWith('-plush')) {
       const honey = item.appearance === 'honey-plush';
@@ -184,14 +207,22 @@
         ctx.save();
         ctx.translate(x, y);
         ctx.rotate(tilt);
-        const nap = ctx.createRadialGradient(-rx * .25, -ry * .4, .5, 0, 0, Math.max(rx, ry));
-        coat.forEach((color, i) => nap.addColorStop(i * .5, color));
+        const nap = ctx.createRadialGradient(-rx * 0.25, -ry * 0.4, 0.5, 0, 0, Math.max(rx, ry));
+        coat.forEach((color, i) => {
+          nap.addColorStop(i * 0.5, color);
+        });
         oval(0, 0, rx, ry, nap);
         for (let k = 0; k < rx * ry * 4; k++) {
           const angle = random() * Math.PI * 2;
           const r = Math.sqrt(random());
-          oval(rx * r * Math.cos(angle), ry * r * Math.sin(angle), .24, .55,
-            random() > .5 ? '#fff5cc54' : '#45332138', angle);
+          oval(
+            rx * r * Math.cos(angle),
+            ry * r * Math.sin(angle),
+            0.24,
+            0.55,
+            random() > 0.5 ? '#fff5cc54' : '#45332138',
+            angle
+          );
         }
         ctx.restore();
       }
@@ -199,8 +230,8 @@
       fleece(24.5, 36, 13, 15);
       oval(24.5, 36, 8, 9, '#ead7acb0');
       for (const side of [-1, 1]) {
-        fleece(24.5 + side * 14, 33, 5, 10, -.49 * side);
-        fleece(24.5 + side * 10, 46, 7.4, 7, .15 * side);
+        fleece(24.5 + side * 14, 33, 5, 10, -0.49 * side);
+        fleece(24.5 + side * 10, 46, 7.4, 7, 0.15 * side);
         oval(24.5 + side * 10, 47, 4.7, 4.2, '#e9d2a9');
         fleece(24.5 + side * 12, 8, 6.5, 6.4);
         oval(24.5 + side * 12, 8.6, 3.7, 3.6, '#d2b391');
@@ -208,16 +239,25 @@
       fleece(24.5, 17, 16.5, 13.8);
       oval(24.5, 21, 6.8, 5.1, '#e6cea6');
       oval(24.5, 19, 2.7, 1.7, '#4c372a');
-      stroke(new Path2D('M24.5 20 V22 Q22.8 24 21 22 M24.5 22 Q26 24 28 22'), '#59392a', .8);
+      stroke(new Path2D('M24.5 20 V22 Q22.8 24 21 22 M24.5 22 Q26 24 28 22'), '#59392a', 0.8);
       for (const x of [18, 31]) {
         oval(x, 15.5, 1.24, 1.38, '#34271e');
-        oval(x - .34, 15.1, .31, .33, '#fff3ce');
+        oval(x - 0.34, 15.1, 0.31, 0.33, '#fff3ce');
       }
     }
     return canvas;
   }
 
-  function createShop({ root, stage, controls, items, dispatch, onRegionsChanged, onSurfacesChanged, onDone }) {
+  function createShop({
+    root,
+    stage,
+    controls,
+    items,
+    dispatch,
+    onRegionsChanged,
+    onSurfacesChanged,
+    onDone,
+  }) {
     const document = root.ownerDocument;
     items = items.filter(item => !item.slot);
     const catalog = new Map(items.map(item => [item.id, item]));
@@ -311,13 +351,13 @@
       const bounds = shape.bounds;
       const below = bounds.y + bounds.height + inset;
       const above = bounds.y - h - inset;
-      let left = shape.cx - w/2;
+      let left = shape.cx - w / 2;
       let top = below;
       if (below > bottomEdge) {
         if (above >= topEdge) top = above;
         else {
-          left = shape.cx < x + width/2 ? bounds.x + bounds.width + inset : bounds.x - w - inset;
-          top = shape.cy - h/2;
+          left = shape.cx < x + width / 2 ? bounds.x + bounds.width + inset : bounds.x - w - inset;
+          top = shape.cy - h / 2;
         }
       }
       controls.style.left = Math.max(leftEdge, Math.min(rightEdge, left)) + 'px';
@@ -331,8 +371,11 @@
       const item = catalog.get(edit.itemId);
       editName.textContent = edit.type === 'remove' ? `Put away ${item.name}?` : item.name;
       const removing = edit.type === 'remove';
-      editHelp.textContent = removing ? 'Returns to your inventory.' :
-        edit.buyFor != null ? `A new copy costs ${edit.buyFor} coins.` : '';
+      editHelp.textContent = removing
+        ? 'Returns to your inventory.'
+        : edit.buyFor != null
+          ? `A new copy costs ${edit.buyFor} coins.`
+          : '';
       editHelp.hidden = !editHelp.textContent;
       rotationControl.hidden = removing;
       flip.hidden = removing;
@@ -359,15 +402,19 @@
       const item = catalog.get(placement.itemId);
       const { cx, cy, rect, bounds, radians, cos, sin } = geometry(item, placement, area);
       const body = {
-        id: placement.id, itemId: item.id, x: cx, y: cy,
+        id: placement.id,
+        itemId: item.id,
+        x: cx,
+        y: cy,
         key: JSON.stringify([placement, area]),
         fixed: Boolean(item.surface) || item.id === 'sun-patch',
-        hw: bounds.width / 2, hh: bounds.height / 2,
+        hw: bounds.width / 2,
+        hh: bounds.height / 2,
       };
       if (item.surface) {
         // Painted oak has an upper ridge at ~17/45 of the texture height.
-        const offset = rect.height * (17 / 45 - .5);
-        const half = rect.width * .46;
+        const offset = rect.height * (17 / 45 - 0.5);
+        const half = rect.width * 0.46;
         body.rail = {
           left: cx - half * cos - offset * sin,
           right: cx + half * cos - offset * sin,
@@ -395,14 +442,19 @@
         shape.cy = body.y;
         shape.bounds.x = body.x - body.hw;
         shape.bounds.y = body.y - body.hh;
-        element.style.left = (body.x - shape.rect.width / 2) + 'px';
-        element.style.top = (body.y - shape.rect.height / 2) + 'px';
+        element.style.left = body.x - shape.rect.width / 2 + 'px';
+        element.style.top = body.y - shape.rect.height / 2 + 'px';
       }
       onRegionsChanged();
     }
 
     function getTargets() {
-      return Array.from(scene, ([id, { shape, item }]) => ({ id, itemId: item.id, x: shape.cx, y: shape.cy }));
+      return Array.from(scene, ([id, { shape, item }]) => ({
+        id,
+        itemId: item.id,
+        x: shape.cx,
+        y: shape.cy,
+      }));
     }
 
     function renderScene() {
@@ -463,9 +515,18 @@
     function begin(type, itemId, placement) {
       if (!layout?.active || pending) return;
       const { x, y, width, height } = layout.area;
-      const position = placement ? displayPosition(placement) : placementAt(catalog.get(itemId),
-        { x: x + width * .5, y: y + height * .55 }, layout.area);
-      changeEdit({ type, itemId, id: placement?.id, x: position.x, y: position.y, rotation: placement?.rotation || 0, flipped: !!placement?.flipped });
+      const position = placement
+        ? displayPosition(placement)
+        : placementAt(catalog.get(itemId), { x: x + width * 0.5, y: y + height * 0.55 }, layout.area);
+      changeEdit({
+        type,
+        itemId,
+        id: placement?.id,
+        x: position.x,
+        y: position.y,
+        rotation: placement?.rotation || 0,
+        flipped: !!placement?.flipped,
+      });
       confirm.focus({ preventScroll: true });
     }
 
@@ -496,9 +557,11 @@
       const change = source.at(-1);
       const from = undoing ? change.after : change.before;
       const to = undoing ? change.before : change.after;
-      const action = !to ? { type:'remove', id:from.id }
-        : from ? { type:'move', ...to }
-        : { type:'place', ...to, restoreId:to.id, index:change.index };
+      const action = !to
+        ? { type: 'remove', id: from.id }
+        : from
+          ? { type: 'move', ...to }
+          : { type: 'place', ...to, restoreId: to.id, index: change.index };
       pending = true;
       onRegionsChanged();
       try {
@@ -519,8 +582,8 @@
       if (!edit || pending) return;
       const currentEdit = edit;
       const { type, itemId, id, x, y } = currentEdit;
-      const action = type === 'place' ? { type, itemId, x, y }
-        : type === 'move' ? { type, id, x, y } : { type, id };
+      const action =
+        type === 'place' ? { type, itemId, x, y } : type === 'move' ? { type, id, x, y } : { type, id };
       if (type !== 'remove' && currentEdit.rotation) action.rotation = currentEdit.rotation;
       if (type !== 'remove' && currentEdit.flipped) action.flipped = true;
       if (currentEdit.buyFor != null) action.buyFor = currentEdit.buyFor;
@@ -581,19 +644,24 @@
     const duplicate = button('Duplicate', () => {
       const item = catalog.get(edit.itemId);
       const area = layout.area;
-      const shift = edit.x > .5 ? -1 : 1;
-      const position = placementAt(item, {
-        x: area.x + edit.x * area.width + (item.width + 12) * shift,
-        y: area.y + edit.y * area.height,
-      }, area, edit.rotation);
-      const copy = { ...edit, type:'place', id:undefined, ...position };
+      const shift = edit.x > 0.5 ? -1 : 1;
+      const position = placementAt(
+        item,
+        {
+          x: area.x + edit.x * area.width + (item.width + 12) * shift,
+          y: area.y + edit.y * area.height,
+        },
+        area,
+        edit.rotation
+      );
+      const copy = { ...edit, type: 'place', id: undefined, ...position };
       if (!save.inventory[item.id]) copy.buyFor = item.price;
       changeEdit(copy);
-      confirm.focus({ preventScroll:true });
+      confirm.focus({ preventScroll: true });
     });
     const remove = button('Delete', () => {
-      changeEdit({ ...edit, type:'remove' });
-      cancelButton.focus({ preventScroll:true });
+      changeEdit({ ...edit, type: 'remove' });
+      cancelButton.focus({ preventScroll: true });
     });
     const done = button('Done', () => commit(true));
     const confirm = button('Confirm', () => commit());
@@ -601,7 +669,18 @@
     controls.classList.add('shop-placement-controls');
     controls.hidden = true;
     editError.setAttribute('role', 'alert');
-    controls.append(editName, editHelp, rotationControl, flip, duplicate, remove, cancelButton, confirm, done, editError);
+    controls.append(
+      editName,
+      editHelp,
+      rotationControl,
+      flip,
+      duplicate,
+      remove,
+      cancelButton,
+      confirm,
+      done,
+      editError
+    );
     confirm.className = 'shop-confirm';
     cancelButton.className = 'shop-cancel';
     done.className = 'shop-done';
@@ -612,7 +691,14 @@
     placedList.className = 'sloth-shop-list group-build';
     stage.classList.add('shop-stage');
     coins.className = 'shop-coins';
-    root.append(coins, feedback, heading('Habitat', 'group-items'), catalogList, heading('Placed items', 'group-build'), placedList);
+    root.append(
+      coins,
+      feedback,
+      heading('Habitat', 'group-items'),
+      catalogList,
+      heading('Placed items', 'group-build'),
+      placedList
+    );
 
     function buildList() {
       coins.textContent = `${save.stats.coins} coins`;
@@ -627,7 +713,9 @@
         count.className = 'shop-stock';
         count.textContent = `${owned} owned`;
         description.textContent = item.description;
-        const buy = button(`Buy · ${item.price} coins`, () => shopAction({ type: 'buy', itemId: item.id }, buy));
+        const buy = button(`Buy · ${item.price} coins`, () =>
+          shopAction({ type: 'buy', itemId: item.id }, buy)
+        );
         buy.disabled = save.stats.coins < item.price;
         buy.setAttribute('aria-label', `Buy ${item.name} for ${item.price} coins`);
         row.append(art(item, true), title, count, description);
@@ -641,18 +729,25 @@
           place.classList.add('shop-draggable');
           place.addEventListener('pointerdown', event => {
             if (event.button !== 0 || pending) return;
-            start = { id:event.pointerId, x:event.clientX, y:event.clientY };
+            start = { id: event.pointerId, x: event.clientX, y: event.clientY };
             place.setPointerCapture?.(start.id);
           });
           place.addEventListener('pointermove', event => {
-            if (!start || start.id !== event.pointerId || Math.hypot(event.clientX-start.x,event.clientY-start.y) < 5) return;
+            if (
+              !start ||
+              start.id !== event.pointerId ||
+              Math.hypot(event.clientX - start.x, event.clientY - start.y) < 5
+            )
+              return;
             start = null;
             begin('place', item.id);
             startDrag(event, 0, 0);
-            updatePosition({x:event.clientX,y:event.clientY});
+            updatePosition({ x: event.clientX, y: event.clientY });
           });
-          for (const event of ['pointerup','pointercancel','lostpointercapture']) {
-            place.addEventListener(event, () => { start = null; });
+          for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+            place.addEventListener(event, () => {
+              start = null;
+            });
           }
         }
         row.append(buy, place);
@@ -783,14 +878,21 @@
       redo: () => replay(future, past, false),
       canUndo: () => !pending && !edit && past.length > 0,
       canRedo: () => !pending && !edit && future.length > 0,
-      update, getRegions, getSurfaces, getTargets, stepItems, isEditing: () => editMode || Boolean(edit),
+      update,
+      getRegions,
+      getSurfaces,
+      getTargets,
+      stepItems,
+      isEditing: () => editMode || Boolean(edit),
       isPlacing: () => Boolean(edit),
       setEditMode(enabled) {
         if (!enabled) cancel();
         editMode = enabled;
         renderScene();
         onRegionsChanged();
-      }, cancel };
+      },
+      cancel,
+    };
   }
 
   const api = { createShop, itemRect, placementAt, placedSurface, paintItem };

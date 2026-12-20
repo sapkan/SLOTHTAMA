@@ -1,5 +1,7 @@
 name: Save and preview checks
 on: [push, pull_request]
+permissions:
+  contents: read
 
 jobs:
   save:
@@ -9,7 +11,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm run format:check
       - run: npm test
+      - run: xvfb-run -a npx electron --no-sandbox --disable-gpu tools/qa/desktop
+      - run: xvfb-run -a npx electron --no-sandbox --disable-gpu tools/qa/live-update
 
   preview:
     runs-on: ubuntu-latest
@@ -22,9 +29,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - run: npm install --no-save --package-lock=false playwright@1.61.1
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+      - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps ${{ matrix.engine }}
       - run: |
           node tools/build-preview.js
@@ -35,7 +40,7 @@ jobs:
             sleep 1
           done
           node tools/qa/preview-matrix.cjs
-          node tools/qa/site.cjs
+          SLOTH_AXE=node_modules/axe-core/axe.min.js node tools/qa/site.cjs
         env:
           PREVIEW_ENGINE: ${{ matrix.engine }}
 
