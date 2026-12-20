@@ -3,7 +3,16 @@
   // wooden tap with a quieter second resonance on purchases.
   let context, lastHover = -Infinity;
   const samples = new Map();
-  let muted = localStorage.getItem('silent')==='true';
+  const key = location.protocol==='file:' ? 'silent' : 'slothy-demo-muted';
+  let muted = false;
+  try {
+    const previous = localStorage.getItem(key);
+    const legacy = previous===null && key!=='silent' ? localStorage.getItem('silent') : null;
+    muted = (previous ?? legacy)==='true';
+    if (legacy!==null) localStorage.setItem(key, String(muted));
+  } catch {
+    // In a restricted frame the preference lasts for the current session.
+  }
   function play(type) {
     if (muted || !window.AudioContext) return;
     const now = performance.now();
@@ -41,6 +50,6 @@
     }
   }
   globalThis.SlothAudio={play, get muted(){return muted;},
-    toggle(){muted=!muted;localStorage.setItem('silent',String(muted));},
+    toggle(){muted=!muted;try { localStorage.setItem(key,String(muted)); } catch {}},
     configure(files){for(const [name,path] of Object.entries(files)) samples.set(name,new Audio(path));}};
 })();

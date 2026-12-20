@@ -24,7 +24,10 @@ svg {width:19px;height:19px;fill:none;stroke:currentColor;stroke-linecap:round;s
 .glade {background:#d3e6d3 url('assets/glade.svg') center/cover no-repeat;position:relative;min-height:500px;}
 #animal {position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;}
 #animal:active {cursor:grabbing;}
-#animal:focus-visible {outline:2px solid #437459;outline-offset:-3px;}
+#animal-control,#animal-control:hover,#animal-control:active {
+  position:absolute;inset:0;width:100%;height:100%;border:0;padding:0;background:transparent;border-radius:0;transform:none;
+}
+#animal-control:focus-visible {outline:2px solid #437459;outline-offset:-3px;}
 .modes,#bones {position:absolute;top:18px; background:#fffffff2;backdrop-filter:blur(9px);box-shadow:0 3px 12px #264d3f12;}
 .modes {padding:4px;left:18px;border-radius:32px;gap:1px;}
 .modes button {padding:0 17px;}

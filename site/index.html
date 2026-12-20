@@ -1,65 +1,86 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="SlothTama is a slow little desktop companion you can care for, dress up, and get to know. Try it in your browser.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-  <title>SlothTama · A little sloth for your desktop</title>
+  <meta name="description" content="Slothy! is a desktop sloth pet with gentle care, outfits, and a habitat you build. Try the browser demo.">
+  <meta name="theme-color" content="#f7faf5">
+  <meta name="theme-color" content="#172821" media="(prefers-color-scheme: dark)">
+  <meta property="og:title" content="Slothy! · A sloth for your desktop">
+  <meta property="og:description" content="Make a perch, try on an outfit, and spend a quiet moment with your sloth.">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- canonical metadata -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self' data:; script-src 'self'; media-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>Slothy! · A sloth for your desktop</title>
   <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
+  <script src="site.js" defer></script>
 </head>
 <body>
-  <header class="page-header">
-    <a class="wordmark" href="./" aria-label="SlothTama home"><img src="favicon.png" alt="" width="26" height="26">SlothTama</a>
-    <nav aria-label="Main navigation">
-      <a href="#download">Downloads</a>
-      <a href="demo/">Browser demo</a>
-    </nav>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="bar wrap">
+    <a class="brand" href="./"><img src="favicon.png" alt="" width="34" height="34">Slothy!</a>
+    <nav aria-label="Main navigation"><a href="#meet">Meet your sloth</a><a href="#demo">Demo</a><a href="#download">Download</a></nav>
   </header>
-
-  <main>
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <h1 id="hero-title">A little sloth for your desktop.</h1>
-        <p>Watch your sloth climb and nap along the edges of your screen. Open the dock to spend time together, try on an outfit, or make a perch.</p>
-        <div class="hero-actions">
-          <a class="button primary" href="demo/">Play the browser demo</a>
-          <a class="button secondary" href="#download">See downloads</a>
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="headline">
+      <div>
+        <h1 id="headline">A sloth for your desktop</h1>
+        <p class="intro">A quiet virtual pet that climbs, naps, and keeps you company while you work.</p>
+        <div class="actions">
+          <a id="primary-download" class="button primary" href="#download">See downloads</a>
+          <a class="text-link" href="#demo">Try the browser demo <span aria-hidden="true">→</span></a>
         </div>
+        <p id="mobile-note" hidden>Slothy! is a desktop app. <button type="button" id="copy-link">Copy page link</button></p>
+        <p id="copy-status" role="status"></p>
       </div>
-      <figure class="hero-figure">
-        <div class="hero-crop">
-          <img width="1280" height="800" src="screenshots/hanging.png" alt="A sloth in a striped tee and amber beanie hanging from a branch">
-        </div>
-        <figcaption>Captured in SlothTama’s browser demo.</figcaption>
+      <figure class="showcase">
+        <!-- hero media -->
+        <figcaption>Captured in the Slothy! browser demo</figcaption>
       </figure>
     </section>
-
-    <section class="downloads" id="download" aria-labelledby="download-title">
-      <div class="section-intro">
-        <h2 id="download-title">Download SlothTama</h2>
-        <p><!-- release status --></p>
+    <section class="wrap section" id="meet" aria-labelledby="meet-title">
+      <div class="section-lead"><h2 id="meet-title">Meet your sloth</h2><p>Each sloth has its own temperament. It might settle into a nap or stretch a little closer when you pet it. Care is optional, and missed care resolves on its own.</p></div>
+      <div class="features">
+        <article class="panel"><h3>Spend time together</h3><p>Pet your sloth, offer a sip of water, or brush its coat. A little time together builds your bond.</p></article>
+        <article class="panel"><h3>Try on an outfit</h3><p>Preview knitwear, hats, and other accessories. Collect the free Harbor tee in the Boutique.</p></article>
+        <article class="panel"><h3>Build a perch</h3><p>Place a branch, a cushion, or a warm sun patch. Watch your sloth explore the new spot.</p></article>
       </div>
-      <ul class="platforms" aria-label="Desktop downloads">
-        <!-- download cards -->
-      </ul>
     </section>
-
-    <section class="showcase" aria-labelledby="showcase-title">
-      <div class="section-intro">
-        <h2 id="showcase-title">Try the wardrobe</h2>
-        <p>Pick an outfit in the browser demo. Your desktop sloth keeps its own save on your computer.</p>
-      </div>
-      <a class="demo-shot" href="demo/" aria-label="Open the interactive SlothTama demo">
-        <img width="1280" height="800" src="screenshots/wardrobe.png" loading="lazy" alt="SlothTama’s wardrobe with headwear choices and a dressed sloth on the ground">
-      </a>
+    <section class="wrap section" aria-labelledby="start-title">
+      <div class="section-lead"><h2 id="start-title">How it works</h2></div>
+      <ol class="steps">
+        <li><strong>Open the app</strong><p>Your sloth appears on the desktop. Use the system tray to show it or quit.</p></li>
+        <li><strong>Find the dock</strong><p>Hover over the small portrait or click it to open Care, Boutique, and Settings.</p></li>
+        <li><strong>Make it yours</strong><p>Try on an outfit or place a branch. Your sloth can also get on with its day while you work.</p></li>
+      </ol>
+    </section>
+    <section class="wrap section" id="download" aria-labelledby="download-title">
+      <div class="section-lead"><h2 id="download-title">Download Slothy!</h2><p><!-- release status --></p></div>
+      <ul class="platforms" aria-label="Desktop downloads"><!-- download cards --></ul>
+      <p><a href="https://github.com/sapkan/SLOTHTAMA/releases">Browse GitHub Releases</a></p>
+    </section>
+    <section class="wrap section" id="demo" aria-labelledby="demo-title">
+      <div class="section-lead"><h2 id="demo-title">Try the browser demo</h2><p>Pick a perch, try an outfit, or give your sloth a brush. The demo uses a temporary profile.</p></div>
+      <iframe src="demo/" title="Interactive Slothy! virtual pet demo" loading="lazy" width="1120" height="815"></iframe>
+      <p><a href="demo/">Open the demo on its own</a></p>
+    </section>
+    <section class="wrap section" aria-labelledby="privacy-title">
+      <div class="section-lead"><h2 id="privacy-title">Safe and private</h2><p>Your desktop save stays on your computer. Slothy! has no accounts or payments. Reporting is optional, and you can review a screenshot before sending it.</p></div>
+      <a href="privacy.html">Read the privacy draft</a>
+    </section>
+    <section class="wrap section" aria-labelledby="faq-title">
+      <div class="section-lead"><h2 id="faq-title">Questions</h2></div>
+      <details><summary>Why does Windows show a SmartScreen warning?</summary><p>Windows can warn about unsigned or unfamiliar installers. Check the release’s signing status and verify the file’s SHA-256 before opening it.</p></details>
+      <details><summary>What about macOS Gatekeeper?</summary><p>macOS checks downloaded apps for a trusted signature and notarization. A universal DMG supports Apple silicon and Intel. Check the release notes for its signing status.</p></details>
+      <details><summary>How do I run the Linux AppImage?</summary><p>Make it executable and open it. Use an X11 session for window-aware patrol. Wayland can limit overlays and discovery of other windows. On a Wayland session with XWayland, launch with <code>--ozone-platform=x11</code> if needed.</p></details>
+      <details><summary>Where is my save and how do I back it up?</summary><p>The desktop app uses the original <code>Sloth Desktop Pet</code> folder under your operating system’s app data directory. Open DNA and choose <strong>Download my sloth</strong> for a full backup, including custom names and items.</p></details>
     </section>
   </main>
-
-  <footer class="page-footer">
-    <span>SlothTama</span>
-    <a href="https://github.com/sapkan/SLOTHTAMA">Project on GitHub</a>
+  <footer class="wrap footer">
+    <div><strong>Slothy!</strong><p>Formerly Slothtama · <!-- footer version --></p></div>
+    <nav aria-label="Footer"><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="https://github.com/sapkan/SLOTHTAMA/issues">Support</a><a href="license.html">License notices</a></nav>
   </footer>
 </body>
 </html>

@@ -1,0 +1,95 @@
+'use strict';
+const fs = require('node:fs');
+const {createHash} = require('node:crypto');
+
+const repo = 'sapkan/SLOTHTAMA';
+const releases = 'https://github.com/'+repo+'/releases';
+const platforms = {
+  windows: {label:'Windows',suffix:/-win-x64\.exe$/i,format:'x64 installer'},
+  macos: {label:'macOS',suffix:/-mac-universal\.dmg$/i,format:'Universal DMG for Apple silicon and Intel'},
+  linux: {label:'Linux',suffix:/-linux-x64\.AppImage$/i,format:'x64 AppImage'},
+};
+const empty = () => ({version:null,downloads:{windows:null,macos:null,linux:null}});
+function validate(manifest) {
+  if (!manifest?.downloads || Array.isArray(manifest.downloads) || typeof manifest.downloads!=='object' ||
+      (manifest.version!==null && !/^\d+\.\d+\.\d+(?:-[\w.-]+)?$/.test(manifest.version))) {
+    throw Error('Use a release version and a downloads object.');
+  }
+  for (const [key,platform] of Object.entries(platforms)) {
+    const item=manifest.downloads[key];
+    if (item==null) continue;
+    if (!manifest.version || !item || typeof item.name!=='string' || !/^Slothy-[\w.-]+$/.test(item.name) ||
+        !platform.suffix.test(item.name) || !Number.isSafeInteger(item.bytes) || item.bytes<1 ||
+        !/^[a-f0-9]{64}$/.test(item.sha256) || !Number.isFinite(Date.parse(item.date))) {
+      throw Error('Invalid release asset metadata for '+key+'.');
+    }
+    const url=new URL(item.url);
+    if (url.origin!=='https://github.com' || url.username || url.password || url.search || url.hash ||
+        !url.pathname.startsWith('/'+repo+'/releases/download/') ||
+        decodeURIComponent(url.pathname.split('/').pop())!==item.name) throw Error('Invalid GitHub asset URL for '+key+'.');
+  }
+  return manifest;
+}
+async function latest(fetcher=fetch) {
+  try {
+    const response=await fetcher('https://api.github.com/repos/'+repo+'/releases/latest',{
+      headers:{accept:'application/vnd.github+json'},signal:AbortSignal.timeout(12000),
+    });
+    if (response.status===404) return {...empty(),status:'empty'};
+    if (!response.ok) return {...empty(),status:'unavailable'};
+    const release=await response.json();
+    if (release.draft || release.prerelease || !Array.isArray(release.assets)) return {...empty(),status:'empty'};
+    const manifest=empty();
+    manifest.version=String(release.tag_name).replace(/^v/,'');
+    for (const [key,platform] of Object.entries(platforms)) {
+      const asset=release.assets.find(asset=>/^Slothy-/.test(asset.name) && platform.suffix.test(asset.name) &&
+        /^sha256:[a-f0-9]{64}$/.test(asset.digest));
+      if (asset) manifest.downloads[key]={name:asset.name,url:asset.browser_download_url,
+        bytes:asset.size,sha256:asset.digest.slice(7),date:release.published_at};
+    }
+    if (!Object.values(manifest.downloads).some(Boolean)) return {...empty(),status:'empty'};
+    return validate(manifest);
+  } catch {
+    return {...empty(),status:'unavailable'};
+  }
+}
+async function verifyAsset(asset,fetcher=fetch) {
+  let url=new URL(asset.url);
+  const options={redirect:'manual',signal:AbortSignal.timeout(180000)};
+  const digest=createHash('sha256');
+  for(let i=0;i<=6;i++) {
+    const response=await fetcher(url.href,options);
+    if (response.status>=300 && response.status<400) {
+      const next=response.headers.get('location');
+      await response.body?.cancel();
+      if (!next) throw Error('Missing redirect destination.');
+      url=new URL(next,url);
+      if (url.protocol!=='https:' || url.username || url.password) throw Error('Untrusted asset redirect.');
+      continue;
+    }
+    if(response.status!==200 || !response.body) throw Error('Asset returned HTTP '+response.status);
+    const disposition=response.headers.get('content-disposition');
+    const advertised=disposition?.match(/filename="?([^";]+)"?/i)?.[1]?.trim();
+    if (advertised && advertised!==asset.name) throw Error('Unexpected download filename.');
+    let bytes=0;
+    for await (const chunk of response.body) {
+      bytes+=chunk.byteLength;
+      if (bytes>asset.bytes) throw Error('Download exceeds the published size.');
+      digest.update(chunk);
+    }
+    if(bytes!==asset.bytes || digest.digest('hex')!==asset.sha256) throw Error('Asset size or SHA-256 mismatch.');
+    return bytes;
+  }
+  throw Error('Too many redirects.');
+}
+if(require.main===module) {
+  (async()=>{
+    const path=process.argv[2];
+    const manifest=path==='--latest' ? await latest() : validate(JSON.parse(fs.readFileSync(path||'site/downloads.json','utf8')));
+    if (manifest.status==='unavailable') throw Error('GitHub Releases is unavailable.');
+    const assets=Object.values(manifest.downloads).filter(Boolean);
+    for (const asset of assets) console.log(asset.name+' · '+await verifyAsset(asset)+' verified bytes');
+    console.log(assets.length ? assets.length+' matching downloads' : 'No matching published Slothy installers to verify.');
+  })().catch(error=>{console.error(error.message);process.exitCode=1;});
+}
+module.exports={validate,latest,verifyAsset,platforms,releases};

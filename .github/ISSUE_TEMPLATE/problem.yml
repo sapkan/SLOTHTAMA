@@ -1,0 +1,19 @@
+name: Slothy! problem report
+description: Share a reproducible app or website problem.
+title: "[Slothy!] "
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened?
+      description: Include steps, what you expected, and what happened.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Slothy! version and operating system
+      description: For Linux, include whether you use X11 or Wayland.
+  - type: markdown
+    attributes:
+      value: Keep your save, recovery code, and personal information out of public issues. Settings in the desktop app has a separate report form when private reporting is configured.

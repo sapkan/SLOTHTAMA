@@ -1,0 +1,38 @@
+'use strict';
+(() => {
+  const agent = navigator.userAgent;
+  const mobile = /Android|iPad|iPhone|iPod/i.test(agent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const platform = /Windows/i.test(agent) ? 'windows' :
+    /Macintosh|Mac OS/i.test(agent) ? 'macos' : /Linux/i.test(agent) ? 'linux' : '';
+  const action = document.querySelector('#primary-download');
+  if (mobile) {
+    document.querySelector('#mobile-note').hidden = false;
+    document.querySelector('#copy-link').onclick = async () => {
+      const status = document.querySelector('#copy-status');
+      try {
+        const url = new URL(location.href);
+        url.hash = '';
+        await navigator.clipboard.writeText(url.href);
+        status.textContent = 'Page link copied.';
+      } catch {
+        status.textContent = 'Copy the address from your browser.';
+      }
+    };
+  } else if (platform && action) {
+    const download = document.querySelector('[data-download="'+platform+'"]');
+    if (download) {
+      action.href = download.href;
+      action.textContent = download.textContent;
+    }
+  }
+  const video = document.querySelector('.showcase video');
+  if (!video) return;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  function updateMotion() {
+    if (motion.matches) video.pause();
+    else if (!navigator.connection?.saveData) video.play().catch(()=>{});
+  }
+  motion.addEventListener('change',updateMotion);
+  updateMotion();
+})();

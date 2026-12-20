@@ -3,6 +3,7 @@
   const $=id=>document.getElementById(id);
   const all=selector=>Array.from(document.querySelectorAll(selector));
   const canvas=$('animal');
+  const animalControl=$('animal-control');
   const ctx=canvas.getContext('2d');
   const items=await fetch('items.json').then(r=>r.json());
   const bark=SlothShop.paintItem(document,items.find(item=>item.id==='oak-branch'));
@@ -91,7 +92,7 @@
     }
     $('health').textContent=selected==='medicine'?'Sniffles':wellness.recoveringUntil?'Recovering':'Bond '+wellness.bond;
     canvas.style.cursor=selected ? SlothTending.cursor(selected) : '';
-    canvas.setAttribute('aria-label',selected ? tools[selected].prompt : 'Pet your sloth');
+    animalControl.setAttribute('aria-label',selected ? tools[selected].prompt : 'Pet your sloth');
   }
   function choose(tool) {
     // Preview one optional event on demand, without waiting for desktop time.
@@ -136,10 +137,8 @@
     $('tools').append(b);
   }
   SlothTending.bind(canvas,()=>selected,use,hit);
-  canvas.addEventListener('keydown',event=>{
-    if (!['Enter',' '].includes(event.key)) return;
-    event.preventDefault();
-    if (event.repeat) return;
+  animalControl.addEventListener('click',event=>{
+    if (event.detail) return; // The canvas handles pointer gestures.
     if (selected) use();
     else spendTime('pet');
   });
