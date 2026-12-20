@@ -65,6 +65,7 @@
     ctx.transform(d.x*size,d.y*size,n.x*size,n.y*size,0,0);
     SlothArt.draw(ctx,rig,{n,d,debug,time:pose.time,kind:route.edge.kind,state:route.state,
       intent:pose.intent,reducedMotion:motion.matches,equipped:equips,dye,wellness,feedback});
+    document.getElementById('preview-loading')?.remove();
     requestAnimationFrame(render);
   }
 

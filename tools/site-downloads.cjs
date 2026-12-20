@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const {createHash} = require('node:crypto');
 
-const repo = 'sapkan/SLOTHTAMA';
+const repo = process.env.GITHUB_REPOSITORY || 'sapkan/SLOTHTAMA';
 const releases = 'https://github.com/'+repo+'/releases';
 const platforms = {
   windows: {label:'Windows',suffix:/-win-x64\.exe$/i,format:'x64 installer'},

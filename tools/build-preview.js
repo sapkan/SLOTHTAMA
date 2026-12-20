@@ -12,6 +12,7 @@ for(const file of ['assets/glade.svg','tray.png','items.json',...scripts.map(nam
   copyFileSync(path.join(root,file),path.join(target,file));
 }
 for(const name of ['preview.css','preview.js']) copyFileSync(path.join(__dirname,'preview',name),path.join(target,name));
+copyFileSync(path.join(root,'site/screenshots/slothy-poster.webp'),path.join(target,'preview-poster.webp'));
 const html=readFileSync(path.join(__dirname,'preview/index.html'),'utf8');
-writeFileSync(path.join(target,'index.html'),html.replace('<!-- game -->',
+writeFileSync(path.join(target,'index.html'),html.replace('<!-- renderer scripts -->',
   scripts.map(name=>'<script defer src="'+name+'.js"></script>').join('\n')));

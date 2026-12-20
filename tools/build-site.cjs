@@ -41,6 +41,7 @@ async function run() {
       'Desktop downloads are coming soon. The browser demo is available now.';
   const index=fs.readFileSync(path.join(source,'index.html'),'utf8')
     .replace('<!-- canonical metadata -->',absoluteMeta)
+    .replaceAll('<!-- repository URL -->', 'https://github.com/'+(process.env.GITHUB_REPOSITORY || 'sapkan/SLOTHTAMA'))
     .replace('<!-- hero media -->','<video controls muted playsinline loop preload="none" poster="screenshots/slothy-poster.webp" width="800" height="500" aria-label="A sloth resting beneath a branch"><source src="screenshots/slothy-loop.webm" type="video/webm"></video>')
     .replace('<!-- release status -->',status)
     .replace('<!-- footer version -->',html(manifest.version?'Version '+manifest.version:'Release pending'))
