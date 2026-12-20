@@ -195,7 +195,7 @@ test('unwritable update storage prevents any candidate from being staged', async
 function shellFixture(t, platform = 'win32') {
   const f = fixture(t);
   const suffix = { win32: 'exe', darwin: 'zip', linux: 'AppImage' }[platform];
-  const fileName = 'SLOTHTAMA-Installer.' + suffix;
+  const fileName = 'Slothy-Installer.' + suffix;
   const file = path.join(f.profilePath, fileName);
   const bytes = Buffer.from('signed release installer fixture');
   fs.writeFileSync(file, bytes);

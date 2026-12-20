@@ -1,10 +1,10 @@
-# SlothTama terms of use
+# Slothy! terms of use
 
-**Draft for legal review.** Confirm the distributing entity, contact details, effective date, license terms and applicable consumer law before publishing. The launch draft applies to direct desktop downloads and the SlothTama browser demo.
+**Draft for legal review.** Confirm the distributing entity, contact details, effective date, license terms and applicable consumer law before publishing. The launch draft applies to direct desktop downloads and the Slothy! browser demo.
 
-## Using SlothTama
+## Using Slothy!
 
-SlothTama is a desktop companion with local saves. In-game items and coins are features of the pet simulation and have no cash value. The app offers no payments, accounts or cloud synchronization. Your browser demo pet is separate from the desktop save.
+Slothy! is a desktop companion with local saves. In-game items and coins are features of the pet simulation and have no cash value. The app offers no payments, accounts or cloud synchronization. Your browser demo pet is separate from the desktop save.
 
 Use the app and its optional services lawfully. Keep to a reasonable rate when submitting reports, avoid attaching information you lack the right to share, and avoid misleading or abusive submissions.
 

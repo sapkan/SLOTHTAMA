@@ -1,4 +1,6 @@
-# SLOTHTAMA
+# Slothy!
+
+Formerly Slothtama.
 
 A plain JavaScript Electron app with one transparent canvas overlay per display. The sloth lives on the primary display by default. It crawls the floor, climbs the walls and hangs upside down from the ceiling of that display's work area.
 
@@ -85,7 +87,7 @@ Build with `node tools/build-preview.js` and serve `build/preview` with any loca
 
 Use `npm run pack` for an unpacked development bundle. Run `npm run dist:linux` on Linux, `npm run dist:win` on Windows, or `npm run dist:mac` on macOS. The build writes an AppImage, NSIS installer, or universal DMG and updater ZIP into `dist/`. The profile remains in the operating system's Electron user-data directory. See [packaging and signing instructions](docs/PACKAGING.md) for platform requirements and verified costs.
 
-The Linux overlay uses X11. On a Wayland desktop with XWayland, start a raw AppImage with `./SLOTHTAMA-1.0.0-linux-x64.AppImage --ozone-platform=x11` if the compositor selects the native Wayland backend. An X11 session supports window-aware patrol. Under Wayland, Settings explains the fallback.
+The Linux overlay uses X11. On a Wayland desktop with XWayland, start a raw AppImage with `./Slothy-1.0.0-linux-x64.AppImage --ozone-platform=x11` if the compositor selects the native Wayland backend. An X11 session supports window-aware patrol. Under Wayland, Settings explains the fallback.
 
 Developer tools are available with **Ctrl+Shift+D** (**Command+Shift+D** on macOS) on the focused overlay, or with `--sloth-developer` at launch. Use **D** to toggle the surface display once developer tools are enabled.
 

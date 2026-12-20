@@ -1,6 +1,6 @@
 {
-  "name": "sloth-desktop-pet",
-  "productName": "Sloth Desktop Pet",
+  "name": "slothy",
+  "productName": "Slothy!",
   "version": "1.0.0",
   "private": true,
   "description": "A quiet desktop sloth that crawls, climbs, and keeps you company.",
@@ -26,5 +26,9 @@
   },
   "dependencies": {
     "electron-updater": "6.8.11"
+  },
+  "homepage": "https://github.com/sapkan/SLOTHTAMA#readme",
+  "bugs": {
+    "url": "https://github.com/sapkan/SLOTHTAMA/issues"
   }
 }

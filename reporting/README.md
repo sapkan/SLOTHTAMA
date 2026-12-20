@@ -1,4 +1,4 @@
-# SLOTHTAMA private reporting inbox
+# Slothy! private reporting inbox
 
 The desktop app keeps manual reports in its local queue until the configured HTTPS endpoint acknowledges storage. A manual report supplies the description and app/content versions. The owner can enable optional history and platform diagnostics, a reviewed screenshot, or a specifically selected `.sloth` backup. Automatic reporting starts off. Opting out clears pending automatic entries and attempts to cancel any automatic send in progress. Accepted reports are subject to server retention. The shell can continue with reporting disabled by leaving its public report endpoint blank.
 

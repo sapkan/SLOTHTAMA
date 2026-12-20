@@ -24,7 +24,7 @@ function registerReports({profilePath, endpoint, getOverlay, diagnostics, appVer
       return;
     }
     panel = new BrowserWindow({
-      title:'Report a problem · SlothTama', width:510, height:720, show:false,
+      title:'Report a problem · Slothy!', width:510, height:720, show:false,
       minWidth:320, minHeight:360, autoHideMenuBar:true,
       webPreferences:{preload:path.join(__dirname,'preload.js'),sandbox:true,contextIsolation:true,nodeIntegration:false},
     });

@@ -1,4 +1,4 @@
-# SLOTHTAMA release QA
+# Slothy! release QA
 
 ## Platform and recovery behavior
 

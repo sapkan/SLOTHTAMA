@@ -1,4 +1,4 @@
-# SlothTama release checklist
+# Slothy! release checklist
 
 ## Owner decisions and services
 

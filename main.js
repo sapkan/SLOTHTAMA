@@ -6,7 +6,7 @@ const { startWindowWatcher } = require('./windowWatcher');
 const { clipPose } = require('./pose');
 const { sanitizeClips } = require('./clips');
 const { clipRegions, layoutFor, windowBoundsFor } = require('./display');
-const { isLoginEnabled, setLoginEnabled } = require('./login');
+const { isLoginEnabled, setLoginEnabled, refreshLoginEntry } = require('./login');
 const { openSave, readBundle, writeAtomic, MAX_BACKUP_BYTES } = require('./save');
 const { recoveryCode } = require('./identity');
 const { openContentStore } = require('./content-update');
@@ -15,7 +15,8 @@ const { createUpdates } = require('./release-updates');
 const { registerReports } = require('./desktop-reports');
 const bundledItems = require('./items.json');
 
-const APP_NAME = 'Sloth Desktop Pet';
+const APP_NAME = 'Slothy!';
+const PROFILE_DIRECTORY = 'Sloth Desktop Pet';
 const EMPTY_SHAPE = [{ x: -2, y: -2, width: 1, height: 1 }];
 const isLinux = process.platform === 'linux';
 const wayland = isLinux && (process.env.XDG_SESSION_TYPE === 'wayland' || Boolean(process.env.WAYLAND_DISPLAY));
@@ -44,7 +45,14 @@ let developerTools = process.argv.includes('--sloth-developer');
 const debugState = { fake: false, fullscreen: false, surfaces: false };
 const fakeByDisplay = new Map();
 
+// Keep the entire original profile in place, including Chromium storage.
+const appData = app.getPath('appData');
+if (!app.commandLine.hasSwitch('user-data-dir') &&
+    app.getPath('userData') === path.join(appData, app.getName())) {
+  app.setPath('userData', path.join(appData, PROFILE_DIRECTORY));
+}
 app.setName(APP_NAME);
+if (process.platform === 'win32') app.setAppUserModelId('com.slothdesktop.pet');
 if (isLinux) app.commandLine.appendSwitch('ozone-platform', 'x11');
 
 function setInteractive(overlay, interactive) {
@@ -242,7 +250,7 @@ function createOverlay(display) {
     if(crashes.length<=2) {
       setTimeout(()=>{if(!quitting && !win.isDestroyed()) win.webContents.reload();},700);
     } else {
-      void dialog.showMessageBox({type:'warning',title:'Sloth desktop pet',
+      void dialog.showMessageBox({type:'warning',title:APP_NAME,
         message:'The desktop view could not recover.',
         detail:'Your saved sloth is on disk. Reopen the app to try again.'});
     }
@@ -473,7 +481,7 @@ function registerIpc() {
     try {
       if(request?.type==='export') {
         const {canceled,filePath}=await dialog.showSaveDialog({
-          title:'Download my sloth',defaultPath:'SLOTHTAMA.sloth',filters:[{name:'Sloth backup',extensions:['sloth']}],
+          title:'Download my sloth',defaultPath:'Slothy.sloth',filters:[{name:'Sloth backup',extensions:['sloth']}],
         });
         if(canceled) return {};
         writeAtomic(filePath,JSON.parse(store.bundle()));
@@ -623,6 +631,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     app.dock?.hide();
+    try { refreshLoginEntry(); } catch { console.warn('Could not refresh the launch-at-login entry.'); }
     Menu.setApplicationMenu(null);
     const profilePath=app.getPath('userData');
     contentStore=openContentStore({root:path.join(profilePath,'content'),bundledPath:__dirname,
@@ -723,7 +732,7 @@ if (!app.requestSingleInstanceLock()) {
     saveTimer = setInterval(()=>flushSave(true), Math.min(30000,SAVE_TICK_MS));
     powerMonitor.on('suspend',()=>flushSave(true));
   }).catch((error) => {
-    console.error('Could not start Sloth Desktop Pet:', error);
+    console.error('Could not start Slothy!:', error);
     app.exit(1);
   });
 }

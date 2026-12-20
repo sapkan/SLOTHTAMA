@@ -1,5 +1,5 @@
 appId: com.slothdesktop.pet
-productName: Sloth Desktop Pet
+productName: Slothy
 asar: true
 # get-windows uses N-API on Windows and a separate universal executable on macOS.
 # The release workflow explicitly prepares and checks these binaries.
@@ -32,7 +32,7 @@ publish:
   releaseType: draft
 win:
   icon: packaging/icon.png
-  artifactName: SLOTHTAMA-${version}-win-${arch}.${ext}
+  artifactName: Slothy-${version}-win-${arch}.${ext}
   target:
     - target: nsis
       arch: x64
@@ -44,7 +44,7 @@ nsis:
 mac:
   icon: packaging/icon.png
   category: public.app-category.entertainment
-  artifactName: SLOTHTAMA-${version}-mac-${arch}.${ext}
+  artifactName: Slothy-${version}-mac-${arch}.${ext}
   hardenedRuntime: true
   target:
     - target: dmg
@@ -56,8 +56,8 @@ linux:
   category: Game
   executableArgs:
     - --ozone-platform=x11
-  executableName: sloth-desktop-pet
-  artifactName: SLOTHTAMA-${version}-linux-x64.${ext}
+  executableName: slothy
+  artifactName: Slothy-${version}-linux-x64.${ext}
   target:
     - target: AppImage
       arch: x64

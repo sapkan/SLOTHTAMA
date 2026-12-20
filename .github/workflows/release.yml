@@ -98,7 +98,7 @@ jobs:
         if: env.SLOTH_SIGN_RELEASE == '1' && runner.os == 'Windows'
         shell: pwsh
         run: |
-          $files = @(Get-ChildItem dist/SLOTHTAMA-*.exe; Get-ChildItem 'dist/win-unpacked/Sloth Desktop Pet.exe')
+          $files = @(Get-ChildItem dist/Slothy-*.exe; Get-ChildItem 'dist/win-unpacked/Slothy.exe')
           if ($files.Count -lt 2) { throw 'Expected the application executable and NSIS installer.' }
           foreach ($file in $files) {
             $signature = Get-AuthenticodeSignature -FilePath $file.FullName
@@ -124,9 +124,9 @@ jobs:
       - name: Verify universal macOS app
         if: runner.os == 'macOS'
         run: |
-          app='dist/mac-universal/Sloth Desktop Pet.app'
+          app='dist/mac-universal/Slothy.app'
           test -d "$app"
-          lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/Sloth Desktop Pet"
+          lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/Slothy"
           lipo -verify_arch x86_64 arm64 "$app/Contents/Resources/app.asar.unpacked/node_modules/get-windows/main"
           if [ "$SLOTH_SIGN_RELEASE" = 1 ]; then
             codesign --verify --deep --strict "$app"
@@ -136,9 +136,9 @@ jobs:
       - name: Launch packaged Linux app in an isolated X11 session
         if: runner.os == 'Linux'
         run: |
-          image=$(find dist -maxdepth 1 -name 'SLOTHTAMA-*.AppImage' -print -quit)
+          image=$(find dist -maxdepth 1 -name 'Slothy-*.AppImage' -print -quit)
           test -n "$image"
-          export XDG_CONFIG_HOME="$RUNNER_TEMP/slothtama-config"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/slothy-config"
           export APPIMAGE_EXTRACT_AND_RUN=1
           mkdir -p "$XDG_CONFIG_HOME"
           exit_code=0
@@ -152,11 +152,11 @@ jobs:
           name: distribution-${{ matrix.platform }}
           if-no-files-found: error
           path: |
-            dist/SLOTHTAMA-*.AppImage
-            dist/SLOTHTAMA-*.exe
-            dist/SLOTHTAMA-*.dmg
-            dist/SLOTHTAMA-*.zip
-            dist/SLOTHTAMA-*.blockmap
+            dist/Slothy-*.AppImage
+            dist/Slothy-*.exe
+            dist/Slothy-*.dmg
+            dist/Slothy-*.zip
+            dist/Slothy-*.blockmap
             dist/latest*.yml
             dist/beta*.yml
 

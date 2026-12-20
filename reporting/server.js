@@ -109,14 +109,14 @@ function createNotifier({db,discordWebhook,issueRepo,issueToken,fetchImpl=global
   async function sendGroup(group) {
     if (!group.discordSent && discord) {
       try {
-        await post(discord, {content:'SLOTHTAMA problem report\n' + summary(group), allowed_mentions:{parse:[]}});
+        await post(discord, {content:'Slothy! problem report\n' + summary(group), allowed_mentions:{parse:[]}});
         deliveredDiscord.run(group.fingerprint);
       } catch { log.warn('Discord delivery failed. The notification will retry.'); }
     }
     if (!group.githubSent && github) {
       try {
         await post(github, {
-          title:'SLOTHTAMA ' + group.severity + ' report in ' + group.appVersion,
+          title:'Slothy! ' + group.severity + ' report in ' + group.appVersion,
           body:summary(group) + '\n\nReport details are available to the owner through the private reporting inbox.',
         }, {
           accept:'application/vnd.github+json', authorization:'Bearer ' + issueToken,
@@ -138,7 +138,7 @@ function createNotifier({db,discordWebhook,issueRepo,issueToken,fetchImpl=global
       return;
     }
     try {
-      let content = 'SLOTHTAMA weekly digest · ' + week;
+      let content = 'Slothy! weekly digest · ' + week;
       for (const group of groups) {
         const line = '\n\n' + summary(group);
         if (content.length + line.length > 1900) break;

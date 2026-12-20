@@ -1,6 +1,6 @@
-# Packaging SLOTHTAMA
+# Packaging Slothy!
 
-Electron-builder produces NSIS installers, universal macOS disk images and Linux AppImages in this repository. It also writes the installer metadata used by electron-updater. The app ID is `com.slothdesktop.pet`. The product name stays **Sloth Desktop Pet**, which preserves the existing Electron user-data directory. The Windows uninstaller preserves that directory.
+Electron-builder produces NSIS installers, universal macOS disk images and Linux AppImages in this repository. It also writes the installer metadata used by electron-updater. The app ID is `com.slothdesktop.pet`. The packaged filename is Slothy. Electron explicitly uses the original `Sloth Desktop Pet` profile directory. The Windows uninstaller preserves that directory.
 
 ## Build locally
 

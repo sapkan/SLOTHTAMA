@@ -34,7 +34,7 @@ function desktopEntry() {
 
   return {
     file: path.join(config, 'autostart', `${LOGIN_ID}.desktop`),
-    contents: `[Desktop Entry]\nType=Application\nName=Sloth Desktop Pet\nExec=/usr/bin/env -- ${command}\n`,
+    contents: `[Desktop Entry]\nType=Application\nName=Slothy!\nExec=/usr/bin/env -- ${command}\n`,
   };
 }
 
@@ -100,4 +100,14 @@ function setLoginEnabled(enabled) {
   app.setLoginItemSettings({ ...options, openAtLogin: enabled });
 }
 
-module.exports = { isLoginEnabled, setLoginEnabled };
+function refreshLoginEntry() {
+  const entry = startupFile();
+  // Preserve the installed registration ID, and update its executable in place.
+  if (entry && fs.existsSync(entry.file) && fs.readFileSync(entry.file,'utf8')!==entry.contents) {
+    setLoginEnabled(true);
+  } else if (process.platform==='win32') {
+    const settings = app.getLoginItemSettings(windowsLoginOptions());
+    if (settings.launchItems?.some(item=>item.name===LOGIN_ID && item.enabled)) setLoginEnabled(true);
+  }
+}
+module.exports = { isLoginEnabled, setLoginEnabled, refreshLoginEntry };

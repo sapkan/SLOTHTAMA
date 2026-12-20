@@ -1,4 +1,4 @@
-# SlothTama privacy notice
+# Slothy! privacy notice
 
 **Draft for legal review.** The operator name, contact address, effective date, jurisdictions, and production hosting and service providers need owner confirmation before publication. The reporting descriptions below apply only to builds connected to the reporting service.
 
@@ -18,7 +18,7 @@ A configured build may connect to the update host to retrieve release informatio
 
 When you choose to send a problem report, the reporting service receives the description and app and content versions. The following additions are optional and have separate controls:
 
-- A screenshot of the active SlothTama overlay window. You review it before attaching it. Check the image for notes, names and anything you want to keep private.
+- A screenshot of the active Slothy! overlay window. You review it before attaching it. Check the image for notes, names and anything you want to keep private.
 - Diagnostics such as OS and app versions, display configuration, recent redacted errors, and whether the app could verify its save.
 - A sloth backup file you explicitly select to attach. This file can contain your sloth's full data, including notes and identity. A backup is optional.
 
