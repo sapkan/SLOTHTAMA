@@ -12,7 +12,7 @@
     land: 'Settling', fall: 'Dropping', alert: 'Alert', pause: 'Resting',
   };
 
-  function createBrain({ canvas, setRect, setCapture, onPet, getPlacedSurfaces, getSave = () => ({}), onActivity, onIntent, onRender, getFeedback, stepItems, getItems, onWhistle, reduceMotion }) {
+  function createBrain({ canvas, setRect, setCapture, onPet, getPlacedSurfaces, getSave = () => ({}), onActivity, onIntent, onRender, getFeedback, stepItems, getItems, onWhistle, reduceMotion, restoreCheckpoint }) {
     const ctx = canvas.getContext('2d');
     const motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let nextHud = 0;
@@ -55,9 +55,11 @@
       }
       const area = next.patrol || next.area;
       const display = next.display || area;
-      if (!world) world = SlothPhysics.createWorld({area, display, save:getSave(), stepItems, onWhistle});
+      const first = !world;
+      if (first) world = SlothPhysics.createWorld({area, display, save:getSave(), stepItems, onWhistle});
       else world.setArea(area, display);
       refreshSurfaces();
+      if (first) world.restore(restoreCheckpoint,obstacles);
       resizeCanvas();
       previous = performance.now();
       frameTimer = setTimeout(frame, 0);
@@ -344,6 +346,7 @@
 
     return { setLayout, refreshSurfaces, respondToPet, destroy, track,
       adopt(save) { world?.adopt(save); },
+      checkpoint: () => world?.checkpoint(),
       signal(type,point) { world?.signal(type,point); }, setObstacles(next) { obstacles = next; },
       setDebug(value) { debug = value; }, snapshot: () => world?.snapshot()?.route };
   }

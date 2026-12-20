@@ -74,7 +74,7 @@ function readBundle(content) {
     bundle.journal.some(entry=>!validState(unseal(entry)?.state))) throw Error('This sloth file is damaged or unsupported.');
   return bundle;
 }
-function openSave(file, { items = [], now = Date.now, fault } = {}) {
+function openSave(file, { items = [], now = Date.now, fault, keepUnavailable = false } = {}) {
   const clock = typeof now === 'function' ? now : () => now;
   const startedAt=clock();
   const slots=[file,file+'.slot-b'];
@@ -122,7 +122,7 @@ function openSave(file, { items = [], now = Date.now, fault } = {}) {
   let lastSaved=recovered?.savedAt ?? 0;
   const previous=recovered?.state || old;
   let save;
-  try { save=advance(normalizeSave(previous,startedAt,items),startedAt); }
+  try { save=advance(normalizeSave(previous,startedAt,items,{keepUnavailable}),startedAt); }
   catch {
     readOnly=true;
     issue='This save could not be migrated. Your original files are available for recovery.';
@@ -179,7 +179,7 @@ function openSave(file, { items = [], now = Date.now, fault } = {}) {
   function dispatch(action) {
     if(readOnly) return {ok:false,error:issue,save:get()};
     let next;
-    try { next=applyAction(advance(save,clock()),action,items,randomUUID); }
+    try { next=applyAction(advance(save,clock()),action,items,randomUUID,{keepUnavailable}); }
     catch(error) {return {ok:false,error:error.message,save:get()};}
     try { return {ok:true,save:commit(next,action.type)}; }
     catch {
@@ -222,7 +222,7 @@ function openSave(file, { items = [], now = Date.now, fault } = {}) {
   }
   function importState(state) {
     if (!validState(state) || state.dna.generatorVersion!==1) throw Error('This sloth file is unsupported.');
-    const next=normalizeSave(state,clock(),items);
+    const next=normalizeSave(state,clock(),items,{keepUnavailable});
     if (!readOnly) {
       // Store a durable, independent rescue copy before a deliberate switch.
       writeAtomic(file+'.before-import-'+randomUUID()+'.sloth',JSON.parse(bundle()),fault);
@@ -248,7 +248,9 @@ function openSave(file, { items = [], now = Date.now, fault } = {}) {
     next.preferences=next.dna.quirks;
     return importState(next);
   }
-  return {get,status,dispatch,flush,presence,bundle,importState,restoreIdentity};
+  return {get,status,dispatch,flush,presence,bundle,importState,restoreIdentity,
+    setItems(next) { items = next; },
+  };
 }
 
 module.exports = {openSave,readBundle,writeAtomic,MAX_BACKUP_BYTES};

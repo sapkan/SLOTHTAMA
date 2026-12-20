@@ -348,7 +348,40 @@
       decide(context);
       return snapshot();
     }
-    return { step, signal, snapshot };
+    function checkpoint() {
+      return {activity, reason, elapsed, length, now, nextVisit, lastPet, lastCall, lastMove, lastReach,
+        lastApproach, lastCare, lastMeal, careIndex, idleNap, sleeping, waking, weekly, sequence, target,
+        request, selectedMeal, drives:{...drives}};
+    }
+    function restore(saved) {
+      if (!saved || (!Object.hasOwn(duration,saved.activity) && !['sleep','reach'].includes(saved.activity))) return;
+      if (![saved.now,saved.elapsed,saved.length].every(Number.isFinite) || saved.length<=0) return;
+      ({activity, elapsed, length, now}=saved);
+      reason = typeof saved.reason==='string' ? saved.reason.slice(0,140) : '';
+      target = point(saved.target);
+      request = saved.request;
+      selectedMeal = saved.selectedMeal;
+      idleNap = Boolean(saved.idleNap);
+      sleeping = Boolean(saved.sleeping);
+      waking = Boolean(saved.waking);
+      weekly = saved.weekly === 'return' ? 'return' : saved.weekly === true;
+      sequence = Array.isArray(saved.sequence) ? saved.sequence.filter(name=>name==='sleep' || Object.hasOwn(duration,name)).slice(0,5) : [];
+      const number = (key,fallback) => Number.isFinite(saved[key]) ? saved[key] : fallback;
+      nextVisit=number('nextVisit',now+WEEK);
+      lastPet=number('lastPet',now);
+      lastCall=number('lastCall',-Infinity);
+      lastMove=number('lastMove',-Infinity);
+      lastReach=number('lastReach',-Infinity);
+      lastApproach=number('lastApproach',-Infinity);
+      lastCare=number('lastCare',-Infinity);
+      lastMeal=number('lastMeal',-Infinity);
+      careIndex=number('careIndex',0);
+      for (const key of Object.keys(drives)) drives[key]=clamp(numberFromDrive(key));
+      function numberFromDrive(key) {
+        return Number.isFinite(saved.drives?.[key]) ? saved.drives[key] : drives[key];
+      }
+    }
+    return { step, signal, snapshot, checkpoint, restore };
   }
   const api = { createBehavior, presets, defaultSettings, weatherOptions, duration };
   if (typeof module === 'object') module.exports = api;

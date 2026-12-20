@@ -1,0 +1,47 @@
+name: Signed content candidate
+on:
+  workflow_dispatch:
+    inputs:
+      content_version:
+        description: SemVer content version
+        required: true
+        type: string
+      min_shell:
+        description: Minimum shell version
+        required: true
+        type: string
+      max_shell:
+        description: Maximum shell version
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    environment: distribution-signing
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm test
+      - name: Build and sign candidate artifact
+        env:
+          SLOTH_CONTENT_SIGNING_KEY: ${{ secrets.SLOTH_CONTENT_SIGNING_KEY }}
+          SLOTH_CONTENT_VERSION: ${{ inputs.content_version }}
+          SLOTH_MIN_SHELL: ${{ inputs.min_shell }}
+          SLOTH_MAX_SHELL: ${{ inputs.max_shell }}
+        run: |
+          node tools/bundle-content.cjs --version "$SLOTH_CONTENT_VERSION" \
+            --min-shell "$SLOTH_MIN_SHELL" --max-shell "$SLOTH_MAX_SHELL" \
+            --output "$RUNNER_TEMP/content-candidate.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: signed-content-candidate
+          path: ${{ runner.temp }}/content-candidate.json
+          if-no-files-found: error

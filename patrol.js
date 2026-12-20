@@ -418,7 +418,35 @@
         surfaces: mode === 'WINDOW' && smoothed ? arch(smoothed) : trip || [...edges, ...branches] };
     }
 
-    return { step, snapshot, setArea, setBranches, hold, release, wake };
+    function checkpoint() {
+      if (!edge || turn || reversal || body || !['travel','pause','sleep'].includes(state) ||
+          !['DESKTOP','WINDOW'].includes(mode)) return null;
+      return {edge:edge.id, fraction:edge.length ? distance/edge.length : 0, direction, state,
+        windowId:mode==='WINDOW' ? target?.id : undefined, trip:trip?.[0].id,
+        wait:Math.max(0,waitUntil-phaseTime), wander:Math.max(0,wanderAt-phaseTime), gesture};
+    }
+
+    function restore(saved, obstacles) {
+      if (!saved || !Number.isFinite(saved.fraction)) return false;
+      const window = obstacles.find(rect=>saved.windowId && rect.id===saved.windowId && eligible(rect));
+      const perch = branches.find(branch=>branch.id===saved.trip);
+      const path = window ? arch(window) : perch ? vineRoute(perch) : [...edges,...branches];
+      const next = path.find(surface=>surface.id===saved.edge);
+      if (!next) return false;
+      mode = window ? 'WINDOW' : 'DESKTOP';
+      smoothed = window ? {...window} : undefined;
+      target = window;
+      trip = perch ? path : undefined;
+      direction = saved.direction===-1 ? -1 : 1;
+      setEdge(next, saved.fraction*next.length);
+      state = ['pause','sleep'].includes(saved.state) ? saved.state : 'travel';
+      waitUntil = Number.isFinite(saved.wait) ? clamp(saved.wait,0,SLEEP_MS) : 0;
+      wanderAt = Number.isFinite(saved.wander) ? clamp(saved.wander,0,60000) : 8500;
+      gesture = typeof saved.gesture==='string' ? saved.gesture : undefined;
+      return true;
+    }
+
+    return { step, snapshot, setArea, setBranches, hold, release, wake, checkpoint, restore };
   }
 
   const api = { createPatrol, shortestDirection };

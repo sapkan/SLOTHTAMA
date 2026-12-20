@@ -63,7 +63,7 @@
     return result;
   }
 
-  function normalizeSave(raw, now, items = []) {
+  function normalizeSave(raw, now, items = [], {keepUnavailable = false} = {}) {
     if (raw?.version !== 1) {
       const save=initialSave(now);
       save.preferences=save.dna.quirks;
@@ -86,18 +86,23 @@
     }
     save.stats.coins = count(raw.stats?.coins, save.stats.coins);
     const catalog = knownItems(items);
+    // Installed content can roll back while the save still contains
+    // inventory from a newer catalog. Keep those IDs out of the UI
+    // until the content that paints them is available again.
+    const unavailable = id => keepUnavailable && typeof id === 'string' &&
+      /^[a-z0-9][a-z0-9_-]{0,79}$/.test(id) && !catalog.has(id);
     save.inventory = Object.fromEntries(
-      Object.entries(raw.inventory || {}).filter(([itemId, quantity]) => catalog.has(itemId) && count(quantity) > 0)
+      Object.entries(raw.inventory || {}).filter(([itemId, quantity]) => (catalog.has(itemId) || unavailable(itemId)) && count(quantity) > 0)
     );
     for (const slot of WEARABLE_SLOTS) {
       const itemId = raw.equipped?.[slot];
-      if (catalog.get(itemId)?.slot === slot) save.equipped[slot] = itemId;
+      if (catalog.get(itemId)?.slot === slot || unavailable(itemId)) save.equipped[slot] = itemId;
     }
 
     const ids = new Set();
     for (const item of Array.isArray(raw.placed) ? raw.placed : []) {
       if (!item || typeof item.id !== 'string' || !item.id || ids.has(item.id) ||
-          !catalog.has(item.itemId) || catalog.get(item.itemId).slot ||
+          (!catalog.has(item.itemId) && !unavailable(item.itemId)) || catalog.get(item.itemId)?.slot ||
           !validFraction(item.x) || !validFraction(item.y)) continue;
       ids.add(item.id);
       save.placed.push(placement(item.id, item.itemId, item));
@@ -166,7 +171,7 @@
     economy.care(next);
   }
 
-  function applyAction(save, action, items, makeId) {
+  function applyAction(save, action, items, makeId, options) {
     const next = copySave(save);
     switch (action?.type) {
       case 'tend':
@@ -202,7 +207,7 @@
         if(index<0 || action.confirmed!==true) throw Error('Choose a sloth from the Sanctuary.');
         const current={...next};
         delete current.sanctuary;
-        const restored=normalizeSave(archive[index],next.updatedAt,items);
+        const restored=normalizeSave(archive[index],next.updatedAt,items,options);
         return {...restored,updatedAt:next.updatedAt,
           sanctuary:[...archive.filter((_,i)=>i!==index),current]};
       }

@@ -257,7 +257,7 @@
     const rig = driver.createDesktopRig(random);
     let mind = behavior.createBehavior({random,save});
     const swingBody = pendulum();
-    const follow = carrier(route.snapshot().point);
+    let follow = carrier(route.snapshot().point);
     const roll = angularSpring(8,17,config.MAX_HEAD_RATE,1.4);
     const bearing = angularSpring(7,13,.76,1.8);
     const elevation = angularSpring(7,13,.65,1.8);
@@ -444,6 +444,15 @@
     return {advance,hold,release,signal:(type,p)=>mind.signal(type,p),
       adopt(next) { mind=behavior.createBehavior({random,save:next}); },
       snapshot:()=>current,
+      checkpoint() {
+        const support=route.checkpoint();
+        return support && current ? {support, behavior:mind.checkpoint()} : null;
+      },
+      restore(checkpoint,obstacles=[]) {
+        if (!checkpoint) return;
+        if (route.restore(checkpoint.support,obstacles)) follow=carrier(route.snapshot().point);
+        mind.restore(checkpoint.behavior);
+      },
       setArea:route.setArea,setBranches:route.setBranches};
   }
 
