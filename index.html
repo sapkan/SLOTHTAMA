@@ -49,7 +49,7 @@
       <span id="tool-badge" hidden></span>
       <canvas id="portrait" width="144" height="144" aria-hidden="true"></canvas>
     </button>
-    <button id="first-hint" type="button" hidden>Move your mouse here for controls <span aria-hidden="true">×</span></button>
+    <button id="first-hint" type="button" hidden>Hover over the portrait to open controls. Use the tray to show or quit SlothTama. <span aria-hidden="true">×</span></button>
     <section id="pet-panel" aria-label="Sloth controls" inert aria-hidden="true">
       <header class="panel-header">
         <button id="pet-edit" type="button" aria-pressed="false" aria-keyshortcuts="E" title="Edit items (E)">
@@ -87,6 +87,7 @@
       <section id="stats-panel" role="tabpanel" aria-labelledby="stats-tab" hidden></section>
       <section id="shop-panel" role="tabpanel" hidden></section>
       <section id="settings-panel" role="tabpanel" aria-labelledby="settings-tab" hidden>
+        <p id="platform-notice" hidden></p>
         <strong>Controls</strong>
         <div class="sloth-preferences" id="ui-settings">
           <label>Reveal radius <input id="radius" type="number" min="100" max="220" step="5"></label>
@@ -99,6 +100,16 @@
           <label>Reduce motion <input id="reduced" type="checkbox"></label>
           <label>Show a needs dot <input id="alerts" type="checkbox"></label>
         </div>
+        <section class="release-settings">
+          <strong>Updates</strong>
+          <p id="release-status" role="status"></p>
+          <button type="button" id="check-update" hidden>Check for updates</button>
+          <button type="button" id="apply-update" hidden>Update now</button>
+          <button type="button" id="install-update" hidden>Restart to update</button>
+        </section>
+        <section class="release-settings">
+          <button type="button" id="open-reports" aria-keyshortcuts="Control+Shift+R Meta+Shift+R">Report a problem</button>
+        </section>
       </section>
     </section>
     <div id="placement-controls" hidden></div>

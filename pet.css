@@ -160,3 +160,11 @@ body:not(.is-editing) #pet-ui :is(#undo,#redo),
 }
 #pet-panel[data-view=boutique] { max-height: max(260px,calc(var(--work-height,100vh) - 205px)); }
 #pet-ui.reduced button { transition:none; }
+
+.release-settings { margin-top:14px; border-top:1px solid var(--line); padding-top:10px; }
+.release-settings p, #platform-notice { margin:6px 0 10px; color:#40594e; line-height:1.5; }
+#pet-ui .release-settings button {
+  margin:3px 4px 3px 0; padding:6px 10px; border-radius:9px;
+  border:1px solid var(--line); color:var(--green); background:var(--paper);
+}
+#pet-ui .release-settings button:enabled:hover { background:#e2eee6; }

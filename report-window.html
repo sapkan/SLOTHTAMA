@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:">
+  <title>Report a problem · SlothTama</title>
+  <link rel="stylesheet" href="report-window.css">
+  <script defer src="report-window.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <span>SlothTama</span>
+      <h1>Report a problem</h1>
+      <p>Tell us what happened and what you expected.</p>
+    </header>
+    <form id="report">
+      <label for="description">Description</label>
+      <textarea id="description" rows="4" maxlength="2000" required></textarea>
+      <label class="choice"><input id="diagnostics" type="checkbox"> Include diagnostics</label>
+      <p class="detail">App and content versions, operating system, display sizes and scaling, redacted errors, and save integrity status.</p>
+      <fieldset>
+        <legend>Optional attachments</legend>
+        <button id="capture" type="button">Capture sloth overlay</button>
+        <div id="review" hidden>
+          <img id="screenshot" alt="Screenshot preview of the sloth overlay">
+          <label class="choice"><input id="with-screenshot" type="checkbox"> Attach this screenshot</label>
+        </div>
+        <button id="choose-backup" type="button">Choose my sloth backup…</button>
+        <label class="choice" id="review-backup" hidden><input id="with-backup" type="checkbox"> Attach the selected backup, including its full save data</label>
+      </fieldset>
+      <button class="primary" type="submit">Send report</button>
+    </form>
+    <section class="automatic" aria-labelledby="automatic-heading">
+      <h2 id="automatic-heading">Automatic reports</h2>
+      <label class="choice"><input id="automatic" type="checkbox"> Share redacted crash and error reports</label>
+      <p>Restart to turn local native crash dump collection on or off. Reports include redacted diagnostics. Screenshots and saves are attached only through the form above.</p>
+    </section>
+    <p id="status" role="status"></p>
+  </main>
+</body>
+</html>

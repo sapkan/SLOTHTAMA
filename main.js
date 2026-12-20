@@ -9,21 +9,38 @@ const { clipRegions, layoutFor, windowBoundsFor } = require('./display');
 const { isLoginEnabled, setLoginEnabled } = require('./login');
 const { openSave, readBundle, writeAtomic, MAX_BACKUP_BYTES } = require('./save');
 const { recoveryCode } = require('./identity');
-const items = require('./items.json');
+const { openContentStore } = require('./content-update');
+const { createContentSession } = require('./desktop-content');
+const { createUpdates } = require('./release-updates');
+const { registerReports } = require('./desktop-reports');
+const bundledItems = require('./items.json');
 
 const APP_NAME = 'Sloth Desktop Pet';
 const EMPTY_SHAPE = [{ x: -2, y: -2, width: 1, height: 1 }];
 const isLinux = process.platform === 'linux';
+const wayland = isLinux && (process.env.XDG_SESSION_TYPE === 'wayland' || Boolean(process.env.WAYLAND_DISPLAY));
 const overlays = new Map();
 let activeDisplay;
 let hidden = false;
 let tray;
 let quitting = false;
 let store;
-let clips;
+let clips, contentStore, contentSession, content, updates, reports, releaseTimer;
+let items = bundledItems;
+let updateState = {};
+let nativeDialogs = 0;
+let knownIssue = '';
+const recentErrors = [];
+const shellVersion = require('./package.json').version;
+let releaseConfiguration = {};
+try {
+  releaseConfiguration = JSON.parse(readFileSync(path.join(__dirname,'release-public.json'),'utf8'));
+} catch {}
+
 let saveTimer;
 let stopWatcher;
 let windows = [];
+let developerTools = process.argv.includes('--sloth-developer');
 const debugState = { fake: false, fullscreen: false, surfaces: false };
 const fakeByDisplay = new Map();
 
@@ -122,6 +139,7 @@ function sendObstacles(overlay = overlays.get(activeDisplay)) {
 }
 
 function toggleDebug(key, enabled) {
+  if (!developerTools) return;
   if (key === 'fullscreen') debugState.fake = enabled || debugState.fake;
   if (key === 'fake' && !enabled) debugState.fullscreen = false;
   debugState[key] = enabled;
@@ -213,6 +231,8 @@ function createOverlay(display) {
   let crashes=[];
   win.webContents.on('render-process-gone',(_event,details)=>{
     if(quitting || win.isDestroyed() || details.reason==='clean-exit') return;
+    recordError('Renderer stopped ('+details.reason+').',true);
+    if (contentSession?.failed(overlay.contentVersion)) return;
     overlay.ready=false;
     clearInput(overlay);
     flushSave(true);
@@ -242,9 +262,7 @@ function createOverlay(display) {
     }
     overlay.pendingTab = null;
   });
-  win.loadFile(path.join(__dirname, 'index.html')).catch((error) => {
-    if (!win.isDestroyed()) console.error('Could not load the sloth overlay:', error);
-  });
+  loadOverlay(overlay);
   return overlay;
 }
 
@@ -273,6 +291,7 @@ function syncDisplays() {
     }
     sendLayout(overlay);
   }
+  contentSession?.reconcile(content?.version);
   updateTrayMenu();
 }
 
@@ -296,6 +315,8 @@ function broadcastSave(save, restored = false) {
 
 function publishSaveStatus() {
   const status=store.status();
+  if (status.issue && status.issue!==knownIssue) recordError(status.issue);
+  knownIssue=status.issue;
   for (const overlay of overlays.values()) {
     if(overlay.ready && !overlay.win.isDestroyed()) overlay.win.webContents.send('pet:save-status',status);
   }
@@ -313,7 +334,107 @@ function dispatch(action) {
   return result;
 }
 
+function recordError(error,fatal=false) {
+  const message=typeof error==='string' ? error : error?.message || 'Unknown application error';
+  if (recentErrors.at(-1)!==message) {
+    recentErrors.push(message.slice(0,400));
+    if (recentErrors.length>12) recentErrors.shift();
+  }
+  try { reports?.capture(message,{fatal}); } catch {}
+}
+
+function releaseStatus() {
+  return {...updateState,...contentSession?.status(), statusMessage:updateState.message || '',
+    version:content.version,
+    channel:releaseConfiguration.channel || 'stable',
+    configured:Boolean(releaseConfiguration.feedUrl && releaseConfiguration.publicKey),
+  };
+}
+
+function publishReleaseStatus() {
+  for (const overlay of overlays.values()) {
+    if (overlay.ready && !overlay.win.isDestroyed()) overlay.win.webContents.send('pet:release',releaseStatus());
+  }
+}
+
+function loadOverlay(overlay,checkpoint) {
+  overlay.contentVersion=content.version;
+  overlay.restoreCheckpoint=checkpoint;
+  overlay.win.loadFile(path.join(content.path,'index.html')).catch(error=>{
+    if (overlay.win.isDestroyed() || quitting) return;
+    if (!contentSession?.failed(overlay.contentVersion)) console.error('Could not load the sloth overlay:', error);
+  });
+}
+
+function contentItems(selection) {
+  if (selection.path===__dirname) return bundledItems;
+  const list=JSON.parse(readFileSync(path.join(selection.path,'items.json'),'utf8'));
+  const ids=new Set();
+  if (!Array.isArray(list) || !list.length || list.length>2000) throw Error('Invalid item catalog.');
+  for (const item of list) {
+    if (!item || typeof item.id!=='string' || !/^[a-z0-9][a-z0-9_-]{0,79}$/.test(item.id) ||
+        ids.has(item.id) || typeof item.name!=='string' || !Number.isSafeInteger(item.price) || item.price<0 ||
+        !Number.isFinite(item.width) || !Number.isFinite(item.height) || item.width<=0 || item.height<=0) {
+      throw Error('Invalid item catalog.');
+    }
+    ids.add(item.id);
+  }
+  return list;
+}
+
+function reloadContent(checkpoint,{fallback=false}={}) {
+  let selected=contentStore.select();
+  if (fallback && selected.pending) selected={version:shellVersion,path:__dirname,pending:false};
+  items=contentItems(selected);
+  content=selected;
+  clips=loadClips();
+  store.setItems(items);
+  for (const overlay of overlays.values()) {
+    if (!overlay.win.isDestroyed()) loadOverlay(overlay,overlay.display.id===activeDisplay ? checkpoint : undefined);
+  }
+}
+
 function registerIpc() {
+  ipcMain.on('pet:renderer-ready',(event,version)=>{
+    const overlay=ownedOverlay(event);
+    if (overlay?.contentVersion===version) contentSession?.ready(overlay.display.id,version);
+  });
+  ipcMain.on('pet:renderer-error',(event,message)=>{
+    if (ownedOverlay(event) && typeof message==='string') recordError(message.slice(0,400));
+  });
+  ipcMain.on('pet:reports',event=>{
+    if (activeOverlay(event)) reports?.open();
+  });
+  ipcMain.handle('pet:update',async(event,request)=>{
+    const overlay=activeOverlay(event);
+    if (!overlay) return {error:'Open controls on the active display.'};
+    try {
+      if (request?.type==='check') return await updates.check();
+      if (nativeDialogs || reports?.isOpen() || store.status().readOnly) return {error:'Close dialogs and finish recovery before updating.'};
+      if (request?.type==='restart') {
+        store.flush();
+        return {ok:await updates.restart()};
+      }
+      if (request?.type==='apply') {
+        const snapshot=request.checkpoint;
+        if (!snapshot?.support || JSON.stringify(snapshot).length>12000) return {error:'Wait for the sloth to settle on a surface.'};
+        return {ok:contentSession.apply(request.version,snapshot)};
+      }
+    } catch (error) {
+      return {error:error.message};
+    }
+    return {error:'Choose an update action.'};
+  });
+  ipcMain.on('pet:developer-tools', event => {
+    if (!activeOverlay(event)) return;
+    developerTools = !developerTools;
+    if (!developerTools) {
+      Object.assign(debugState, {fake:false,fullscreen:false,surfaces:false});
+      sendDebug();
+      sendObstacles();
+    }
+    updateTrayMenu();
+  });
   ipcMain.on('pet:toggle-debug', event => {
     if (activeOverlay(event)) toggleDebug('surfaces', !debugState.surfaces);
   });
@@ -348,6 +469,7 @@ function registerIpc() {
   });
   ipcMain.handle('pet:recovery',async(event,request)=>{
     if(!activeOverlay(event)) return {error:'Open controls on your active display.'};
+    nativeDialogs++;
     try {
       if(request?.type==='export') {
         const {canceled,filePath}=await dialog.showSaveDialog({
@@ -387,16 +509,25 @@ function registerIpc() {
         return {restored:true};
       }
     } catch(error) { return {error:error.message}; }
+    finally { nativeDialogs--; }
     return {};
   });
   ipcMain.handle('pet:get-data', (event) => {
-    if (!ownedOverlay(event)) throw new Error('Unknown sloth overlay.');
+    const overlay=ownedOverlay(event);
+    if (!overlay) throw new Error('Unknown sloth overlay.');
     const sounds={};
     for(const name of ['hover','tap','tab','purchase']){
       const file='assets/audio/'+name+'.wav';
-      if(existsSync(path.join(__dirname,file))) sounds[name]=file;
+      if(existsSync(path.join(content.path,file))) sounds[name]=file;
     }
-    return { save: store.get(), status:store.status(), items, clips, sounds };
+    const platformNotice = wayland
+      ? 'Wayland limits desktop overlays and window discovery. This app uses XWayland when available. Choose an X11 session for full desktop patrol.'
+      : '';
+    const checkpoint=overlay.restoreCheckpoint;
+    overlay.restoreCheckpoint=undefined;
+    return {save:store.get(),status:store.status(),items,clips,sounds,platformNotice,checkpoint,
+      release:releaseStatus(),reportAvailable:Boolean(releaseConfiguration.reportUrl)};
+
   });
   ipcMain.handle('pet:dispatch', (event, action) => {
     if (!ownedOverlay(event)) throw new Error('Unknown sloth overlay.');
@@ -406,7 +537,7 @@ function registerIpc() {
 }
 
 function loadClips() {
-  const file = path.join(__dirname, 'app', 'assets', 'sloth', 'clips.json');
+  const file = path.join(content.path, 'app', 'assets', 'sloth', 'clips.json');
   try {
     const raw = JSON.parse(readFileSync(file, 'utf8'));
     const sanitized = sanitizeClips(raw);
@@ -452,13 +583,13 @@ function updateTrayMenu() {
         updateTrayMenu();
       },
     },
-    { type: 'separator' },
+    ...(developerTools ? [{ type: 'separator' },
     { label: 'Debug: fake window', type: 'checkbox', checked: debugState.fake,
       click: item => toggleDebug('fake', item.checked) },
     { label: 'Debug: fake fullscreen', type: 'checkbox', checked: debugState.fullscreen,
       click: item => toggleDebug('fullscreen', item.checked) },
     { label: 'Debug: surfaces', sublabel: 'D while focused', type: 'checkbox', checked: debugState.surfaces,
-      click: item => toggleDebug('surfaces', item.checked) },
+      click: item => toggleDebug('surfaces', item.checked) }] : []),
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() },
   ]));
@@ -477,6 +608,10 @@ if (!app.requestSingleInstanceLock()) {
   });
   app.on('will-quit', () => {
     clearInterval(saveTimer);
+    clearInterval(releaseTimer);
+    updates?.close();
+    contentSession?.close();
+    reports?.close();
     stopWatcher?.();
     try {
       flushSave(true);
@@ -489,8 +624,53 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(() => {
     app.dock?.hide();
     Menu.setApplicationMenu(null);
-    store = openSave(path.join(app.getPath('userData'), 'sloth-save.json'), { items });
+    const profilePath=app.getPath('userData');
+    contentStore=openContentStore({root:path.join(profilePath,'content'),bundledPath:__dirname,
+      shellVersion,bundledVersion:shellVersion,publicKey:releaseConfiguration.publicKey});
+    content=contentStore.select();
+    if (content.reason) updateState.message=content.reason;
+    try { items=contentItems(content); }
+    catch {
+      content={version:shellVersion,path:__dirname,pending:false};
+      updateState.message='The downloaded catalog could not load. Using bundled content.';
+    }
+    store = openSave(path.join(profilePath,'sloth-save.json'),{items,keepUnavailable:true});
     clips = loadClips();
+    reports=registerReports({profilePath,endpoint:releaseConfiguration.reportUrl,appVersion:shellVersion,
+      contentVersion:()=>content.version,getOverlay:()=>overlays.get(activeDisplay)?.win,
+      diagnostics:()=>({
+        appVersion:shellVersion,contentVersion:content.version,os:process.platform,
+        displays:screen.getAllDisplays().map(display=>({...display.size,scaleFactor:display.scaleFactor})),
+        recentErrors:[...recentErrors],
+        saveIntegrity:store.status().readOnly ? 'recovery needed' : store.status().issue ? 'unavailable' : 'verified',
+      }),
+    });
+    process.on('uncaughtExceptionMonitor',error=>recordError(error,true));
+    contentSession=createContentSession({store:contentStore,
+      beforeSwitch(version) {
+        store.flush();
+        writeAtomic(path.join(profilePath,'content-backups',version+'.sloth'),JSON.parse(store.bundle()));
+      },
+      reload:reloadContent,
+      windows:()=>[...overlays.keys()],
+      notify:publishReleaseStatus,
+    });
+    const autoUpdater=app.isPackaged && releaseConfiguration.shellUpdates && releaseConfiguration.feedUrl
+      ? require('electron-updater').autoUpdater : undefined;
+    updates=createUpdates({configuration:releaseConfiguration,appVersion:shellVersion,profilePath,
+      content:contentStore,autoUpdater,isPackaged:app.isPackaged,
+      onContentReady:(version,metadata)=>contentSession.offer(version,metadata),
+      onStatus(state) {
+        updateState=state;
+        if (state.invalidateContent) contentSession.invalidate();
+        else publishReleaseStatus();
+      },
+    });
+    if (releaseConfiguration.feedUrl && releaseConfiguration.publicKey) {
+      setTimeout(()=>void updates?.check(),3000).unref();
+      releaseTimer=setInterval(()=>void updates.check(),60*60*1000);
+      releaseTimer.unref();
+    }
     registerIpc();
     // Click-through regions do not emit pointermove on Linux. Pass only
     // changed display-local positions to the active pet.

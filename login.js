@@ -28,7 +28,9 @@ function desktopEntry() {
     ? configHome
     : path.join(app.getPath('home'), '.config');
   // Keep the executable token fixed so GLib can validate paths before field expansion.
-  const command = [process.execPath, ...launchArgs()].map(quoteDesktopArgument).join(' ');
+  // AppImage executes Electron from a temporary mount or extraction.
+  const executable = path.isAbsolute(process.env.APPIMAGE || '') ? process.env.APPIMAGE : process.execPath;
+  const command = [executable, '--ozone-platform=x11', ...launchArgs()].map(quoteDesktopArgument).join(' ');
 
   return {
     file: path.join(config, 'autostart', `${LOGIN_ID}.desktop`),

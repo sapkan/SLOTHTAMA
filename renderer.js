@@ -28,6 +28,55 @@
   let lastShape = '';
 
   let refreshQueued = false;
+  let release = {}, applyingUpdate = false;
+  let nextOfferAt = 0;
+
+  function showRelease(state) {
+    if (!state) return;
+    release = state;
+    const notice = state.minimum ? 'Version '+state.minimum.version+' or later is recommended. '+state.minimum.reason
+      : state.message || state.statusMessage || (state.configured ? 'Updates are checked in the background.'
+        : 'Updates are unavailable in this build.');
+    const label = $('release-status');
+    const text = 'Content '+state.version+' · '+state.channel+'. '+notice;
+    if (label.textContent!==text) label.textContent=text;
+    $('check-update').hidden=!state.configured || state.testing;
+    $('apply-update').hidden=!state.available;
+    $('install-update').hidden=!state.shellReady;
+  }
+
+  async function applyUpdate(type, automatic=false) {
+    if (applyingUpdate || !layout?.active) return;
+    const blocked = () => held || fakeDrag || uiPressed || shop?.isEditing() || dialog() ||
+      prefs.pinned || prefs.always || saveStatus?.readOnly;
+    if (blocked()) {
+      if (!automatic) $('release-status').textContent='Finish editing or dragging, close any dialogs, and unpin the dock.';
+      return;
+    }
+    if (automatic && panel.classList.contains('open')) return;
+    applyingUpdate=true;
+    try {
+      await saveNotes();
+      if (blocked() || pendingNotes) return;
+      const checkpoint=brain?.checkpoint();
+      if (type==='apply' && !checkpoint) {
+        if (!automatic) $('release-status').textContent='Wait for your sloth to settle on a surface.';
+        return;
+      }
+      document.body.inert=true;
+      const result=await petHost.update({type,version:release.available,checkpoint});
+      if (!result?.ok && !automatic) $('release-status').textContent=result?.error || 'Check for an update again.';
+    } catch {
+      if (!automatic) $('release-status').textContent='The update could not be applied. Try again later.';
+    } finally {
+      document.body.inert=false;
+      applyingUpdate=false;
+    }
+  }
+
+  petHost.onRelease(showRelease);
+  window.addEventListener('error',event=>petHost.rendererError(event.message || 'The desktop view stopped responding.'));
+  window.addEventListener('unhandledrejection',event=>petHost.rendererError(event.reason?.message || 'A desktop task failed.'));
 
   const reveal = SlothReveal.createReveal();
   const defaults = SlothReveal.defaults;
@@ -366,6 +415,20 @@
   });
   launcher.addEventListener('focus', () => { if(keyboard) requestControls('focus'); });
   $('pet-close').addEventListener('click',closePanel);
+  $('open-reports').onclick=()=>petHost.openReports();
+  $('check-update').onclick=async()=>{
+    const button=$('check-update');
+    button.disabled=true;
+    $('release-status').textContent='Checking for updates…';
+    try {
+      const result=await petHost.update({type:'check'});
+      if (result.error) $('release-status').textContent=result.error;
+    } catch {
+      $('release-status').textContent='Updates are unavailable. Try again later.';
+    } finally {button.disabled=false;}
+  };
+  $('apply-update').onclick=()=>applyUpdate('apply');
+  $('install-update').onclick=()=>applyUpdate('restart');
   $('pin').addEventListener('click',()=>{
     prefs.pinned=!prefs.pinned;
     applySettings();
@@ -469,6 +532,16 @@
   $('redo').addEventListener('click',()=>shop.redo());
   window.addEventListener('keydown', event=>{
     keyboard=true;
+    if (event.code==='KeyR' && event.shiftKey && (event.ctrlKey || event.metaKey) && !event.repeat) {
+      event.preventDefault();
+      petHost.openReports();
+      return;
+    }
+    if (event.code==='KeyD' && event.shiftKey && (event.ctrlKey || event.metaKey) && !event.repeat) {
+      event.preventDefault();
+      petHost.toggleDeveloperTools();
+      return;
+    }
     if(event.key==='Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -609,6 +682,11 @@
   }
   petHost.getData().then((data) => {
     save ??= data.save;
+    showRelease(data.release);
+    if (data.platformNotice) {
+      $('platform-notice').textContent = data.platformNotice;
+      $('platform-notice').hidden = false;
+    }
     if (save.settings?.sound && window.AudioContext) audio = new AudioContext();
     SlothAccessories.configure?.(data.items);
     SlothAudio.configure(data.sounds || {});
@@ -657,12 +735,17 @@
       stepItems: dt => shop.stepItems(dt),
       getItems: () => shop.getTargets(),
       reduceMotion:()=>prefs.reduced,
+      restoreCheckpoint:data.checkpoint,
       onIntent: snapshot => {
         hud.live(snapshot);
         care.live(snapshot);
         if (preview) requestAnimationFrame(fitPreview);
         launcher.classList.toggle('alert',prefs.alerts && !!save.wellness.moment);
         if ($('pet-reason').textContent!==snapshot.reason) $('pet-reason').textContent=snapshot.reason;
+        if (release.available && snapshot.activity==='sleep' && performance.now()>=nextOfferAt) {
+          nextOfferAt=performance.now()+8000;
+          void applyUpdate('apply',true);
+        }
       },
       onWhistle: whistle,
       getPlacedSurfaces: () => shop.getSurfaces(),
@@ -671,6 +754,14 @@
     brain.setDebug(Boolean(debug.surfaces));
     syncState();
     if (layout) brain.setLayout(saveStatus?.readOnly ? {...layout,active:false} : layout);
+    petHost.rendererReady(data.release.version);
+    if (data.reportAvailable && !localStorage.getItem('sloth-report-choice-v1')) {
+      setTimeout(()=>{
+        if (!layout?.active || localStorage.getItem('sloth-report-choice-v1')) return;
+        localStorage.setItem('sloth-report-choice-v1','seen');
+        petHost.openReports();
+      },1000);
+    }
   }).catch((error) => {
     console.error('Could not load sloth controls:', error);
     $('stats-panel').textContent = 'Could not load sloth controls.';
