@@ -61,14 +61,33 @@ async function run() {
     const launcher = page.locator('#pet-launcher');
     const box = await launcher.boundingBox();
     assert.ok(box && box.x < 100 && box.y < 100);
-    await launcher.evaluate(button => button.click());
-    await page.locator('#pet-panel.open .care-actions button').first().waitFor();
     await page.waitForFunction(() => {
       const canvas = document.querySelector('body > canvas');
       if (!canvas?.width || !canvas.height) return false;
       const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
       return data.some((v, i) => i % 4 === 3 && v > 150) && data[3] === 0;
     });
+    // An OS cursor parked at the origin can reveal the dock during startup.
+    // A blind toggle would then close it. Exercise the same closed-to-open
+    // transition regardless of the runner's initial cursor position.
+    const panel = page.locator('#pet-panel.open');
+    const action = panel.locator('.care-actions button').first();
+    const initiallyOpen = await launcher.getAttribute('aria-expanded');
+    console.log(
+      'Initial dock expanded:',
+      initiallyOpen,
+      'launcher class:',
+      await launcher.getAttribute('class')
+    );
+    if (initiallyOpen === 'true') {
+      await action.waitFor();
+      await page.locator('#pet-close').evaluate(button => button.click());
+      await panel.waitFor({ state: 'detached' });
+    }
+    assert.equal(await launcher.getAttribute('aria-expanded'), 'false');
+    await launcher.evaluate(button => button.click());
+    await action.waitFor();
+    assert.equal(await launcher.getAttribute('aria-expanded'), 'true');
     assert.deepEqual(errors, []);
     console.log(
       'Packaged overlay painted on transparent canvas, opened the upper-left dock and retained the golden profile.'
