@@ -80,3 +80,23 @@ debug window still work. Wayland does not expose other apps' windows.
 ## Browser preview
 
 Build with `node tools/build-preview.js` and serve `build/preview` with any local static web server. Use **Branch**, **Ground** and **Pick up** to compare poses. Focus the sloth and press **Enter** or **Space** to pet it or use the selected tool. Care and wardrobe changes use a temporary profile.
+
+## Distribution and beta builds
+
+Use `npm run pack` for an unpacked development bundle. Run `npm run dist:linux` on Linux, `npm run dist:win` on Windows, or `npm run dist:mac` on macOS. The build writes an AppImage, NSIS installer, or universal DMG and updater ZIP into `dist/`. The profile remains in the operating system's Electron user-data directory. See [packaging and signing instructions](docs/PACKAGING.md) for platform requirements and verified costs.
+
+The Linux overlay uses X11. On a Wayland desktop with XWayland, start a raw AppImage with `./SLOTHTAMA-1.0.0-linux-x64.AppImage --ozone-platform=x11` if the compositor selects the native Wayland backend. An X11 session supports window-aware patrol. Under Wayland, Settings explains the fallback.
+
+Developer tools are available with **Ctrl+Shift+D** (**Command+Shift+D** on macOS) on the focused overlay, or with `--sloth-developer` at launch. Use **D** to toggle the surface display once developer tools are enabled.
+
+In Settings, **Report a problem** opens the review form. **Ctrl+Shift+R** or **Command+Shift+R** opens the same form while the overlay is focused. Reports require an owner-configured endpoint. Diagnostics, screenshots, backups, and automatic reports each have explicit consent controls. Native crash dumps stay local. See the [reporting deployment and review instructions](reporting/README.md).
+
+### How to ship an update
+
+1. Run `npm test` and exercise the packaged app on each supported OS. Review the [release checklist](docs/RELEASE-CHECKLIST.md).
+2. For renderer-only changes, set the compatible shell range and build a signed content candidate with the owner-gated **Signed content candidate** workflow. See [content signing and key custody](docs/CONTENT.md).
+3. For shell changes, update the package version and lockfile together. The owner authorizes a matching beta tag for native packaging, signing, and the unpublished GitHub Release draft. Verify the signed installers and the updater metadata before releasing that draft.
+4. Upload reviewed artifacts, then sign the channel policy with the exact content version and installer hashes. Serve the policy and renderer bundles over HTTPS. Use a small beta rollout, verify live reload and rollback, and increase the percentage after reviewing results. See [feed format and controls](docs/UPDATE-FEED.md).
+5. Codex can prepare and test code, document failures, and, with authorization, open a beta PR. The owner holds the private keys, configures GitHub Secrets and hosting, publishes signed policies and releases, and approves promotion to stable.
+
+Build the landing page with `node tools/build-site.cjs`. It includes the browser demo and enables downloads when you supply approved artifact URLs. The [privacy draft](docs/PRIVACY-DRAFT.md), [terms draft](docs/TERMS-DRAFT.md), and [asset notices](THIRD_PARTY_LICENSES.md) are ready for owner review.

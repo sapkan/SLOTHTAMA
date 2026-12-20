@@ -8,7 +8,7 @@ The previous store could replace both copies in succession and start a new profi
 
 The Adoption Certificate has a Sloth ID, a Base32 Recovery Code with a checksum, and a generated QR. Normal loads keep the stored identity document. A Recovery Code restores identity and its creation time to the nearest second. A complete backup carries inventory, care, placements, coins, notes and the Sanctuary. Exports preserve the complete current profile and shorten the included journal tail to fit the import limit. Offline catch-up remains capped at eight hours, uses elapsed UTC time, and applies an energy floor.
 
-## Commands run
+## Pre-distribution baseline
 
 | Command | Result |
 | --- | --- |
@@ -41,3 +41,19 @@ The repeat with crash recovery measured 60.2 fps median and 33.3 ms at the 95th 
 - Syntax checks passed. A strict project-wide type check and lint migration were outside this pass. The native QA renderer reported no JavaScript console errors during the successful test. The headless Linux runtime produced DBus and graphics diagnostics, plus the expected fatal log for the intentionally crashed child.
 - Local crash tests simulate process death. Physical power loss and hardware failure were not tested. On Windows, only file fsync is available through this implementation. Backup files on the same disk share its failure risk. Store an exported backup on another disk to protect against loss of the original drive.
 - Account sync would need authenticated account storage, a versioned snapshot and journal endpoint, revision checks that preserve both concurrent edits, and account-level Sanctuary, export and deletion operations. None is configured. Before offering accounts to children, send the proposed consent and data flows to human legal review for COPPA applicability. IndexedDB, quota persistence and cross-tab write locks do not apply to the temporary preview.
+
+## Distribution candidate verification
+
+| Command or check | Result |
+| --- | --- |
+| `npm test` | 138 passed, zero failures or skips on the final local tree. |
+| `npm run pack -- --linux --x64 --config.electronDist=/workspace/work/verified-node-modules/electron/dist` | Built the unpacked Electron 45.8.1 app and checked its ASAR assets and GitHub updater metadata. |
+| `npm run dist:linux -- --config.electronDist=/workspace/work/verified-node-modules/electron/dist` | Built the unsigned x64 AppImage. The local Electron distribution came from the matching checksum-verified Electron archive. |
+| AppImage with `APPIMAGE_EXTRACT_AND_RUN=1` and `--ozone-platform=x11` | Launched in isolated X11 with a temporary profile and a simulated Wayland session flag. Care and catalog loaded, the first-run hint and Wayland notice appeared, and the save landed in the temporary profile. The report window displayed an overlay screenshot and left attachment and automatic collection disabled. |
+| `npx electron tools/qa/desktop` | Source Electron smoke passed care, wardrobe, backup export and restore, close-to-tray, stationary-cursor reopening, and forced renderer crash recovery. |
+| `npx electron tools/qa/live-update` | The Linux Electron fixture uses an ephemeral signing key, mocked HTTPS responses, and a temporary profile. It staged signed content, waited for the dock to be unpinned, reloaded the renderer with the same sloth and a pre-update backup, then restored the bundled content after a forced renderer crash. |
+| `node --test desktop-content.test.js content-update.test.js release-updates.test.js` | Covers supported-surface pose handoff, preserved inventory across rollback, readiness and commit, interrupted writes, bad signatures and hashes, expiry, incompatible versions, disk full, rollout controls, and signed installer digests. The installer adapters use test doubles. |
+| `node --test problem-reports.test.js reporting/server.test.js` | Passed private loopback and mock-provider checks for opt-in, redaction, retry, limits, dedupe, and retention. |
+| `node tools/build-site.cjs` | Builds a responsive landing page and the existing browser demo. Preview and demo responded to HTTP checks. Download links require an approved artifact manifest. |
+
+The Linux test environment uses virtual X11 displays and software graphics. The AppImage required extract-and-run here. Its native permissions, compositor support and startup behavior should be checked on a normal Linux desktop. Windows NSIS builds, universal macOS DMGs, signing, notarization, delivery through real provider accounts, and updates between installed signed versions require the target OS and owner configuration. The native workflow is prepared locally and has not run for these distribution commits.
