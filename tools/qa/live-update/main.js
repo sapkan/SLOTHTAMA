@@ -12,7 +12,8 @@ app.setPath('userData',profile);
 const {policyBytes}=require(root+'/release-updates');
 const {createContentBundle}=require(root+'/content-update');
 const keys=generateKeyPairSync('ed25519');
-const bundle=createContentBundle({source:root,contentVersion:'1.1.0',minShellVersion:'1.0.0',maxShellVersion:'1.0.0',privateKey:keys.privateKey});
+const version=require(root+'/package.json').version;
+const bundle=createContentBundle({source:root,contentVersion:'1.1.0',minShellVersion:version,maxShellVersion:version,privateKey:keys.privateKey});
 const payload={channel:'beta',issuedAt:new Date(Date.now()-500).toISOString(),expiresAt:new Date(Date.now()+180000).toISOString(),
   rollout:100,disabled:false,content:{version:'1.1.0',url:'https://test.invalid/content.json'}};
 const policy={payload,signature:sign(null,policyBytes(payload),keys.privateKey).toString('base64')};
@@ -43,14 +44,14 @@ app.whenReady().then(async()=>{
   await until(async()=>(await snap()).release.available==='1.1.0');
   await run('document.querySelector("#pet-launcher").click(); document.querySelector("#settings-tab").click(); document.querySelector("#pin").click(); document.querySelector("#apply-update").click()');
   await delay(250);
-  assert.equal((await snap()).release.version,'1.0.0');
+  assert.equal((await snap()).release.version,version);
   await run('document.querySelector("#pin").click(); document.querySelector("#apply-update").click()');
   await until(()=>run('document.querySelector("#release-status")?.textContent.includes("Content 1.1.0") && !!document.querySelector(".care-view canvas")'));
   assert.equal((await snap()).save.dna.slothId,before.save.dna.slothId);
   assert.ok(fs.existsSync(path.join(profile,'content-backups','1.1.0.sloth')));
   console.log('Signed content verified, pinned dock blocked activation, and overlay reloaded with save preserved.');
   win.webContents.forcefullyCrashRenderer();
-  await until(()=>run('document.querySelector("#release-status")?.textContent.includes("Content 1.0.0") && !!document.querySelector(".care-view canvas")'));
+  await until(()=>run(`document.querySelector("#release-status")?.textContent.includes("Content ${version}") && !!document.querySelector(".care-view canvas")`));
   assert.equal((await snap()).save.dna.slothId,before.save.dna.slothId);
   console.log('A renderer crash during the health window rolled back to bundled content.');
   app.quit();

@@ -140,6 +140,9 @@ async function fetchJson(fetchImpl, url, limit, signal, timeout) {
       if (size > limit) throw new Error('The update download exceeds its size limit.');
       chunks.push(Buffer.from(next.value));
     }
+    if (declared !== null && !response.headers.get('content-encoding') && size !== Number(declared)) {
+      throw new Error('Incomplete update download.');
+    }
     return JSON.parse(Buffer.concat(chunks, size).toString('utf8'));
   } finally {
     await reader.cancel();

@@ -32,13 +32,12 @@ function createContentSession({store, beforeSwitch, reload, windows, notify,
 
   function rollback(reason) {
     if (!trial) return false;
-    const {version, checkpoint} = trial;
+    const {checkpoint} = trial;
     trial = available = undefined;
     cancelTimer();
     message = reason;
     try {
       store.rollback();
-      store.reject(version);
     } catch {
       message += ' Reopen the app if recovery needs another attempt.';
     }
@@ -90,6 +89,13 @@ function createContentSession({store, beforeSwitch, reload, windows, notify,
     trial.observing = true;
     cancelTimer();
     timer = setTimeout(() => {
+      // A monitor can be replaced while the observation timer is running.
+      // Never certify a renderer that has not reported ready.
+      const active = windows();
+      if (!active.length || active.some(id => !trial.ready.has(id))) {
+        rollback('A display did not finish loading. The previous content was restored.');
+        return;
+      }
       try {
         store.accept();
       } catch {
@@ -105,7 +111,12 @@ function createContentSession({store, beforeSwitch, reload, windows, notify,
 
   return {
     offer, apply, ready, reconcile,
-    invalidate() { available=undefined; publish(); },
+    invalidate() {
+      available=undefined;
+      if (trial) return rollback('The release was withdrawn. The previous content was restored.');
+      message='';
+      publish();
+    },
     failed(version) {
       return version === trial?.version && rollback('The content update crashed. The previous version was restored.');
     },

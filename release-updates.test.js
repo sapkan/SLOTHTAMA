@@ -99,6 +99,14 @@ test('a signed bundle version must match the signed feed before staging', async 
   assert.deepEqual(f.calls.staged, []);
 });
 
+test('an interrupted response with valid JSON must still match its announced size', async t => {
+  const f = fixture(t);
+  const body = JSON.stringify({manifest:{contentVersion:'1.1.0'}});
+  f.bundle(new Response(body, {headers:{'content-length':String(Buffer.byteLength(body)+10)}}));
+  assert.match((await f.create().check()).message,/could not be prepared/);
+  assert.deepEqual(f.calls.staged,[]);
+});
+
 test('wrong signatures and changed policies block network staging', async t => {
   const f = fixture(t);
   const wrong = generateKeyPairSync('ed25519');
