@@ -31,13 +31,17 @@ function percentiles() {
 }
 const scores = percentiles();
 
+function validTraits(traits) {
+  return TRAITS.every(key=>Number.isInteger(traits?.[key]) && traits[key]>=0 && traits[key]<=100);
+}
+
 function profile(now, previous) {
   const restoring = typeof previous?.seed === 'string' && /^(?:[a-f0-9]{32}|[a-f0-9]{64})$/.test(previous.seed);
   const seed = restoring ? previous.seed : identity.newSeed();
   const born = restoring && Number.isSafeInteger(previous.born) && previous.born >= 0 ? previous.born : now;
   const generation = Number.isSafeInteger(previous?.generation) && previous.generation > 0 ? previous.generation : 1;
   if (restoring && previous.generatorVersion===1 && typeof previous.name==='string' &&
-      TRAITS.every(key=>Number.isInteger(previous.traits?.[key]) && previous.traits[key]>=0 && previous.traits[key]<=100)) {
+      validTraits(previous.traits)) {
     return structuredClone(previous);
   }
   const traits = {};
@@ -103,4 +107,4 @@ function rebirth(next, action) {
   next.preferences = next.dna.quirks;
 }
 
-module.exports = { profile, ledger, rollover, presence, care, rebirth };
+module.exports = { profile, validTraits, ledger, rollover, presence, care, rebirth };

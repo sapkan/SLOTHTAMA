@@ -52,14 +52,21 @@ function writeAtomic(file, value, step=()=>{}) {
     step('verify',file);
   } finally { fs.rmSync(temp,{force:true}); }
 }
-function validState(state) {
+function validVitals(state) {
   return state?.version===1 && Number.isSafeInteger(state.updatedAt) && state.updatedAt>=0 &&
     state.stats && ['energy','hunger','affection'].every(k=>Number.isFinite(state.stats[k]) && state.stats[k]>=0 && state.stats[k]<=100) &&
-    Number.isSafeInteger(state.stats.coins) && state.stats.coins>=0 && state.inventory &&
+    Number.isSafeInteger(state.stats.coins) && state.stats.coins>=0;
+}
+function validState(state, archived=false) {
+  return validVitals(state) && state.inventory &&
     !Array.isArray(state.inventory) && typeof state.inventory==='object' && Array.isArray(state.placed) &&
     /^(?:[a-f0-9]{32}|[a-f0-9]{64})$/.test(state.dna?.seed) &&
-    Number.isInteger(state.dna.generatorVersion) && typeof state.dna.name==='string' &&
-    /^[\da-f-]{36}$/.test(state.dna.slothId || '');
+    Number.isSafeInteger(state.dna.generatorVersion) && state.dna.generatorVersion>=1 &&
+    typeof state.dna.name==='string' && state.dna.name.trim().length>0 &&
+    (state.dna.generatorVersion!==1 || economy.validTraits(state.dna.traits)) &&
+    /^[\da-f-]{36}$/.test(state.dna.slothId || '') &&
+    (state.sanctuary===undefined || (!archived && Array.isArray(state.sanctuary) &&
+      state.sanctuary.every(entry=>validState(entry,true))));
 }
 function recordAt(file) {
   const value=unseal(read(file));
@@ -83,8 +90,9 @@ function openSave(file, { items = [], now = Date.now, fault, keepUnavailable = f
   const backups=file+'.backups';
   const list=(dir)=>exists(dir) ? fs.readdirSync(dir).filter(name=>/^\d{16}\.json$/.test(name))
     .sort().map(name=>path.join(dir,name)) : [];
-  const records=list(folder);
-  const archives=list(backups);
+  let records=[], archives=[], unreadable=false;
+  try { records=list(folder); archives=list(backups); }
+  catch { unreadable=true; }
   const anchor=unseal(read(pointer));
   const order=Number.isInteger(anchor?.slot) && [0,1].includes(anchor.slot) ? [anchor.slot,1-anchor.slot] : [0,1];
   let recovered=order.map(index=>recordAt(slots[index])).filter(Boolean).sort((a,b)=>b.seq-a.seq)[0];
@@ -101,18 +109,21 @@ function openSave(file, { items = [], now = Date.now, fault, keepUnavailable = f
     try { key=fs.readFileSync(file+'.key'); } catch {}
     for (const name of [file,file+'.bak']) {
       const raw=read(name);
-      if (raw?.version!==1 || !raw.stats) continue;
-      if (!key && !raw.checksum && !raw.dna) return raw;
+      if (!validVitals(raw)) continue;
+      if (!key && !raw.checksum && !raw.dna && !exists(file+'.key')) return {state:raw,source:raw};
       if (key && raw.checksum) {
         const { checksum, ...body }=raw;
         const signature=createHmac('sha256',key).update(JSON.stringify(body)).digest('hex');
-        if (checksum===signature) return body;
+        if (checksum===signature) return {state:body,source:raw};
       }
     }
   }
-  const old=recovered ? undefined : legacy();
-  const existing=[...slots,pointer,file+'.bak',file+'.key',folder,backups].some(exists);
-  let readOnly=(!recovered && !old && existing) || (recovered?.state.dna.generatorVersion>1);
+  // A stale pre-migration mirror must never replace a damaged modern save.
+  const modern=[slots[1],pointer,folder,backups].some(exists);
+  const migration=recovered || modern ? undefined : legacy();
+  const old=migration?.state;
+  const existing=modern || [file,file+'.bak',file+'.key',file+'.legacy'].some(exists);
+  let readOnly=unreadable || (!recovered && !old && existing) || (recovered?.state.dna.generatorVersion>1);
   let issue=readOnly ? 'Your save needs recovery. Import a backup or enter a Recovery Code.' : '';
   if (!issue && recovered && recovered.seq<Math.max(anchor?.seq ?? 0,Number(path.basename(records.at(-1) || '0','.json')))) {
     issue='Recovered an earlier verified save. A newer copy could not be read.';
@@ -156,7 +167,21 @@ function openSave(file, { items = [], now = Date.now, fault, keepUnavailable = f
     let index=seq+1;
     while (exists(path.join(folder,stamp(index)+'.json'))) index++;
     const entry=seal({format:1,seq:index,savedAt:at,kind,state:{...next,lastSimTimestamp:next.updatedAt}});
-    writeAtomic(path.join(folder,stamp(index)+'.json'),entry,fault);
+    const destination=path.join(folder,stamp(index)+'.json');
+    try { writeAtomic(destination,entry,fault); }
+    catch(error) {
+      // A rename can succeed before a directory sync or verification fails.
+      // Reconcile that record before any later flush can overwrite its state.
+      if (!exists(destination)) throw error;
+      try {
+        syncDirectory(folder);
+        if (fs.readFileSync(destination,'utf8')!==JSON.stringify(entry)+'\n') throw error;
+      } catch {
+        readOnly=true;
+        issue='Saving paused. Reopen Slothy! to check the latest copy before making more changes.';
+        throw error;
+      }
+    }
     save=entry.state;
     seq=entry.seq;
     lastSaved=at;
@@ -169,7 +194,7 @@ function openSave(file, { items = [], now = Date.now, fault, keepUnavailable = f
   }
   if (!readOnly && !recovered) {
     try {
-      if(old && !exists(file+'.legacy')) writeAtomic(file+'.legacy',read(file)?.version===1 ? read(file) : old,fault);
+      if(old && !exists(file+'.legacy')) writeAtomic(file+'.legacy',migration.source,fault);
       commit(save,old?'migration':'adopt',true);
     } catch {
       readOnly=true;
@@ -183,14 +208,14 @@ function openSave(file, { items = [], now = Date.now, fault, keepUnavailable = f
     catch(error) {return {ok:false,error:error.message,save:get()};}
     try { return {ok:true,save:commit(next,action.type)}; }
     catch {
-      issue='Could not save. Check available disk space and try again.';
+      if (!readOnly) issue='Could not save. Check available disk space and try again.';
       return {ok:false,error:issue,save:get()};
     }
   }
   function flush() {
     if(readOnly) return get();
     try { return commit(advance(save,clock()),'snapshot',true); }
-    catch(error) { issue='Could not save. Retrying shortly.'; throw error; }
+    catch(error) { if (!readOnly) issue='Could not save. Retrying shortly.'; throw error; }
   }
   function presence(seconds) {
     if(readOnly || !Number.isFinite(seconds) || seconds<=0) return;
@@ -201,7 +226,7 @@ function openSave(file, { items = [], now = Date.now, fault, keepUnavailable = f
     economy.presence(next,seconds,at);
     wellness.presence(next.wellness,seconds,at);
     try {return commit(next,'presence');}
-    catch(error) {issue='Could not save active time. Retrying shortly.'; throw error;}
+    catch(error) {if (!readOnly) issue='Could not save active time. Retrying shortly.'; throw error;}
   }
   function bundle() {
     if(readOnly) throw Error(issue);

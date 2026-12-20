@@ -147,12 +147,69 @@ test('legacy signed profiles migrate from the mirror and preserve prior traits a
   fs.writeFileSync(filename+'.bak',JSON.stringify(signed));
   fs.writeFileSync(filename,'invalid');
   const store=openSave(filename,{now:1000,items});
+  assert.deepEqual(JSON.parse(fs.readFileSync(filename+'.legacy','utf8')),signed);
   assert.equal(store.status().readOnly,false);
   assert.deepEqual(store.get().dna.traits,dna.traits);
   assert.equal(store.get().dna.quirks,11);
   assert.deepEqual(store.get().extra,old.extra);
   assert.equal(store.get().stats.coins,700);
   assert.equal(store.get().inventory['oak-branch'],1);
+});
+
+test('a failure after journal rename cannot roll a saved action back on the next flush',t=>{
+  for (const failAt of ['rename','verify']) {
+    const filename=file(t);
+    let active=false;
+    const store=openSave(filename,{now:7000,fault(stage,name) {
+      if (active && stage===failAt && name.includes('.journal')) throw Error('Transient storage error');
+    }});
+    active=true;
+    const result=store.dispatch({type:'rename',name:'Willow'});
+    assert.equal(result.ok,true);
+    assert.deepEqual(result.save,openSave(filename,{now:7000}).get());
+    active=false;
+    store.flush();
+    assert.equal(openSave(filename,{now:7000}).get().dna.name,'Willow');
+  }
+});
+
+test('a journal record that cannot be verified stops subsequent writes',t=>{
+  const filename=file(t);
+  let active=false;
+  const store=openSave(filename,{now:7000,fault(stage,name) {
+    if (active && stage==='rename' && name.includes('.journal')) fs.writeFileSync(name,'broken');
+  }});
+  const before=store.get();
+  active=true;
+  assert.equal(store.dispatch({type:'pet'}).ok,false);
+  assert.equal(store.status().readOnly,true);
+  const files=fs.readdirSync(filename+'.journal');
+  store.flush();
+  assert.deepEqual(fs.readdirSync(filename+'.journal'),files);
+  assert.deepEqual(openSave(filename,{now:7000}).get(),before);
+});
+
+test('damaged profiles stay intact even with a valid but stale legacy mirror',t=>{
+  const legacy={version:1,updatedAt:1000,stats:{energy:84,hunger:6,affection:32,coins:2}};
+  for (const mode of ['malformed','modern','unreadable']) {
+    const filename=file(t);
+    if(mode==='modern') fs.writeFileSync(filename+'.current','corrupt pointer');
+    if(mode==='unreadable') fs.writeFileSync(filename+'.journal','wrong file type');
+    fs.writeFileSync(filename+'.bak',JSON.stringify(mode==='malformed'?{version:1,stats:{}}:legacy));
+    const store=openSave(filename,{now:2000});
+    assert.equal(store.status().readOnly,true,mode);
+    assert.equal(fs.existsSync(filename),false);
+  }
+});
+
+test('an invalid stored personality or Sanctuary entry cannot be silently regenerated on import',t=>{
+  const store=openSave(file(t),{now:1000});
+  const original=store.get();
+  const damaged=structuredClone(original);
+  delete damaged.dna.traits.calmness;
+  assert.throws(()=>store.importState(damaged),/unsupported/);
+  assert.throws(()=>store.importState({...original,sanctuary:[damaged]}),/unsupported/);
+  assert.deepEqual(store.get(),original);
 });
 
 test('rotating backups restore a profile when both snapshots and the journal are lost',t=>{
