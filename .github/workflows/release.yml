@@ -69,11 +69,8 @@ jobs:
           echo "SLOTH_SIGN_RELEASE=$sign" >> "$GITHUB_ENV"
       - name: Install locked dependencies
         run: npm ci --ignore-scripts
-      - name: Prepare Windows N-API binding
-        if: runner.os == 'Windows'
-        run: |
-          npm rebuild get-windows --foreground-scripts
-          node -e "const pkg=require('node:path').resolve('node_modules/get-windows/package.json');const addon=require(require('@mapbox/node-pre-gyp').find(pkg));require('node:assert/strict').equal(typeof addon.getOpenWindows,'function')"
+      - name: Prepare native window discovery for the target OS
+        run: node packaging/native.cjs
       - name: Check source tests
         run: npm test
       - name: Prepare immutable public configuration

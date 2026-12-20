@@ -187,9 +187,22 @@ async function run() {
     assert.equal(await context.cookies().then(cookies => cookies.length), 0);
     assert.equal(await page.locator('iframe').count(), 0);
     await page.locator('.gallery summary').click();
-    await page
-      .locator('.gallery img')
-      .evaluateAll(images => Promise.all(images.map(image => image.decode())));
+    await page.locator('.gallery img').evaluateAll(images =>
+      Promise.all(
+        images.map(async image => {
+          image.loading = 'eager';
+          if (!image.complete)
+            await new Promise((resolve, reject) => {
+              image.addEventListener('load', resolve, { once: true });
+              image.addEventListener('error', () => reject(Error('Image failed: ' + image.src)), {
+                once: true,
+              });
+            });
+          if (!image.naturalWidth) throw Error('Empty image: ' + image.src);
+          await image.decode();
+        })
+      )
+    );
     await page.evaluate(() => localStorage.setItem('silent', 'true'));
     await page.locator('#load-demo').click();
     const demo = page.frameLocator('#demo-frame iframe');

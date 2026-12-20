@@ -9,6 +9,14 @@ const { chromium } = require('playwright');
 const { openSave, readBundle } = require('../../save');
 const items = require('../../items.json');
 
+function terminateGroup(pid) {
+  try {
+    process.kill(-pid, 'SIGTERM');
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
+}
+
 async function run() {
   const executable = path.resolve(process.argv[2]);
   fs.accessSync(executable);
@@ -20,8 +28,10 @@ async function run() {
   openSave(file, { items }).importState(golden);
   const args = ['--user-data-dir=' + profile, '--remote-debugging-port=0', '--disable-gpu'];
   if (process.platform === 'linux') args.push('--no-sandbox', '--ozone-platform=x11');
+  const linux = process.platform === 'linux';
   const child = spawn(executable, args, {
-    env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: '1', XDG_CONFIG_HOME: root },
+    detached: linux,
+    env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: '1', XDG_CONFIG_HOME: root, TMPDIR: root },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
   let browser;
@@ -65,7 +75,11 @@ async function run() {
     );
   } finally {
     if (browser) await browser.close().catch(() => {});
-    if (child.exitCode === null) child.kill();
+    // The AppImage launcher forks Electron. Terminate only the test's own
+    // detached group so its descendants cannot keep the output pipe open.
+    if (linux && child.pid) terminateGroup(child.pid);
+    else if (child.exitCode === null) child.kill();
+    child.stderr.destroy();
     for (let i = 0; i < 25 && child.exitCode === null && !child.signalCode; i++) await delay(200);
     fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
   }

@@ -52,3 +52,5 @@ jobs:
         with:
           node-version: 24
       - run: node tools/site-downloads.cjs --latest
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

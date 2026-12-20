@@ -29,7 +29,7 @@ The workflow is [Pages workflow](../.github/workflows/pages.yml). It publishes t
 1. A repository owner opens **Settings → Pages**. Under **Build and deployment → Source**, choose **GitHub Actions**. [Repository Pages settings](https://github.com/sapkan/SLOTHTAMA/settings/pages)
 2. Confirm that the first public deployment is approved. From **Actions → Publish Slothy! website**, choose **Run workflow**, select **main**, and choose **Run workflow** again. [Deploy workflow](https://github.com/sapkan/SLOTHTAMA/actions/workflows/pages.yml)
 3. Open the deployment job's HTTPS link. Verify the landing page, `demo/`, and a missing URL. The configured URL for this repository is `https://sapkan.github.io/SLOTHTAMA/`.
-4. Changes to the site and preview inputs on `main` and release publication trigger a rebuild. If the release was published by a workflow token, dispatch Pages manually on main. Run the link verifier and the three browser checks in the [Pages test report](../docs/PAGES-QA.md).
+4. Changes to the site and preview inputs on `main` trigger a rebuild. After publishing a release, use **Actions → Publish Slothy! website → Run workflow** on `main` to refresh the downloads.
 
 The build uses the URL supplied by GitHub Pages for canonical links and the project subpath. Pages serves the 404 page and static assets. The rendered site uses no tracking scripts, cookies, payment links or third-party fonts. The demo keeps its mute setting in local storage. Privacy and terms are drafts for legal review. The support link opens GitHub Issues.
 

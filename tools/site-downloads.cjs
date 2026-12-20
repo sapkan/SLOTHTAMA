@@ -60,9 +60,13 @@ function validate(manifest) {
 async function latest(fetcher = fetch) {
   try {
     const api = 'https://api.github.com/repos/' + repo + '/releases';
+    const headers = { accept: 'application/vnd.github+json' };
+    if (process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_TOKEN)
+      headers.authorization = 'Bearer ' + process.env.GITHUB_TOKEN;
     const request = path =>
       fetcher(api + path, {
-        headers: { accept: 'application/vnd.github+json' },
+        headers,
+        redirect: 'error',
         signal: AbortSignal.timeout(12000),
       });
     const response = await request('/latest');

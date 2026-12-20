@@ -12,7 +12,7 @@ npm test
 npm run pack
 ```
 
-Run the matching packaging command on each host. On Windows, prepare the optional native addon first with `npm rebuild get-windows --foreground-scripts`.
+Run `npm ci --ignore-scripts`, then `node packaging/native.cjs` before the matching packaging command on each host. On Windows the helper checks the pinned SHA-256 of the upstream x64 N-API archive before extracting and loading the binding.
 
 | Host | Command | Expected artifacts in `dist/` |
 | --- | --- | --- |

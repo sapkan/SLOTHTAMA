@@ -10,6 +10,9 @@ directories:
 files:
   - '*.js'
   - '!*.test.js'
+  - '!node_modules/get-windows/build-tmp-*/**/*'
+  - '!node_modules/get-windows/lib/binding/*-darwin-*/**/*'
+  - '!node_modules/get-windows/lib/binding/*-linux-*/**/*'
   - '*.css'
   - index.html
   - report-window.html
