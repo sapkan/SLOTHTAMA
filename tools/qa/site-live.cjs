@@ -20,8 +20,13 @@ async function run() {
   const release = await latest();
   assert.notEqual(release.status, 'unavailable', 'GitHub Releases could not be verified.');
   const published = Object.values(release.downloads).filter(Boolean);
+  if (process.env.SLOTH_REQUIRE_DOWNLOADS === '1')
+    assert.equal(published.length, 3, 'Expected a public installer for each desktop platform.');
   // Verify every file over HTTPS independently of the browser click.
-  for (const asset of published) await verifyAsset(asset);
+  for (const asset of published) {
+    const bytes = await verifyAsset(asset);
+    console.log('Verified', asset.name, bytes, 'bytes', asset.sha256);
+  }
   const engine = process.env.PREVIEW_ENGINE || 'chromium';
   const browser = await playwright[engine].launch({ executablePath: process.env.PREVIEW_BROWSER });
   try {
@@ -77,9 +82,27 @@ async function run() {
             ).href
         )
       );
-    for (const link of new Set(assets.filter(link => link.startsWith(url.origin)))) {
-      assert.ok(link.startsWith(url.href), 'Resource leaves the project subpath: ' + link);
-      assert.equal((await fetch(link)).status, 200, link);
+    const links = new Set(assets.map(link => link.split('#')[0]));
+    for (const link of links) {
+      if (published.some(asset => asset.url === link)) continue;
+      if (link.startsWith(url.origin))
+        assert.ok(link.startsWith(url.href), 'Resource leaves the project subpath: ' + link);
+      else assert.ok(link === releases || link === releases.replace(/releases$/, 'issues'), link);
+      const result = await fetch(link, { signal: AbortSignal.timeout(60000) });
+      await result.body?.cancel();
+      assert.equal(result.status, 200, link);
+    }
+    console.log('Checked', links.size, 'unique page and media links.');
+    if (process.env.SLOTH_AXE) {
+      for (const colorScheme of ['light', 'dark']) {
+        await page.emulateMedia({ colorScheme });
+        await page.evaluate(fs.readFileSync(process.env.SLOTH_AXE, 'utf8'));
+        const findings = await page.evaluate(async () =>
+          (await axe.run(document)).violations.map(v => [v.id, v.nodes.map(node => node.target)])
+        );
+        assert.deepEqual(findings, []);
+        console.log('axe:', colorScheme, '0 violations');
+      }
     }
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(() => document.activeElement.className), 'skip');
@@ -111,6 +134,9 @@ async function run() {
     );
     assert.equal((await context.cookies()).length, 0);
     assert.deepEqual(issues, []);
+    console.log(
+      '0 page errors, console errors, HTTP errors or failed requests on the landing page and demo.'
+    );
     const missing = await context.newPage();
     assert.equal((await missing.goto(new URL('missing-for-verification/nested/', url).href)).status(), 404);
     assert.ok(await missing.getByRole('heading', { name: 'Page not found', exact: true }).isVisible());
@@ -145,13 +171,14 @@ async function run() {
         if (!asset) continue;
         for (const selector of ['#primary-download', '[data-download="' + platform + '"]']) {
           const [download] = await Promise.all([
-            visitor.waitForEvent('download', { timeout: 60000 }),
-            visitor.locator(selector).click(),
+            visitor.waitForEvent('download', { timeout: 120000 }),
+            visitor.locator(selector).click({ timeout: 120000 }),
           ]);
           assert.equal(download.suggestedFilename(), asset.name);
           const hash = createHash('sha256');
           for await (const chunk of fs.createReadStream(await download.path())) hash.update(chunk);
           assert.equal(hash.digest('hex'), asset.sha256);
+          console.log('Verified browser download', selector, asset.name);
           await download.delete();
         }
       } finally {

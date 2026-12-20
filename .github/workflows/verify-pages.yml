@@ -1,0 +1,47 @@
+name: Verify live Slothy! downloads
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+  pages: read
+
+jobs:
+  live:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - id: pages
+        uses: actions/configure-pages@v6
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Verify the deployed page and six download events
+        env:
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PREVIEW_ENGINE: ${{ matrix.engine }}
+          SLOTH_REQUIRE_DOWNLOADS: '1'
+        run: |
+          test -n "$PAGES_URL"
+          if [ "$PREVIEW_ENGINE" = chromium ]; then
+            export SLOTH_SITE_SHOTS="$RUNNER_TEMP/captures"
+            export SLOTH_AXE=node_modules/axe-core/axe.min.js
+          fi
+          node tools/qa/site-live.cjs "${PAGES_URL%/}/"
+      - uses: actions/upload-artifact@v7
+        if: always() && matrix.engine == 'chromium'
+        with:
+          name: live-site-captures
+          path: ${{ runner.temp }}/captures
+          if-no-files-found: error

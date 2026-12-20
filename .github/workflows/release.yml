@@ -10,6 +10,10 @@ on:
         type: choice
         options: [beta, stable]
         default: beta
+      publish_beta:
+        description: Publish this unsigned beta from main after all three installers pass
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -125,8 +129,8 @@ jobs:
         run: |
           app='dist/mac-universal/Slothy.app'
           test -d "$app"
-          lipo -verify_arch x86_64 arm64 "$app/Contents/MacOS/Slothy"
-          lipo -verify_arch x86_64 arm64 "$app/Contents/Resources/app.asar.unpacked/node_modules/get-windows/main"
+          lipo "$app/Contents/MacOS/Slothy" -verify_arch x86_64 arm64
+          lipo "$app/Contents/Resources/app.asar.unpacked/node_modules/get-windows/main" -verify_arch x86_64 arm64
           codesign --verify --deep --strict "$app"
           if [ "$SLOTH_SIGN_RELEASE" = 1 ]; then
             xcrun stapler validate "$app"
@@ -163,6 +167,28 @@ jobs:
             dist/Slothy-*.blockmap
             dist/latest*.yml
             dist/beta*.yml
+
+  publish-beta:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.channel == 'beta' && inputs.publish_beta
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: distribution-*
+          path: candidate
+          merge-multiple: true
+      - name: Verify uploaded digests before publishing the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash packaging/publish-beta.sh
 
   draft:
     if: github.ref_type == 'tag'
