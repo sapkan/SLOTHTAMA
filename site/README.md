@@ -7,7 +7,7 @@ node tools/build-site.cjs
 python3 -m http.server 3000 --directory build/site
 ```
 
-The default manifest leaves desktop downloads in the **Coming soon** state. A release build can read the latest published GitHub Release once at build time. The resulting HTML has ordinary links and works with JavaScript disabled.
+The default manifest leaves desktop downloads in the **Coming soon** state. The build first looks for a stable release. Before the first stable release it can use a public prerelease titled exactly `Slothy! v1.0.0-beta.1 (unsigned beta)` with the corresponding tag version. Drafts and files without a GitHub SHA-256 digest are omitted. The resulting HTML has ordinary links and works with JavaScript disabled.
 
 ```sh
 node tools/site-downloads.cjs --latest
@@ -20,14 +20,16 @@ Set `SLOTHY_SITE_URL` to the approved HTTPS destination with its trailing slash.
 
 The landing page uses the dock's `#203f36` ink, `#21654f` green, `#dce9e2` borders, 16 px panel radius, 12 px control radius and translucent panel shadow. Stats' pale mint is the supporting surface. Dark mode adapts those colors to a dark green backdrop. System UI and Georgia use installed fonts. The footage shows the running preview rig, includes no audio track, and pauses for reduced motion. The poster and social still come from the same capture.
 
+The second video and gallery show Electron overlay captures using a temporary Linux X11 profile. The test harness positioned the sloth via its regular patrol checkpoints, then opened the dock and activated the care and inventory controls. The desktop and window ledge are neutral test backdrops. The video combines cropped screen recordings, with the controls sampled at a lower frame rate. No private desktop content is shown.
+
 ## GitHub Pages
 
 The workflow is [Pages workflow](../.github/workflows/pages.yml). It publishes the Slothy! site and browser demo from this repository. Installers stay on GitHub Releases.
 
 1. A repository owner opens **Settings → Pages**. Under **Build and deployment → Source**, choose **GitHub Actions**. [Repository Pages settings](https://github.com/sapkan/SLOTHTAMA/settings/pages)
 2. Confirm that the first public deployment is approved. From **Actions → Publish Slothy! website**, choose **Run workflow**, select **main**, and choose **Run workflow** again. [Deploy workflow](https://github.com/sapkan/SLOTHTAMA/actions/workflows/pages.yml)
-3. Open the deployment job's HTTPS link. Verify the landing page, `demo/`, and a missing URL. The anticipated URL for this repository is `https://sapkan.github.io/SLOTHTAMA/`.
-4. Later changes to the site and preview inputs on `main` rebuild the site. After publishing a stable release, run the workflow manually to refresh the installer links. Run the link verifier and the three browser checks in the [Pages test report](../docs/PAGES-QA.md).
+3. Open the deployment job's HTTPS link. Verify the landing page, `demo/`, and a missing URL. The configured URL for this repository is `https://sapkan.github.io/SLOTHTAMA/`.
+4. Changes to the site and preview inputs on `main` and release publication trigger a rebuild. If the release was published by a workflow token, dispatch Pages manually on main. Run the link verifier and the three browser checks in the [Pages test report](../docs/PAGES-QA.md).
 
 The build uses the URL supplied by GitHub Pages for canonical links and the project subpath. Pages serves the 404 page and static assets. The rendered site uses no tracking scripts, cookies, payment links or third-party fonts. The demo keeps its mute setting in local storage. Privacy and terms are drafts for legal review. The support link opens GitHub Issues.
 

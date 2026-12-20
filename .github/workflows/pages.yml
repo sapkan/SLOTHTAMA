@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/pages.yml'
       - 'site/**'
+      - 'package.json'
       - 'tools/build-site.cjs'
       - 'tools/site-downloads.cjs'
       - 'tools/build-preview.js'
@@ -37,6 +38,8 @@ on:
       - 'tending.js'
       - 'audio.js'
   workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -47,7 +50,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'release'
     permissions:
       contents: read
       pages: read
@@ -56,12 +59,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: main
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - name: Configure GitHub Pages
         id: pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
       - name: Build the static website
         env:
           PAGES_URL: ${{ steps.pages.outputs.base_url }}
@@ -70,7 +74,10 @@ jobs:
           SLOTHY_SITE_URL="${PAGES_URL%/}/" node tools/build-site.cjs build/site --latest
           grep -q primary-download build/site/index.html
           test -f build/site/demo/index.html
-      - uses: actions/upload-pages-artifact@v4
+          test -s build/site/demo/preview-poster.webp
+          test -s build/site/404.html
+          test -z "$(find build/site -type f \( -iname '*.exe' -o -iname '*.AppImage' -o -iname '*.dmg' \) -print -quit)"
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: build/site
 
@@ -87,4 +94,17 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+      - name: Check the public landing page and limited preview
+        env:
+          BASE_URL: ${{ steps.deploy.outputs.page_url }}
+        run: |
+          for attempt in {1..15}; do
+            if curl -fsSL --max-time 20 "${BASE_URL%/}/?deploy=$GITHUB_SHA" -o "$RUNNER_TEMP/home.html" &&
+               grep -q 'id="primary-download"' "$RUNNER_TEMP/home.html" &&
+               curl -fsSL --max-time 20 "${BASE_URL%/}/demo/?deploy=$GITHUB_SHA" -o "$RUNNER_TEMP/demo.html" &&
+               grep -q 'id="animal"' "$RUNNER_TEMP/demo.html"; then exit 0; fi
+            sleep 10
+          done
+          echo "Pages did not serve the expected site and demo." >&2
+          exit 1

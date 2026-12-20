@@ -1,3 +1,8 @@
+const previewTimeout = setTimeout(previewUnavailable, 12000);
+function previewUnavailable() {
+  const message = document.querySelector('#preview-loading span');
+  if (message) message.textContent = 'Here’s a still while the live preview is unavailable.';
+}
 (async () => {
   'use strict';
   const $=id=>document.getElementById(id);
@@ -5,7 +10,9 @@
   const canvas=$('animal');
   const animalControl=$('animal-control');
   const ctx=canvas.getContext('2d');
-  const items=await fetch('items.json').then(r=>r.json());
+  const response=await fetch('items.json');
+  if (!response.ok) throw Error('Cannot load preview items');
+  const items=await response.json();
   const bark=SlothShop.paintItem(document,items.find(item=>item.id==='oak-branch'));
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const {tools,normalize,colors,tend,connect}=SlothWellness;
@@ -65,7 +72,10 @@
     ctx.transform(d.x*size,d.y*size,n.x*size,n.y*size,0,0);
     SlothArt.draw(ctx,rig,{n,d,debug,time:pose.time,kind:route.edge.kind,state:route.state,
       intent:pose.intent,reducedMotion:motion.matches,equipped:equips,dye,wellness,feedback});
-    document.getElementById('preview-loading')?.remove();
+    if ($('preview-loading')) {
+      clearTimeout(previewTimeout);
+      $('preview-loading').remove();
+    }
     requestAnimationFrame(render);
   }
 
@@ -232,4 +242,4 @@
   place('branch',true);
   new ResizeObserver(resize).observe(canvas);
   requestAnimationFrame(render);
-})();
+})().catch(previewUnavailable);

@@ -23,7 +23,10 @@
   <p>Browser preview (limited). The real app runs on your desktop. In the desktop app, move your mouse to the top-left portrait to reveal the dock.</p>
   <div class="layout">
     <section class="glade" aria-label="Live habitat">
-      <p id="preview-loading" role="status">Loading the preview… If it stays here, <a href="preview-poster.webp">view the preview still</a>.</p>
+      <div id="preview-loading" role="status">
+        <img src="preview-poster.webp" alt="Slothy hanging by four paws beneath an oak branch" width="800" height="500">
+        <p><span>Loading the preview…</span> <a href="./">Try again</a></p>
+      </div>
       <button type="button" id="animal-control" aria-label="Pet your sloth"><canvas id="animal" aria-hidden="true"></canvas></button>
       <div class="modes">
         <button type="button" data-place="branch" aria-pressed="true">Branch</button>

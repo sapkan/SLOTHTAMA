@@ -32,15 +32,24 @@
     // Creating the frame on demand defers every demo request until this click.
     const iframe = document.createElement('iframe');
     iframe.src = link.href;
-    iframe.title = 'Interactive Slothy! virtual pet demo';
+    iframe.title = 'Slothy! browser preview (limited)';
     iframe.width = '1120';
     iframe.height = '815';
     document.querySelector('#demo-frame').append(iframe);
     link.hidden = true;
     iframe.focus();
   };
-  const video = document.querySelector('.showcase video');
+  const video = document.querySelector('.hero video');
   if (!video) return;
+  const toggle = document.querySelector('#motion');
+  video.controls = false;
+  toggle.hidden = false;
+  video.addEventListener('play',()=>{toggle.textContent='Pause clip';});
+  video.addEventListener('pause',()=>{toggle.textContent='Play clip';});
+  toggle.onclick=()=>{
+    if (video.paused) video.play().catch(()=>{toggle.textContent='Retry clip';});
+    else video.pause();
+  };
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   function updateMotion() {
     if (motion.matches) video.pause();

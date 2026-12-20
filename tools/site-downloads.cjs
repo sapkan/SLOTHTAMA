@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const {createHash} = require('node:crypto');
 
-const repo = process.env.GITHUB_REPOSITORY || 'sapkan/SLOTHTAMA';
+const repo = process.env.GITHUB_REPOSITORY || new URL(require('../package.json').repository.url).pathname.slice(1).replace(/\.git$/, '');
 const releases = 'https://github.com/'+repo+'/releases';
 const platforms = {
   windows: {label:'Windows',suffix:/-win-x64\.exe$/i,format:'x64 installer'},
@@ -25,22 +25,36 @@ function validate(manifest) {
     }
     const url=new URL(item.url);
     if (url.origin!=='https://github.com' || url.username || url.password || url.search || url.hash ||
-        !url.pathname.startsWith('/'+repo+'/releases/download/') ||
-        decodeURIComponent(url.pathname.split('/').pop())!==item.name) throw Error('Invalid GitHub asset URL for '+key+'.');
+        !['v'+manifest.version,manifest.version].some(tag=>url.pathname==='/'+repo+'/releases/download/'+tag+'/'+item.name) ||
+        !item.name.startsWith('Slothy-'+manifest.version+'-')) throw Error('Invalid GitHub asset URL for '+key+'.');
   }
   return manifest;
 }
 async function latest(fetcher=fetch) {
   try {
-    const response=await fetcher('https://api.github.com/repos/'+repo+'/releases/latest',{
+    const api='https://api.github.com/repos/'+repo+'/releases';
+    const request=path=>fetcher(api+path,{
       headers:{accept:'application/vnd.github+json'},signal:AbortSignal.timeout(12000),
     });
-    if (response.status===404) return {...empty(),status:'empty'};
-    if (!response.ok) return {...empty(),status:'unavailable'};
-    const release=await response.json();
-    if (release.draft || release.prerelease || !Array.isArray(release.assets)) return {...empty(),status:'empty'};
+    const response=await request('/latest');
+    let release;
+    if (response.status===404) {
+      // GitHub excludes prereleases from /latest. Only the explicitly
+      // approved, public Slothy beta is eligible before the first stable.
+      const candidates=await request('?per_page=30');
+      if (candidates.status===404) return {...empty(),status:'empty'};
+      if (!candidates.ok) return {...empty(),status:'unavailable'};
+      release=(await candidates.json()).find(entry=>entry.prerelease && !entry.draft &&
+        /^v\d+\.\d+\.\d+-beta\.\d+$/.test(entry.tag_name) && entry.name==='Slothy! '+entry.tag_name+' (unsigned beta)');
+    } else {
+      if (!response.ok) return {...empty(),status:'unavailable'};
+      release=await response.json();
+      if (release.prerelease) return {...empty(),status:'empty'};
+    }
+    if (!release || release.draft || !Array.isArray(release.assets)) return {...empty(),status:'empty'};
     const manifest=empty();
     manifest.version=String(release.tag_name).replace(/^v/,'');
+    if (release.prerelease) manifest.status='unsigned-beta';
     for (const [key,platform] of Object.entries(platforms)) {
       const asset=release.assets.find(asset=>/^Slothy-/.test(asset.name) && platform.suffix.test(asset.name) &&
         /^sha256:[a-f0-9]{64}$/.test(asset.digest));
@@ -92,4 +106,4 @@ if(require.main===module) {
     console.log(assets.length ? assets.length+' matching downloads' : 'No matching published Slothy installers to verify.');
   })().catch(error=>{console.error(error.message);process.exitCode=1;});
 }
-module.exports={validate,latest,verifyAsset,platforms,releases};
+module.exports={validate,latest,verifyAsset,platforms,releases,repo};

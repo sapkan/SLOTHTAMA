@@ -23,14 +23,15 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="bar wrap">
-    <a class="brand" href="./"><img src="favicon.png" alt="" width="26" height="26">Slothy!</a>
-    <nav aria-label="Main navigation"><a href="#meet">Meet your sloth</a><a href="#demo">Demo</a><a href="#download">Download</a></nav>
+    <a class="brand" href="./"><img src="favicon.png" alt="" width="38" height="38">Slothy!</a>
+    <nav aria-label="Main navigation"><a href="#meet">Meet your sloth</a><a href="#tour">Desktop tour</a><a href="#download">Download</a></nav>
   </header>
   <main id="main">
     <section class="hero wrap" aria-labelledby="headline">
       <div>
         <h1 id="headline">A sloth for your desktop</h1>
-        <p class="intro">An Electron desktop sloth pet that crawls along your screen edge, climbs the walls, and hangs from the ceiling of your work area.</p>
+        <p class="intro">A quiet desktop companion who crawls along your screen, climbs the edges and hangs upside down while you work.</p>
+        <!-- release badge -->
         <div class="actions">
           <a id="primary-download" class="button primary" href="#download">See downloads</a>
           <a class="text-link" href="#demo">Try the browser preview (limited) <span aria-hidden="true">→</span></a>
@@ -40,7 +41,7 @@
       </div>
       <figure class="showcase">
         <!-- hero media -->
-        <figcaption>Preview of the sloth renderer. The desktop app places your sloth on your actual screen.</figcaption>
+        <figcaption><button id="motion" type="button" hidden>Play clip</button> Branch pose in the limited preview. <a href="#tour">See the desktop app</a></figcaption>
       </figure>
     </section>
     <section class="wrap section" id="meet" aria-labelledby="meet-title">
@@ -51,17 +52,38 @@
         <article class="panel"><h3>Build a perch</h3><p>Place a branch, a cushion, or a warm sun patch. Watch your sloth explore the new spot.</p></article>
       </div>
     </section>
-    <section class="wrap section" aria-labelledby="start-title">
+    <section class="wrap section" id="tour" aria-labelledby="start-title">
       <div class="section-lead"><h2 id="start-title">How Slothy! lives on your desktop</h2></div>
-      <ol class="steps">
-        <li><strong>Open the app</strong><p>Your sloth appears on the desktop. Use Ctrl+W or Cmd+W to hide it. Use the system tray to show it again or quit.</p></li>
-        <li><strong>Find the dock</strong><p>Hover over or tap the portrait in the upper-left corner to open the dock for Care, Notes, Stats, Items, Build, Settings, Boutique, DNA and Edit.</p></li>
-        <li><strong>Make it yours</strong><p>Try on an outfit or place a branch. Your sloth can also get on with its day while you work.</p></li>
-      </ol>
-    </section>
-    <section class="wrap section" aria-labelledby="desktop-capture">
-      <h2 id="desktop-capture">Screenshot from the desktop app</h2>
-      <figure class="showcase"><img src="screenshots/desktop-overlay.jpg" width="1280" height="960" loading="lazy" alt="Slothy in the lower-left of a Linux desktop, with the portrait and first-run hint in the upper-left"><figcaption>Linux X11 capture showing the portrait and floor patrol.</figcaption></figure>
+      <div class="tour">
+        <figure class="showcase">
+          <video controls muted playsinline preload="none" poster="screenshots/window.webp" width="800" height="520" aria-label="Desktop tour showing screen edges, a window ledge, the dock, feeding, Stats, Boutique and Build">
+            <source src="screenshots/desktop-tour.webm" type="video/webm">
+          </video>
+          <figcaption>Electron on Linux X11. Cropped clips on a neutral background with a test window.</figcaption>
+        </figure>
+        <ol class="steps">
+          <li><strong>Upper-left portrait</strong><p>Hover or tap to open the dock. Your sloth moves over your desktop while you use your other apps.</p></li>
+          <li><strong>Dock</strong><p>Open Care, Boutique or DNA. Choose More for Notes, Stats, Items, Build and Settings. Press E or tap Edit to move a perch.</p></li>
+          <li><strong>System tray</strong><p>Use Ctrl+W or Cmd+W to hide Slothy! and the tray icon to bring it back. Saves stay in your app data folder. Wayland limits window patrol.</p></li>
+        </ol>
+      </div>
+      <details class="gallery">
+        <summary>Screenshots from the desktop app</summary>
+        <p>Use the portrait to open the dock. <a href="screenshots/desktop-overlay.jpg">View the whole desktop on first launch</a></p>
+        <div class="poses">
+          <figure><img src="screenshots/floor.webp" alt="Crawling along the bottom of the work area" width="400" height="260" loading="lazy"><figcaption>Floor</figcaption></figure>
+          <figure><img src="screenshots/wall.webp" alt="Gripping the right edge with long arms" width="400" height="260" loading="lazy"><figcaption>Wall</figcaption></figure>
+          <figure><img src="screenshots/ceiling.webp" alt="Hanging upside down from the top of the screen" width="400" height="260" loading="lazy"><figcaption>Ceiling</figcaption></figure>
+          <figure><img src="screenshots/window.webp" alt="Patrolling a simulated window ledge" width="400" height="260" loading="lazy"><figcaption>Window</figcaption></figure>
+        </div>
+        <div class="panels">
+          <figure><img src="screenshots/dock.webp" alt="Upper-left portrait with the care dock expanded" width="400" height="840" loading="lazy"><figcaption>Care dock</figcaption></figure>
+          <figure><img src="screenshots/feed.webp" alt="Offering a leaf with the Feed action" width="400" height="840" loading="lazy"><figcaption>Feeding</figcaption></figure>
+          <figure><img src="screenshots/stats.webp" alt="Needs, comfort and curiosity bars" width="400" height="840" loading="lazy"><figcaption>Stats</figcaption></figure>
+          <figure><img src="screenshots/boutique.webp" alt="Outfit choices in the Boutique" width="400" height="840" loading="lazy"><figcaption>Outfits</figcaption></figure>
+          <figure><img src="screenshots/build.webp" alt="Build tab with the placed items list" width="400" height="840" loading="lazy"><figcaption>Build</figcaption></figure>
+        </div>
+      </details>
     </section>
     <section class="wrap section" id="download" aria-labelledby="download-title">
       <div class="section-lead"><h2 id="download-title">Download Slothy!</h2><p><!-- release status --></p></div>
@@ -76,7 +98,7 @@
       <p><a href="demo/">Open the demo on its own</a></p>
     </section>
     <section class="wrap section" aria-labelledby="privacy-title">
-      <div class="section-lead"><h2 id="privacy-title">Safe and private</h2><p>Your desktop save stays on your computer. Slothy! has no accounts or payments. Reporting is optional, and you can review a screenshot before sending it.</p></div>
+      <div class="section-lead"><h2 id="privacy-title">Safe and private</h2><p>Your desktop save stays on your computer. Slothy! has no accounts or payments. Automatic reporting is off by default. If reporting is enabled in a build, you decide whether to include a screenshot or a backup.</p></div>
       <a href="privacy.html">Read the privacy draft</a>
     </section>
     <section class="wrap section" aria-labelledby="faq-title">

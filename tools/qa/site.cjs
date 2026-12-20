@@ -9,7 +9,7 @@ const {execFileSync}=require('node:child_process');
 const assert=require('node:assert/strict');
 const {latest,releases,verifyAsset}=require('../site-downloads.cjs');
 const root=path.resolve(__dirname,'../..');
-const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png','.webp':'image/webp','.webm':'video/webm','.svg':'image/svg+xml','.json':'application/json'};
+const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.png':'image/png','.jpg':'image/jpeg','.webp':'image/webp','.webm':'video/webm','.svg':'image/svg+xml','.json':'application/json'};
 const agents={
   windows:'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
   macos:'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
@@ -80,7 +80,7 @@ async function run(){
       assert.equal(await page.title(),'Slothy! · A sloth for your desktop');
       assert.equal(await page.locator('.platforms button:disabled').count(),3);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
-      assert.equal(await page.locator('video').evaluate(video=>video.paused && video.muted),true);
+      assert.equal(await page.locator('video').evaluateAll(videos=>videos.length===2 && videos.every(video=>video.paused && video.muted)),true);
       const paths=await page.locator('a[href], iframe[src], img[src], video[poster], source[src]').evaluateAll(nodes=>
         nodes.map(node=>new URL(node.getAttribute('href')||node.getAttribute('src')||node.getAttribute('poster'),location.href).href));
       for(const url of new Set(paths.filter(url=>url.startsWith(base)))) assert.equal((await page.request.get(url)).status(),200,url);
@@ -102,6 +102,8 @@ async function run(){
     }
     assert.equal(await context.cookies().then(cookies=>cookies.length),0);
     assert.equal(await page.locator('iframe').count(),0);
+    await page.locator('.gallery summary').click();
+    await page.locator('.gallery img').evaluateAll(images=>Promise.all(images.map(image=>image.decode())));
     await page.evaluate(()=>localStorage.setItem('silent','true'));
     await page.locator('#load-demo').click();
     const demo=page.frameLocator('#demo-frame iframe');
@@ -123,12 +125,14 @@ async function run(){
           const expected=assetByOS[osName];
           await current.goto(base+'/approved/?fixtures');
           assert.equal(await current.locator('#primary-download').getAttribute('href'),base+'/redirect/'+expected.name);
-          const event=current.waitForEvent('download');
-          await current.locator('[data-download="'+osName+'"]').click();
-          const download=await event;
-          assert.equal(download.suggestedFilename(),expected.name);
-          const file=await download.path();
-          assert.equal(createHash('sha256').update(fs.readFileSync(file)).digest('hex'),expected.sha256);
+          for(const selector of ['#primary-download','[data-download="'+osName+'"]']){
+            const event=current.waitForEvent('download');
+            await current.locator(selector).click();
+            const download=await event;
+            assert.equal(download.suggestedFilename(),expected.name);
+            const file=await download.path();
+            assert.equal(createHash('sha256').update(fs.readFileSync(file)).digest('hex'),expected.sha256);
+          }
         }
       }finally{await client.close();}
     }
@@ -144,11 +148,17 @@ async function run(){
       Object.values(assetByOS).map(asset=>asset.url));
     assert.equal(await staticPage.getByText('A sloth for your desktop',{exact:true}).isVisible(),true);
     await noJS.close();
+    const broken=await browser.newPage();
+    await broken.route('**/items.json',route=>route.fulfill({status:200,body:'missing'}));
+    await broken.goto(base+'/pending/demo/');
+    await broken.locator('#preview-loading span').filter({hasText:'unavailable'}).waitFor();
+    assert.ok(await broken.locator('#preview-loading img').evaluate(img=>img.complete && img.naturalWidth>0));
+    await broken.close();
   }finally{
     await browser?.close();
     await new Promise(resolve=>server.close(resolve));
     fs.rmSync(temp,{recursive:true,force:true});
   }
-  console.log(engine+' checked 4 widths, keyboard navigation, assets, JS-off, mobile, and 3 download events with fixture hashes.');
+  console.log(engine+' checked 4 widths, keyboard navigation, assets, fallback, JS-off, mobile, and 6 download events with fixture hashes.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

@@ -3,7 +3,7 @@
 const fs=require('node:fs');
 const path=require('node:path');
 const {execFileSync}=require('node:child_process');
-const {validate,latest,platforms}=require('./site-downloads.cjs');
+const {validate,latest,platforms,repo}=require('./site-downloads.cjs');
 const project=path.resolve(__dirname,'..');
 const source=path.join(project,'site');
 const target=path.resolve(process.argv[2]||path.join(project,'build','site'));
@@ -36,12 +36,15 @@ async function run() {
   const relativeMeta='<meta property="og:image" content="screenshots/slothy-social.jpg"><meta name="twitter:image" content="screenshots/slothy-social.jpg">';
   const absoluteMeta=canon ? `<link rel="canonical" href="${html(canon.href)}"><meta property="og:url" content="${html(canon.href)}">
 <meta property="og:image" content="${html(new URL('screenshots/slothy-social.jpg',canon))}"><meta name="twitter:image" content="${html(new URL('screenshots/slothy-social.jpg',canon))}">` : relativeMeta;
-  const status=manifest.status==='unavailable' ? 'Release information is unavailable. Check GitHub Releases below.' :
+  const beta=manifest.status==='unsigned-beta';
+  const status=beta ? 'Unsigned beta for testing. Windows SmartScreen or macOS Gatekeeper may block the installer. Check the SHA-256 and read the release notes before installing.' :
+    manifest.status==='unavailable' ? 'Release information is unavailable. Check GitHub Releases below.' :
     Object.values(manifest.downloads).some(Boolean) ? 'Choose the installer for your desktop.' :
       'Desktop downloads are coming soon. The browser demo is available now.';
   const index=fs.readFileSync(path.join(source,'index.html'),'utf8')
     .replace('<!-- canonical metadata -->',absoluteMeta)
-    .replaceAll('<!-- repository URL -->', 'https://github.com/'+(process.env.GITHUB_REPOSITORY || 'sapkan/SLOTHTAMA'))
+    .replaceAll('<!-- repository URL -->', 'https://github.com/'+repo)
+    .replace('        <!-- release badge -->',beta ? '        <span class="beta">Unsigned beta · '+html(manifest.version)+'</span>' : '')
     .replace('<!-- hero media -->','<video controls muted playsinline loop preload="none" poster="screenshots/slothy-poster.webp" width="800" height="500" aria-label="A sloth resting beneath a branch"><source src="screenshots/slothy-loop.webm" type="video/webm"></video>')
     .replace('<!-- release status -->',status)
     .replace('<!-- footer version -->',html(manifest.version?'Version '+manifest.version:'Release pending'))
@@ -55,7 +58,6 @@ async function run() {
   fs.writeFileSync(path.join(target,'robots.txt'),'User-agent: *\nAllow: /\n'+(canon?'Sitemap: '+new URL('sitemap.xml',canon)+'\n':''));
   const loc=canon ? '<url><loc>'+html(canon.href)+'</loc></url>' : '';
   fs.writeFileSync(path.join(target,'sitemap.xml'),'<?xml version="1.0" encoding="utf-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+loc+'</urlset>\n');
-  fs.writeFileSync(path.join(target,'_headers'),'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: geolocation=(), camera=(), microphone=()\n  X-Frame-Options: SAMEORIGIN\n');
   execFileSync(process.execPath,[path.join(__dirname,'build-preview.js'),path.join(target,'demo')],{stdio:'inherit'});
   console.log('Built landing page and browser demo at '+target);
 }

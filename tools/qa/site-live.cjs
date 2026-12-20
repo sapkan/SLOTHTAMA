@@ -30,6 +30,10 @@ async function run() {
     const page = await context.newPage();
     const issues = [];
     page.on('pageerror', error => issues.push(error.message));
+    page.on('response', response => {
+      if (response.status()>=400) issues.push(response.status()+' '+response.url());
+    });
+    page.on('requestfailed', request => issues.push(request.url()+' '+request.failure()?.errorText));
     page.on('console', message => { if (message.type() === 'error') issues.push(message.text()); });
     page.on('request', request => {
       const resource = request.url();
@@ -40,6 +44,8 @@ async function run() {
       const navigation = await page.goto(url.href);
       assert.ok([200, 304].includes(navigation.status()), 'The project page could not be loaded.');
       assert.ok(await page.getByRole('heading',{name:'A sloth for your desktop',exact:true}).isVisible());
+      assert.ok((await page.locator('main').innerText()).trim().length>250,'The landing page has no useful visible text.');
+      await page.locator('img:visible').evaluateAll(images=>Promise.all(images.map(image=>image.decode())));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'), canonical);
       assert.equal(await page.locator('[data-download]').count(), published.length);
@@ -102,14 +108,17 @@ async function run() {
         const primary = visitor.locator('#primary-download');
         assert.equal(await primary.getAttribute('href'), asset?.url || '#download');
         if (!asset) continue;
-        const [download] = await Promise.all([
-          visitor.waitForEvent('download', {timeout:60000}),
-          visitor.locator('[data-download="' + platform + '"]').click(),
-        ]);
-        assert.equal(download.suggestedFilename(), asset.name);
-        const hash = createHash('sha256');
-        for await (const chunk of fs.createReadStream(await download.path())) hash.update(chunk);
-        assert.equal(hash.digest('hex'), asset.sha256);
+        for (const selector of ['#primary-download','[data-download="' + platform + '"]']) {
+          const [download] = await Promise.all([
+            visitor.waitForEvent('download', {timeout:60000}),
+            visitor.locator(selector).click(),
+          ]);
+          assert.equal(download.suggestedFilename(), asset.name);
+          const hash = createHash('sha256');
+          for await (const chunk of fs.createReadStream(await download.path())) hash.update(chunk);
+          assert.equal(hash.digest('hex'), asset.sha256);
+          await download.delete();
+        }
       } finally {
         await client.close();
       }
