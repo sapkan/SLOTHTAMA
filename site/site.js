@@ -26,6 +26,19 @@
       action.textContent = download.textContent;
     }
   }
+  document.querySelector('#load-demo').onclick = event => {
+    event.preventDefault();
+    const link = event.currentTarget;
+    const iframe = document.createElement('iframe');
+    iframe.src = link.href;
+    iframe.title = 'Interactive Slothy! virtual pet demo';
+    iframe.loading = 'lazy';
+    iframe.width = '1120';
+    iframe.height = '815';
+    document.querySelector('#demo-frame').append(iframe);
+    link.hidden = true;
+    iframe.focus();
+  };
   const video = document.querySelector('.showcase video');
   if (!video) return;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -34,5 +47,6 @@
     else if (!navigator.connection?.saveData) video.play().catch(()=>{});
   }
   motion.addEventListener('change',updateMotion);
-  updateMotion();
+  if ('requestIdleCallback' in window) requestIdleCallback(updateMotion,{timeout:2000});
+  else window.addEventListener('load',updateMotion,{once:true});
 })();

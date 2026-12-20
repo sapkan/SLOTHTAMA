@@ -5,8 +5,8 @@ jobs:
   save:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - run: npm test
@@ -18,8 +18,8 @@ jobs:
       matrix:
         engine: [chromium, firefox, webkit]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - run: npm install --no-save --package-lock=false playwright@1.61.1
@@ -35,5 +35,15 @@ jobs:
             sleep 1
           done
           node tools/qa/preview-matrix.cjs
+          node tools/qa/site.cjs
         env:
           PREVIEW_ENGINE: ${{ matrix.engine }}
+
+  release-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node tools/site-downloads.cjs --latest
