@@ -4,18 +4,21 @@ Formerly Slothtama.
 
 A plain JavaScript Electron app with one transparent canvas overlay per display. The sloth lives on the primary display by default. It crawls the floor, climbs the walls and hangs upside down from the ceiling of that display's work area.
 
-See the [beta changes](CHANGELOG.md) and [QA steps](QA.md). The limited browser preview uses a temporary pet. The desktop app stores your pet locally.
+Visit the [Slothy! website](https://sapkan.github.io/SLOTHTAMA/) for desktop downloads and the [limited browser preview](https://sapkan.github.io/SLOTHTAMA/demo/). The preview uses a temporary pet. The desktop app stores your pet locally.
+
+See the [beta changes](CHANGELOG.md), [verification report](docs/BETA-VERIFICATION.md) and [QA steps](QA.md).
 
 ## Run
 
 Use Node.js 24. Open a terminal in the folder containing `package.json` and run the following commands.
 
 ```sh
-npm ci
+npm ci --ignore-scripts
+node packaging/native.cjs
 npm start
 ```
 
-The first run can download Electron. The tray menu has **Show sloth**, **Sloth lives on:**, **Launch at login**, and **Quit**. With an overlay focused, Ctrl+W (Command+W on macOS) hides the overlays. Launching a second instance restores them. When running from source, disable **Launch at login** before moving or deleting the app folder.
+The native helper prepares optional window discovery on Windows x64. The first run can download Electron. The tray menu has **Show sloth**, **Sloth lives on:**, **Launch at login**, and **Quit**. With an overlay focused, Ctrl+W (Command+W on macOS) hides the overlays. Launching a second instance restores them. When running from source, disable **Launch at login** before moving or deleting the app folder.
 
 ## Try the controls
 
@@ -43,7 +46,7 @@ Open **••• → Stats** to set weather or enable weekly visits. Pet a sleep
 
 The **Adoption Certificate** in **DNA** shows your Sloth ID and offers a Recovery Code and QR. Keep a **Download my sloth** backup if you want to move the full profile. Import shows the sloth's name, age, and coin balance before switching, and writes a rescue copy of the current profile first. A Recovery Code restores the generated identity, with a new inventory and progress. Renames and other edits are included in full backups.
 
-The desktop app keeps its journal, alternating snapshots, pointer and four rotating backups in Electron's user data folder. It resumes from the newest verified copy. To make a raw copy, quit the app and copy the entire folder together. Every record has a checksum for corruption detection. There is no cloud sync. If the app cannot find a valid save, the Recovery screen lets you restore a backup or an identity; the original files are preserved.
+The desktop app keeps its journal, alternating snapshots, pointer and four rotating backups in Electron's user data folder. It resumes from the newest verified copy. To make a raw copy, quit the app and copy the entire folder together. Every record has a checksum for corruption detection. There is no cloud sync. If the app cannot find a valid save, the Recovery screen lets you restore a backup or an identity. The original files are preserved.
 
 Use **Items** to place a sun patch, toy or branch. The patch and branch stay mounted. Loose objects fall, slide and stack using their rotated bounding boxes. Put a patch near the sloth's current path to see it bask. A weekly visit from an isolated branch uses a temporary vine. One simulated week is 84 minutes of active app time. Travel and sleep can delay a visit.
 
@@ -56,7 +59,7 @@ Press **D** with the overlay focused or choose **Debug: surfaces** in the tray. 
 - `TIME_SCALE` is 120, giving a 12-minute day. Behavior timings, attention reaches and the slow hunger and coin clocks use real seconds. See `behavior.js` for the temperament presets, gesture durations and utility scores.
 - Run `npm test` to check seeded motion, individual grips and frame-rate independence, plus 10,000 simulated hours per temperament.
 
-The [limb kinetics study](https://pmc.ncbi.nlm.nih.gov/articles/PMC10263148/) describes lateral-sequence diagonal couplets. The game spaces four swings evenly so three grips can always support the body while walking. The [wild sleep study](https://pubmed.ncbi.nlm.nih.gov/18482903/) measured 9.63 hours per day. [Field observations](https://doi.org/10.7717/peerj.15430) support day and night activity. The [two-toed sloth ethogram](https://pmc.ncbi.nlm.nih.gov/articles/PMC10936293/table/tab1/) inspired social reaches and grooming. Weather presets, the ±135° yaw allowance, individual preferences and the weekly visit are gameplay choices. Further reading covers [neck motion](https://doi.org/10.1098/rspb.2023.1592), [warm microhabitats in B. tridactylus](https://doi.org/10.1016/j.jtherbio.2022.103387) and [ground visits](https://news.wisc.edu/whats-with-sloths-dangerous-bathroom-breaks-maybe-hunger/).
+The [limb kinetics study](https://pmc.ncbi.nlm.nih.gov/articles/PMC10263148/) describes lateral-sequence diagonal couplets. The rig spaces four swings evenly so three grips can always support the body while walking. The [wild sleep study](https://pubmed.ncbi.nlm.nih.gov/18482903/) measured 9.63 hours per day. [Field observations](https://doi.org/10.7717/peerj.15430) support day and night activity. The [two-toed sloth ethogram](https://pmc.ncbi.nlm.nih.gov/articles/PMC10936293/table/tab1/) inspired social reaches and grooming. Weather presets, the ±135° yaw allowance, individual preferences and the weekly visit are simulation choices. Further reading covers [neck motion](https://doi.org/10.1098/rspb.2023.1592), [warm microhabitats in B. tridactylus](https://doi.org/10.1016/j.jtherbio.2022.103387) and [ground visits](https://news.wisc.edu/whats-with-sloths-dangerous-bathroom-breaks-maybe-hunger/).
 
 ## Blender assets
 

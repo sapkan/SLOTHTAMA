@@ -53,8 +53,8 @@ p { color:var(--muted); margin:.65rem 0; }
 .showcase,.panel,.platforms li,.steps li { background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); }
 .showcase { overflow:hidden; box-shadow:var(--shadow); }
 .showcase img,.showcase video { display:block; width:100%; height:auto; background:var(--soft); }
-figcaption { font-size:.95rem; color:var(--muted); padding:10px 16px; }
-#motion { background:var(--soft); color:var(--green); border:0; border-radius:var(--control-radius); min-height:44px; width:7rem; font:inherit; font-weight:650; margin-right:6px; cursor:pointer; }
+figcaption { color:var(--muted); padding:10px 16px; }
+figcaption button { background:var(--soft); color:var(--green); border:0; border-radius:var(--control-radius); min-height:44px; width:7rem; font:inherit; font-weight:650; margin-right:6px; cursor:pointer; }
 .section { border-top:1px solid var(--line); padding:clamp(30px,6vw,72px) 0; }
 .section-lead { margin-bottom:20px; max-width:66ch; }
 .features,.platforms { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
@@ -74,9 +74,11 @@ figcaption { font-size:.95rem; color:var(--muted); padding:10px 16px; }
 .steps p { margin:.25rem 0 .6rem; }
 .panel,.platforms li { min-width:0; padding:18px; }
 .platforms li p { min-height:2.2em; }
-.platforms dl { display:grid; grid-template-columns:auto 1fr; gap:0 8px; font-size:.94rem; }
+.platforms dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 12px; margin-bottom:0; }
+.platforms dt { color:var(--muted); }
+.platforms dt:last-of-type, .platforms dd:last-of-type { grid-column:1 / -1; }
 .platforms dd { margin:0; overflow-wrap:anywhere; }
-.platforms code { font-size:.82rem; }
+.platforms code { font:1rem/1.5 ui-monospace,monospace; }
 iframe { display:block; width:100%; height:815px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); }
 details { border-bottom:1px solid var(--line); padding:12px 0; }
 summary { color:var(--ink); font-weight:650; cursor:pointer; min-height:44px; align-content:center; }

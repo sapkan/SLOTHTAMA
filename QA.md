@@ -2,7 +2,9 @@
 
 ## Scope
 
-Slothy! is a plain JavaScript Electron desktop overlay. Linux X11 has been exercised on a virtual desktop. Windows, macOS, physical multi-monitor and native login checks require their own evidence. A simulated user agent only tests web download selection.
+Slothy! is a plain JavaScript Electron desktop overlay. Automated runners launched the Windows x64 installation, the mounted universal Mac app and the Linux x64 AppImage on X11. Each check required the correct saved profile, a visible sloth on a transparent canvas and a working upper-left dock. See the [verification report](docs/BETA-VERIFICATION.md). A simulated user agent only tests web download selection.
+
+The Mac check inspects the Intel and Apple silicon slices and runs the app on the hosted Mac. Direct execution from a mounted DMG on a runner does not represent Gatekeeper on a downloaded file. SmartScreen, real login, physical multi-monitor setups, touch and Wayland behavior need hands-on checks.
 
 ## Repeatable checks
 

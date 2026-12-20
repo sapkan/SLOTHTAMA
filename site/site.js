@@ -45,6 +45,24 @@
     link.hidden = true;
     iframe.focus();
   };
+  const tour = document.querySelector('.tour video');
+  const playTour = document.querySelector('#play-tour');
+  if (tour && playTour) {
+    // Keep the still visible without showing a loading spinner before playback.
+    tour.controls = false;
+    playTour.hidden = false;
+    playTour.onclick = async () => {
+      try {
+        await tour.play();
+        tour.controls = true;
+        playTour.hidden = true;
+        tour.focus({ preventScroll: true });
+      } catch {
+        playTour.textContent = 'Retry tour';
+        document.querySelector('.gallery').open = true;
+      }
+    };
+  }
   const video = document.querySelector('.hero video');
   if (!video) return;
   const toggle = document.querySelector('#motion');

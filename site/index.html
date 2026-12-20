@@ -23,7 +23,7 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header class="bar wrap">
-    <a class="brand" href="./"><img src="favicon.png" alt="" width="38" height="38">Slothy!</a>
+    <a class="brand" href="./"><img src="screenshots/portrait.png" alt="" width="38" height="38">Slothy!</a>
     <nav aria-label="Main navigation"><a href="#meet">Meet your sloth</a><a href="#tour">Desktop tour</a><a href="#download">Download</a></nav>
   </header>
   <main id="main">
@@ -59,7 +59,7 @@
           <video controls muted playsinline preload="none" poster="screenshots/window.webp" width="800" height="520" aria-label="Desktop tour showing screen edges, a window ledge, the dock, feeding, Stats, Boutique and Build">
             <source src="screenshots/desktop-tour.webm" type="video/webm">
           </video>
-          <figcaption>Electron on Linux X11. Cropped clips on a neutral background with a test window.</figcaption>
+          <figcaption><button id="play-tour" type="button" hidden>Play tour</button> Electron on Linux X11. Cropped clips on a neutral background with a test window.</figcaption>
         </figure>
         <ol class="steps">
           <li><strong>Upper-left portrait</strong><p>Hover or tap to open the dock. Your sloth moves over your desktop while you use your other apps.</p></li>
@@ -88,7 +88,7 @@
     <section class="wrap section" id="download" aria-labelledby="download-title">
       <div class="section-lead"><h2 id="download-title">Download Slothy!</h2><p><!-- release status --></p></div>
       <ul class="platforms" aria-label="Desktop downloads"><!-- download cards --></ul>
-      <p>Desktop testing covers Linux on X11. Windows and macOS verification is pending.</p>
+      <p>Automated checks launched Slothy! on Windows, macOS and Linux with X11. The Mac build includes Apple silicon and Intel support.</p>
       <p><a href="<!-- repository URL -->/releases">Browse GitHub Releases</a></p>
     </section>
     <section class="wrap section" id="demo" aria-labelledby="demo-title">

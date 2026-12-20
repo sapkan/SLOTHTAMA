@@ -4,7 +4,11 @@ The public repository is [sapkan/SLOTHTAMA](https://github.com/sapkan/SLOTHTAMA)
 
 ## Two separate incidents
 
-The [earlier blank page](front-door/README.md) was the Electron root index deployed by overlapping template workflows. The website now builds a separate static artifact. At the start of the beta review, the Actions run [50597488152](https://github.com/sapkan/SLOTHTAMA/actions/runs/50597488152) reported success. Public repository metadata reported Pages enabled. Chromium and curl received GitHub's own **Site not found** HTTP 404 at the project root and `demo/`. That response contained no Slothy! scripts or asset paths. A publisher configuration or delivery problem needs investigation if it persists. A successful upload alone cannot establish the live result.
+The [earlier blank page](front-door/README.md) was the Electron root index deployed by overlapping template workflows. The website now builds a separate static artifact.
+
+At the start of the beta review, the Actions run [50597488152](https://github.com/sapkan/SLOTHTAMA/actions/runs/50597488152) reported success. Public repository metadata reported Pages enabled. Chromium and curl received GitHub's [own HTTP 404](front-door/beta-before.png) at the project root and `demo/`. That response contained no Slothy! scripts or asset paths. The [fresh deployment](https://github.com/sapkan/SLOTHTAMA/actions/runs/50663262629) restored HTTP 200 at both paths. The cause inside GitHub's serving infrastructure could not be determined from the response.
+
+After publishing a public beta, run **Publish Slothy! website** and then **Verify live Slothy! downloads** on main. The [manual browser workflow](../.github/workflows/verify-pages.yml) reads the configured Pages URL. It requires three available installers, checks every downloaded hash and captures four Chromium screenshots.
 
 ## Reproduce
 

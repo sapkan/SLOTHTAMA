@@ -20,7 +20,7 @@ Set `SLOTHY_SITE_URL` to the approved HTTPS destination with its trailing slash.
 
 The landing page uses the dock's `#203f36` ink, `#21654f` green, `#dce9e2` borders, 16 px panel radius, 12 px control radius and translucent panel shadow. Stats' pale mint is the supporting surface. Dark mode adapts those colors to a dark green backdrop. System UI and Georgia use installed fonts. The footage shows the running preview rig, includes no audio track, and pauses for reduced motion. The poster and social still come from the same capture.
 
-The second video and gallery show Electron overlay captures using a temporary Linux X11 profile. The test harness positioned the sloth via its regular patrol checkpoints, then opened the dock and activated the care and inventory controls. The desktop and window ledge are neutral test backdrops. The video combines cropped screen recordings, with the controls sampled at a lower frame rate. No private desktop content is shown.
+The second video and gallery show Electron overlay captures using a temporary Linux X11 profile. The test harness positioned the sloth via its regular patrol checkpoints, then opened the dock and activated the care and inventory controls. The desktop and window ledge are neutral test backdrops. The video combines cropped screen recordings, with the controls sampled at a lower frame rate. No private desktop content is shown. The 114 px header image comes from the app's portrait renderer.
 
 ## GitHub Pages
 
