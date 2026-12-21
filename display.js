@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 const { MAX_REGIONS } = require('./config');
 
 function layoutFor(display, contentBounds, active) {

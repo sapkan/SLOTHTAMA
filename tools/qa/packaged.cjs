@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 // Run against a CI installer in an isolated profile. No real user data is read.
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');

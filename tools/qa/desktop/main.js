@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 const { app, BrowserWindow, dialog, Menu } = require('electron');
 const path = require('node:path');
 const os = require('node:os');
@@ -167,13 +168,17 @@ app
       await until(() => run('window.cursorUpdates > ' + updates));
       console.log('close-to-tray and stationary-cursor tracking after reopening verified');
       const loaded = new Promise(resolve => win.webContents.once('did-finish-load', resolve));
+      const stopped = new Promise(resolve => win.webContents.once('render-process-gone', resolve));
+      const waitForStage = (event, message) =>
+        Promise.race([
+          event,
+          delay(12500).then(() => {
+            throw Error(message);
+          }),
+        ]);
       win.webContents.forcefullyCrashRenderer();
-      await Promise.race([
-        loaded,
-        delay(7000).then(() => {
-          throw Error('Renderer did not recover');
-        }),
-      ]);
+      await waitForStage(stopped, 'Renderer did not stop after the crash request');
+      await waitForStage(loaded, 'Renderer did not reload after stopping');
       await until(() => run('!!document.querySelector(".care-view canvas")'));
       assert.equal(await run('petHost.getData().then(d=>d.save.dna.name)'), 'Almond');
       const restored = await snapshot();

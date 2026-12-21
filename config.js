@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 (() => {
   const config = Object.freeze({
     TIME_SCALE: 120,

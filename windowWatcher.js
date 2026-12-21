@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const { selectTarget } = require('./surfaces');

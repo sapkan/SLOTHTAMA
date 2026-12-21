@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 'use strict';
 
 const MAX_SCREENSHOT = 2 * 1024 * 1024;

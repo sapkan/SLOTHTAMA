@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 (() => {
   const byId = id => document.getElementById(id);
   const form = byId('report');

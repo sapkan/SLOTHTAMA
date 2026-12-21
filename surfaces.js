@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 (() => {
   const config = typeof module === 'object' ? require('./config') : globalThis.SlothConfig;
   const { FLOOR_CROSS_SECONDS, WALL_CROSS_SECONDS, CEILING_CROSS_SECONDS, BODY_THICKNESS } = config;

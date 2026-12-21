@@ -10,7 +10,7 @@ Use the app and its optional services lawfully. Keep to a reasonable rate when s
 
 ## Software and assets
 
-The project owner must specify the license and permitted use of its code, artwork and binaries before this section is final. The third-party packages and assets identified in the project notices are governed by their respective licenses. A third-party license grants rights only to the material it covers.
+Copyright (c) 2026 sapkan. All rights reserved. Slothy! is proprietary and confidential. No permission is granted to use, copy, modify, or distribute the original software or artwork without written permission. The third-party packages and assets identified in the project notices are governed by their respective licenses. A third-party license grants rights only to the material it covers.
 
 When you send a problem report, you permit the operator to use the information and files you choose to share to investigate the problem and improve the app. See the separate privacy notice for what a report contains and how the service handles it.
 

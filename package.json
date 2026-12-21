@@ -5,6 +5,7 @@
   "author": "Slothy! contributors",
   "desktopName": "slothy.desktop",
   "private": true,
+  "license": "UNLICENSED",
   "description": "A quiet desktop sloth that crawls, climbs, and keeps you company.",
   "main": "main.js",
   "scripts": {

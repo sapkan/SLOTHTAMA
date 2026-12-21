@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 // Build the static site and the isolated demo without requiring a live API.
 'use strict';
 const fs = require('node:fs');
@@ -120,7 +121,14 @@ async function run() {
     ['terms', 'Terms draft', 'docs/TERMS-DRAFT.md'],
     ['license', 'License notices', 'THIRD_PARTY_LICENSES.md'],
   ]) {
-    const document = fs.readFileSync(path.join(project, file), 'utf8').replace(/^# .*\n+/, '');
+    let document = fs.readFileSync(path.join(project, file), 'utf8').replace(/^# .*\n+/, '');
+    if (name === 'license') {
+      const terms = fs.readFileSync(path.join(project, 'LICENSE'), 'utf8');
+      document =
+        terms +
+        '\nThird-party notices and asset provenance\n\n' +
+        document.replace(/^No project-wide redistribution license was found\..*\n/m, '');
+    }
     fs.writeFileSync(
       path.join(target, name + '.html'),
       page(title, '<pre>' + html(document) + '</pre>', name !== 'license')

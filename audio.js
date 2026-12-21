@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 (() => {
   // Packaged overrides are optional. The default voice is a short filtered
   // wooden tap with a quieter second resonance on purchases.

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 'use strict';
 
 const { BrowserWindow, dialog, ipcMain, crashReporter } = require('electron');

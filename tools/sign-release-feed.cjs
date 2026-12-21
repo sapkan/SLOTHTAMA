@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Copyright (c) 2026 sapkan. All rights reserved.
 'use strict';
 const { createPrivateKey, sign } = require('node:crypto');
 const { readFileSync, statSync } = require('node:fs');

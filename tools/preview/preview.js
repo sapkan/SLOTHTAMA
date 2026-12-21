@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 const previewTimeout = setTimeout(previewUnavailable, 12000);
 function previewUnavailable() {
   const message = document.querySelector('#preview-loading span');

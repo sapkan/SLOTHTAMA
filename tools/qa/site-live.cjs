@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 // Check a deployed Pages build. The local harness can use the same checks.
 'use strict';
 const assert = require('node:assert/strict');

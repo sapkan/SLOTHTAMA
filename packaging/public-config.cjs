@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 const { writeFileSync } = require('node:fs');
 const { createPublicKey } = require('node:crypto');
 const path = require('node:path');

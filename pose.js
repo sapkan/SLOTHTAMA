@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 (() => {
   const config = typeof module === 'object' ? require('./config') : globalThis.SlothConfig;
   const { DEFAULT_CLIP_POSES: defaults } = config;

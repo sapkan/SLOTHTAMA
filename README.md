@@ -2,6 +2,8 @@
 
 Formerly Slothtama.
 
+Copyright (c) 2026 sapkan. All rights reserved. Slothy! is proprietary and confidential. See the [project license](LICENSE) and [third-party notices](THIRD_PARTY_LICENSES.md).
+
 A plain JavaScript Electron app with one transparent canvas overlay per display. The sloth lives on the primary display by default. It crawls the floor, climbs the walls and hangs upside down from the ceiling of that display's work area.
 
 For the landing page and limited demo, follow the [local site instructions](site/README.md). A private repository can restrict access to Pages and Releases. The preview uses a temporary pet. The desktop app stores your pet locally.

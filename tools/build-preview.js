@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 // Build the isolated web fitting room with the same rig and item painters
 // as Electron. No IPC, desktop permissions, wallets or live saves.
 const { mkdirSync, copyFileSync, writeFileSync, readFileSync } = require('node:fs');

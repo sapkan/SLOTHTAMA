@@ -1,3 +1,4 @@
+# Copyright (c) 2026 sapkan. All rights reserved.
 """Render clips from the open Blender file without saving changes to it."""
 
 import argparse

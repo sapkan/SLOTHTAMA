@@ -16,6 +16,7 @@ on:
       - 'tray.png'
       - 'tray@2x.png'
       - 'items.json'
+      - 'LICENSE'
       - 'THIRD_PARTY_LICENSES.md'
       - 'docs/PRIVACY-DRAFT.md'
       - 'docs/TERMS-DRAFT.md'

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 (() => {
   const { createItemPhysics } =
     typeof module === 'object' ? require('./item-physics') : globalThis.SlothItemPhysics;

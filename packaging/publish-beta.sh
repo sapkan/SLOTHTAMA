@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 sapkan. All rights reserved.
 # Called only by the manual, beta-only job after all native launch checks.
 set -euo pipefail
 [[ "$GITHUB_REF" == refs/heads/main && "$GITHUB_EVENT_NAME" == workflow_dispatch ]]

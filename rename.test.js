@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');

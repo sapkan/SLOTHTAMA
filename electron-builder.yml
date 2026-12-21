@@ -20,6 +20,7 @@ files:
   - tray.png
   - tray@2x.png
   - release-public.json
+  - LICENSE
   - THIRD_PARTY_LICENSES.md
   - assets/**/*
   - app/assets/sloth/**/*

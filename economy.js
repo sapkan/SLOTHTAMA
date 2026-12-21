@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 const identity = require('./identity');
 const { createHash } = require('node:crypto');
 

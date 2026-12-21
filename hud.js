@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 (() => {
   function mood({ energy, hunger, affection }) {
     if (hunger >= 70) return 'Hungry';

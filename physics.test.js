@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { STEP, pendulum, swing, neck, stepNeck, fall, drag, gripImpulse, nearestGrip } = require('./physics');

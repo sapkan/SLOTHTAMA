@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 (() => {
   const node = typeof module === 'object';
   const config = node ? require('./config') : globalThis.SlothConfig;

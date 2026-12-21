@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 // get-windows ships build debris for other platforms. The macOS runtime
 // uses only the universal helper named "main". Windows uses one N-API file.
 const { createHash } = require('node:crypto');

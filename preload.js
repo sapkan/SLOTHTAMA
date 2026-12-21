@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 const { contextBridge, ipcRenderer } = require('electron');
 
 function subscribe(channel, callback) {

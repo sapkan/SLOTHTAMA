@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 'use strict';
 const fs = require('node:fs');
 const { createHash } = require('node:crypto');

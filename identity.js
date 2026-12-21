@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 const { createHash, randomBytes } = require('node:crypto');
 
 // Version 1 uses SHA-256 as a counter-based generator. Each concern uses

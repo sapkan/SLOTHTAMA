@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -66,6 +67,8 @@ module.exports = async ({ appOutDir, electronPlatformName, packager }) => {
     'tray.png',
     'assets/glade.svg',
     'release-public.json',
+    'LICENSE',
+    'THIRD_PARTY_LICENSES.md',
     'vendor/qrcode.js',
     'node_modules/electron-updater/package.json',
   ];

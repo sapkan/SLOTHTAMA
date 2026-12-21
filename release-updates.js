@@ -1,3 +1,4 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
 const { createHash, createPublicKey, randomBytes, verify } = require('node:crypto');
 const { createReadStream, readFileSync } = require('node:fs');
 const { stat } = require('node:fs/promises');
