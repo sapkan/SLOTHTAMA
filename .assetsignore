@@ -6,7 +6,6 @@ docs
 tools
 packaging
 reporting
-vendor
 site
 *.test.js
 *.md
@@ -15,8 +14,6 @@ package-lock.json
 electron-builder.yml
 biome.json
 release-public.json
-preload.js
-main.js
 tray.png
 tray@2x.png
 wrangler.jsonc
