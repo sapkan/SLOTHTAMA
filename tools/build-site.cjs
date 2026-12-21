@@ -61,6 +61,8 @@ async function run() {
     : relativeMeta;
   const beta = manifest.status === 'unsigned-beta';
   const published = Object.values(manifest.downloads).some(Boolean);
+  const restricted = process.env.SLOTHY_PRIVATE_SITE === 'true';
+  const access = 'Downloads require a GitHub account with access to this repository.';
   const status = beta
     ? 'Unsigned beta for testing. Windows SmartScreen or macOS Gatekeeper may block the installer. Check the SHA-256 and read the release notes before installing.'
     : manifest.status === 'unavailable'
@@ -70,7 +72,14 @@ async function run() {
         : 'Desktop downloads are coming soon. The browser demo is available now.';
   const index = fs
     .readFileSync(path.join(source, 'index.html'), 'utf8')
-    .replace('<!-- canonical metadata -->', absoluteMeta)
+    .replace(
+      '<!-- canonical metadata -->',
+      restricted ? '<meta name="robots" content="noindex,nofollow">' : absoluteMeta
+    )
+    .replace(
+      '        <!-- access note -->',
+      restricted && published ? `        <p class="access-note">${access}</p>` : ''
+    )
     .replace(
       '<!-- releases link -->',
       published || manifest.status === 'unavailable'
@@ -85,7 +94,7 @@ async function run() {
       '<!-- hero media -->',
       '<video controls muted playsinline loop preload="none" poster="screenshots/slothy-poster.webp" width="800" height="500" aria-label="A sloth resting beneath a branch"><source src="screenshots/slothy-loop.webm" type="video/webm"></video>'
     )
-    .replace('<!-- release status -->', status)
+    .replace('<!-- release status -->', restricted && published ? status + ' ' + access : status)
     .replace(
       '<!-- footer version -->',
       html(manifest.version ? 'Version ' + manifest.version : 'Release pending')
@@ -119,7 +128,9 @@ async function run() {
   }
   fs.writeFileSync(
     path.join(target, 'robots.txt'),
-    'User-agent: *\nAllow: /\n' + (canon ? 'Sitemap: ' + new URL('sitemap.xml', canon) + '\n' : '')
+    restricted
+      ? 'User-agent: *\nDisallow: /\n'
+      : 'User-agent: *\nAllow: /\n' + (canon ? 'Sitemap: ' + new URL('sitemap.xml', canon) + '\n' : '')
   );
   const loc = canon ? '<url><loc>' + html(canon.href) + '</loc></url>' : '';
   fs.writeFileSync(

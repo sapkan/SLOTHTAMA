@@ -58,10 +58,17 @@ async function run() {
   );
   for (const [site, args] of [
     ['pending', []],
+    ['private', [manifest]],
     ['approved', [manifest]],
     ['unavailable', [unavailableManifest]],
   ]) {
-    execFileSync(process.execPath, [path.join(root, 'tools/build-site.cjs'), path.join(temp, site), ...args]);
+    execFileSync(
+      process.execPath,
+      [path.join(root, 'tools/build-site.cjs'), path.join(temp, site), ...args],
+      {
+        env: { ...process.env, SLOTHY_PRIVATE_SITE: String(site === 'private') },
+      }
+    );
   }
   const server = http.createServer((req, res) => {
     const pathname = new URL(req.url, 'http://localhost/').pathname;
@@ -253,6 +260,11 @@ async function run() {
         await client.close();
       }
     }
+    await page.goto(base + '/private/');
+    assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex,nofollow');
+    assert.equal(await page.locator('[data-download]').count(), 3);
+    assert.match(await page.locator('.access-note').textContent(), /GitHub account/);
+    assert.match(await page.locator('.platform-line').textContent(), /Windows, macOS and Linux/);
     await page.goto(base + '/unavailable/');
     assert.equal(await page.locator('.platforms button:disabled').count(), 3);
     assert.ok(await page.getByText(/Release information is unavailable/).isVisible());

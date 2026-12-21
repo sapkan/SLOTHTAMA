@@ -102,6 +102,7 @@ async function latest(fetcher = fetch) {
       );
       if (asset)
         manifest.downloads[key] = {
+          id: asset.id,
           name: asset.name,
           url: asset.browser_download_url,
           bytes: asset.size,
@@ -115,12 +116,22 @@ async function latest(fetcher = fetch) {
     return { ...empty(), status: 'unavailable' };
   }
 }
-async function verifyAsset(asset, fetcher = fetch) {
-  let url = new URL(asset.url);
+async function verifyAsset(asset, fetcher = fetch, token) {
+  // Private release URLs require a browser login. CI reads the same file
+  // from GitHub's asset API. Never forward credentials to a redirect.
+  const authenticated = token && Number.isSafeInteger(asset.id) && asset.id > 0;
+  let url = authenticated
+    ? new URL('https://api.github.com/repos/' + repo + '/releases/assets/' + asset.id)
+    : new URL(asset.url);
   const options = { redirect: 'manual', signal: AbortSignal.timeout(180000) };
   const digest = createHash('sha256');
   for (let i = 0; i <= 6; i++) {
-    const response = await fetcher(url.href, options);
+    const response = await fetcher(
+      url.href,
+      i === 0 && authenticated
+        ? { ...options, headers: { accept: 'application/octet-stream', authorization: 'Bearer ' + token } }
+        : options
+    );
     if (response.status >= 300 && response.status < 400) {
       const next = response.headers.get('location');
       await response.body?.cancel();
@@ -154,8 +165,10 @@ if (require.main === module) {
         : validate(JSON.parse(fs.readFileSync(path || 'site/downloads.json', 'utf8')));
     if (manifest.status === 'unavailable') throw Error('GitHub Releases is unavailable.');
     const assets = Object.values(manifest.downloads).filter(Boolean);
+    const token =
+      path === '--latest' && process.env.GITHUB_ACTIONS === 'true' ? process.env.GITHUB_TOKEN : undefined;
     for (const asset of assets)
-      console.log(asset.name + ' · ' + (await verifyAsset(asset)) + ' verified bytes');
+      console.log(asset.name + ' · ' + (await verifyAsset(asset, fetch, token)) + ' verified bytes');
     console.log(
       assets.length
         ? assets.length + ' matching downloads'
