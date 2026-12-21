@@ -13,6 +13,16 @@
         ok: false,
         error: 'Updates are only available in the desktop app.'
       }),
+
+      // The desktop app hands the renderer a save file on startup.
+      // In the browser we supply an empty one so the app can boot.
+      getData: async () => ({
+        save: { settings: {} },
+        release: {},
+        items: {},
+        sounds: {}
+      }),
+
       onRelease: () => {},
       rendererError: (msg) => console.warn('[slothy]', msg),
       isDesktop: false,
