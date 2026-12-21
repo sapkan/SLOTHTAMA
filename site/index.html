@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Slothy! is a desktop sloth pet with gentle care, outfits, and a habitat you build. Try the browser preview (limited).">
-  <meta name="theme-color" content="#f7faf5">
+  <meta name="theme-color" content="#ddf2f7">
   <meta name="theme-color" content="#172821" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="Slothy! · A sloth for your desktop">
   <meta property="og:description" content="Make a perch, try on an outfit, and spend a quiet moment with your sloth.">
@@ -20,36 +20,56 @@
   <link rel="stylesheet" href="style.css">
   <script src="site.js" defer></script>
 </head>
-<body>
+<body class="home">
+  <div class="sky" aria-hidden="true"></div>
   <a class="skip" href="#main">Skip to content</a>
   <header class="bar wrap">
     <a class="brand" href="./"><img src="screenshots/portrait.png" alt="" width="38" height="38">Slothy!</a>
-    <nav aria-label="Main navigation"><a href="#meet">Meet your sloth</a><a href="#tour">Desktop tour</a><a href="#download">Download</a></nav>
+    <nav aria-label="Main navigation"><a href="#meet">Meet your sloth</a><a href="#tour">Desktop tour</a><a href="#download">Download <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></a></nav>
   </header>
   <main id="main">
     <section class="hero wrap" aria-labelledby="headline">
       <div>
         <h1 id="headline">A sloth for your desktop</h1>
-        <p class="intro">A quiet desktop companion who crawls along your screen, climbs the edges and hangs upside down while you work.</p>
+        <p class="intro">Slothy! crawls along your windows, climbs the edge of your screen and settles in for a nap while you work.</p>
         <!-- release badge -->
         <div class="actions">
-          <a id="primary-download" class="button primary" href="#download">See downloads</a>
+          <a id="primary-download" class="button primary" href="#download">See desktop downloads</a>
           <a class="text-link" href="#demo">Try the browser preview (limited) <span aria-hidden="true">→</span></a>
         </div>
         <p id="mobile-note" hidden>Slothy! is a desktop app. <button type="button" id="copy-link">Copy page link</button></p>
         <p id="copy-status" role="status"></p>
       </div>
       <figure class="showcase">
+        <svg class="sun" viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r="74" fill="currentColor"/>
+          <path d="M99 13V4M132 19l5-12m21 28 9-10m10 33 11-6m-3 36 12-1m-15 34 12 4M68 20 64 9M40 37l-9-10M22 60l-11-5" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>
+        </svg>
         <!-- hero media -->
-        <figcaption><button id="motion" type="button" hidden>Play clip</button> Branch pose in the limited preview. <a href="#tour">See the desktop app</a></figcaption>
+        <svg class="sprig" viewBox="0 0 190 185" aria-hidden="true">
+          <g fill="#397653"><path d="M113 163Q75 75 177 14q7 108-64 149M95 154Q20 134 25 40q78 42 70 114"/></g>
+          <path fill="#80a451" d="M99 173Q126 100 189 107q-22 65-90 66"/>
+          <path fill="#215545" d="M79 175Q10 184 1 112q63 11 78 63"/>
+          <path d="M96 181Q130 90 159 50m-60 126Q68 97 44 75m61 97q31-31 64-50m-81 58-62-45m114-49 1-23m-12 49 25-19m-77 32-24-13" fill="none" stroke="#c6d78a" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>
+        <figcaption><button id="motion" type="button" hidden>Play clip</button> Hanging out in the browser preview.</figcaption>
       </figure>
     </section>
     <section class="wrap section" id="meet" aria-labelledby="meet-title">
-      <div class="section-lead"><h2 id="meet-title">Meet your sloth</h2><p>Each sloth has its own temperament. It might settle into a nap or stretch a little closer when you pet it. Care is optional, and missed care resolves on its own.</p></div>
+      <div class="section-lead"><h2 id="meet-title">Meet your sloth</h2><p>Some sloths reach for your hand. Others would rather sleep. Get to know yours at your own pace. You can skip a day of care.</p></div>
       <div class="features">
-        <article class="panel"><h3>Spend time together</h3><p>Pet your sloth, offer a sip of water, or brush its coat. A little time together builds your bond.</p></article>
-        <article class="panel"><h3>Try on an outfit</h3><p>Preview knitwear, hats, and other accessories. Collect the free Harbor tee in the Boutique.</p></article>
-        <article class="panel"><h3>Build a perch</h3><p>Place a branch, a cushion, or a warm sun patch. Watch your sloth explore the new spot.</p></article>
+        <article>
+          <svg viewBox="0 0 84 76" aria-hidden="true"><path fill="#bb7142" d="M16 46 45 16l15 16-17 17-9 2c-10 2-15 21-24 14S8 54 16 46Z"/><path fill="#f1bb74" d="M22 29q0-10 21-20t24 8q4 14-16 24T22 29Z"/><path d="m30 29 4-4m8 7 5-5m-7-6 4-4m10 6 4-4M14 57l1-1"/><path fill="#ffd66b" d="m68 37 3 8 8 2-8 3-3 9-3-9-8-3 8-2Z"/></svg>
+          <h3>Brush a shaggy coat</h3><p>Pick up the brush and tap your sloth. Or just offer a sip of water and a little company.</p>
+        </article>
+        <article>
+          <svg viewBox="0 0 84 76" aria-hidden="true"><path fill="#f5a878" d="M11 47Q11 9 45 16q29 5 25 43Z"/><circle cx="50" cy="12" r="9" fill="#ffd66b"/><path d="M26 45q2-19 17-28m0 33q2-21 6-30m10 34q4-20-5-32"/><path fill="#ffda89" d="M9 41q26-2 62 13l-3 13Q33 54 7 55Z"/><path d="m18 48-1 6m13-5-1 6m14-4-1 6m14-3-1 6"/></svg>
+          <h3>Try on a knit</h3><p>Pair a pullover with a beanie or pick up the free Harbor tee in the Boutique.</p>
+        </article>
+        <article>
+          <svg viewBox="0 0 84 76" aria-hidden="true"><path fill="#7fa45f" d="M42 37Q14 38 15 9q26 3 27 28Zm4 0q4-24 27-22-3 23-27 22Z"/><path fill="#cd9261" d="M8 53q17-3 34-11L28 23l21 16 25-7 5 14Q42 53 11 68Z"/><path d="M19 57q17-4 32-12m8-2 7-2M47 39l14-15"/></svg>
+          <h3>Choose a perch</h3><p>Set a branch above a window or put a cushion in a sunny corner. See where your sloth settles.</p>
+        </article>
       </div>
     </section>
     <section class="wrap section" id="tour" aria-labelledby="start-title">
@@ -59,7 +79,7 @@
           <video controls muted playsinline preload="none" poster="screenshots/window.webp" width="800" height="520" aria-label="Desktop tour showing screen edges, a window ledge, the dock, feeding, Stats, Boutique and Build">
             <source src="screenshots/desktop-tour.webm" type="video/webm">
           </video>
-          <figcaption><button id="play-tour" type="button" hidden>Play tour</button> Electron on Linux X11. Cropped clips on a neutral background with a test window.</figcaption>
+          <figcaption><button id="play-tour" type="button" hidden>Play tour</button> Slothy! on Linux X11, filmed over a test window and a plain desktop.</figcaption>
         </figure>
         <ol class="steps">
           <li><strong>Upper-left portrait</strong><p>Hover or tap to open the dock. Your sloth moves over your desktop while you use your other apps.</p></li>
@@ -97,17 +117,18 @@
       <div id="demo-frame"></div>
       <p><a href="demo/">Open the demo on its own</a></p>
     </section>
-    <section class="wrap section" aria-labelledby="privacy-title">
+    <div class="wrap endnotes"><section class="section" aria-labelledby="privacy-title">
       <div class="section-lead"><h2 id="privacy-title">Safe and private</h2><p>Your desktop save stays on your computer. Slothy! has no accounts or payments. Automatic reporting is off by default. If reporting is enabled in a build, you decide whether to include a screenshot or a backup.</p></div>
       <a href="privacy.html">Read the privacy draft</a>
     </section>
-    <section class="wrap section" aria-labelledby="faq-title">
+    <section class="section" aria-labelledby="faq-title">
       <div class="section-lead"><h2 id="faq-title">Questions</h2></div>
       <details><summary>Why does Windows show a SmartScreen warning?</summary><p>Windows can warn about unsigned or unfamiliar installers. Check the release’s signing status and verify the file’s SHA-256 before opening it.</p></details>
       <details><summary>What about macOS Gatekeeper?</summary><p>macOS checks downloaded apps for a trusted signature and notarization. A universal DMG supports Apple silicon and Intel. Check the release notes for its signing status.</p></details>
       <details><summary>How do I run the Linux AppImage?</summary><p>Make it executable and open it. Use an X11 session for window-aware patrol. Wayland can limit overlays and discovery of other windows. On a Wayland session with XWayland, launch with <code>--ozone-platform=x11</code> if needed.</p></details>
       <details><summary>Where is my save and how do I back it up?</summary><p>The desktop app uses the original <code>Sloth Desktop Pet</code> folder under your operating system’s app data directory. Open DNA and choose <strong>Download my sloth</strong> for a full backup, including custom names and items.</p></details>
     </section>
+    </div>
   </main>
   <footer class="wrap footer">
     <div><strong>Slothy!</strong><p>Formerly Slothtama · <!-- footer version --></p></div>
