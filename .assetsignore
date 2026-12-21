@@ -6,7 +6,6 @@ docs
 tools
 packaging
 reporting
-site
 *.test.js
 *.md
 package.json
