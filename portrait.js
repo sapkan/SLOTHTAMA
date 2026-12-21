@@ -57,7 +57,7 @@
     const base = ramp(ctx.createRadialGradient(-6, -9, 3, 0, 0, 36), ['#ebd3ac', '#ae9373', '#6e5843']);
     oval(ctx, 0, 0, 36, 32, base);
     ctx.lineCap = 'round';
-    for (let i = 0; i < 7300; i++) {
+    for (let i = 0; i < (SlothCoat.light ? 3500 : 7300); i++) {
       const a = random() * TAU;
       const radius = Math.sqrt(random());
       const x = Math.cos(a) * radius * 36;
@@ -82,9 +82,10 @@
 
   function undercoat(index) {
     if (!portraits.has(index)) {
-      const tile = new OffscreenCanvas(258, 258);
+      const density = SlothCoat.light ? 2 : 3;
+      const tile = SlothCoat.tile(86 * density, 86 * density);
       const g = tile.getContext('2d');
-      g.setTransform(3, 0, 0, 3, 129, 129);
+      g.setTransform(density, 0, 0, density, 43 * density, 43 * density);
       paintCoat(g, index / 10);
       portraits.set(index, tile);
     }
@@ -121,11 +122,18 @@
       ctx.save();
       ctx.scale(1, open);
       oval(ctx, 0, 0, 3.9, 3.4, '#88613e');
-      oval(ctx, 0, -0.2, 3.55, 3.12, '#251a15');
+      const iris = ramp(ctx.createRadialGradient(0, -1, 1, 0, 0, 3.6), [
+        '#211713',
+        '#57321d',
+        '#a36e3d',
+        '#22140d',
+      ]);
+      oval(ctx, 0, -0.2, 3.55, 3.12, iris);
       ctx.translate(lead * 0.72, 0);
       oval(ctx, 0.12, -0.47, 2.79, 2.76, '#110e0b');
       oval(ctx, -0.8, -1.4, 1.82, 0.73, '#adc7cc50', -0.2);
-      oval(ctx, -1.3, -1.5, 0.74, 0.66, '#fffbee');
+      oval(ctx, -1.3 - lead * 0.39, -1.5, 0.74, 0.66, '#fffbee');
+      oval(ctx, 0.5 - lead * 0.39, -1.75, 0.26, 0.24, '#f6faffca');
       oval(ctx, 1.2, 1.56, 0.67, 0.32, '#cf925e77');
       ctx.restore();
     }
@@ -136,10 +144,21 @@
     ctx.restore();
   }
 
-  function muzzle(ctx, yaw, yawn, chew, lick, sniff) {
-    ctx.save();
-    ctx.translate(project(yaw, 4) + Math.sin(yaw) * 3.3, 5);
-    ctx.scale(0.58 + 0.42 * Math.cos(yaw), 1);
+  // Cache the fine whiskers and pores separately so breathing can still
+  // move the nose independently of the jaw.
+  function detail(paint) {
+    let tile;
+    return ctx => {
+      if (!tile) {
+        tile = SlothCoat.tile(128, 128);
+        const surface = tile.getContext('2d');
+        surface.setTransform(4, 0, 0, 4, 64, 56);
+        paint(surface);
+      }
+      ctx.drawImage(tile, -16, -14, 32, 32);
+    };
+  }
+  const whiskers = detail(ctx => {
     const muzzleLight = ramp(ctx.createRadialGradient(-3, 2, 2, 0, 3, 15), [
       '#dfc69c',
       '#dbbf95c0',
@@ -161,21 +180,9 @@
       oval(ctx, side * 8.8, 7, 2.7, 0.82, '#96684150', -0.36 * side);
       oval(ctx, side * 8.9, 7.3, 1.7, 0.5, '#6948314a', -0.36 * side);
     }
-    const opening = yawn + chew * 0.43 + lick * 0.31;
-    oval(ctx, -1, 11 + opening * 7, 6, 0.88, '#f4d8b449');
-    ctx.fillStyle = ramp(ctx.createLinearGradient(0, 7, 0, 16), ['#432e23', '#38211d', '#795043']);
-    ctx.beginPath();
-    ctx.moveTo(-9.5, 6.7);
-    ctx.bezierCurveTo(-5, 9, 3.9, 9.6, 9.4, 6.6);
-    ctx.bezierCurveTo(5, 10.9 + opening * 9.8, -5, 10.2 + opening * 9.8, -9.5, 6.7);
-    ctx.fill();
-    if (yawn > 0.1) oval(ctx, 0, 10 + yawn * 4, 4.6 * yawn, 1.55 * yawn, '#ab7768');
-    if (lick > 0) {
-      const tongue = ramp(ctx.createLinearGradient(0, 9, 0, 17), ['#925d52', '#cd9085']);
-      oval(ctx, -1 + lick * 2, 9.6 + lick * 3.3, 2.3 * lick, 4.4 * lick, tongue, -0.32);
-    }
-    ctx.translate(sniff * Math.sin(yaw) * 0.7, -sniff * 1.25);
-    ctx.scale(1 + sniff * 0.065, 1 + sniff * 0.035);
+  });
+  const nose = detail(ctx => {
+    const flecks = generator(7130);
     const snout = ramp(ctx.createRadialGradient(0, 1, 3, 0, 1, 10), ['#68443394', '#653d2870', '#653d2800']);
     oval(ctx, 0, 1, 10, 8, snout);
     oval(ctx, 0, 5.2, 0.5, 2.1, '#7f574243');
@@ -198,6 +205,30 @@
       oval(ctx, s * 2.6, 2, 0.68, 0.26, '#0f0b09ba', -s * 0.85);
     }
     oval(ctx, -2, -2.4, 2.1, 0.56, '#c0b2a37d', -0.24);
+    oval(ctx, -3.1, -2.62, 0.82, 0.29, '#f7f2df9e', -0.3);
+  });
+
+  function muzzle(ctx, yaw, yawn, chew, lick, sniff) {
+    ctx.save();
+    ctx.translate(project(yaw, 4) + Math.sin(yaw) * 3.3, 5);
+    ctx.scale(0.58 + 0.42 * Math.cos(yaw), 1);
+    whiskers(ctx);
+    const opening = yawn + chew * 0.43 + lick * 0.31;
+    oval(ctx, -1, 11 + opening * 7, 6, 0.88, '#f4d8b449');
+    ctx.fillStyle = ramp(ctx.createLinearGradient(0, 7, 0, 16), ['#432e23', '#38211d', '#795043']);
+    ctx.beginPath();
+    ctx.moveTo(-9.5, 6.7);
+    ctx.bezierCurveTo(-5, 9, 3.9, 9.6, 9.4, 6.6);
+    ctx.bezierCurveTo(5, 10.9 + opening * 9.8, -5, 10.2 + opening * 9.8, -9.5, 6.7);
+    ctx.fill();
+    if (yawn > 0.1) oval(ctx, 0, 10 + yawn * 4, 4.6 * yawn, 1.55 * yawn, '#ab7768');
+    if (lick > 0) {
+      const tongue = ramp(ctx.createLinearGradient(0, 9, 0, 17), ['#925d52', '#cd9085']);
+      oval(ctx, -1 + lick * 2, 9.6 + lick * 3.3, 2.3 * lick, 4.4 * lick, tongue, -0.32);
+    }
+    ctx.translate(sniff * Math.sin(yaw) * 0.7, -sniff * 1.25);
+    ctx.scale(1 + sniff * 0.065, 1 + sniff * 0.035);
+    nose(ctx);
     ctx.restore();
   }
 
@@ -406,6 +437,14 @@
     const shade = ramp(ctx.createRadialGradient(0, 0, 20, 0, 0, 39), ['#3024186f', '#30241845', '#30241800']);
     oval(ctx, -(d.x * Math.cos(roll) + d.y * Math.sin(roll)) * 7, 3, 38, 35, shade);
     drawCoat(ctx, bearing);
+    const sunX = -0.55 * Math.cos(roll) - 0.835 * Math.sin(roll);
+    const sunY = 0.55 * Math.sin(roll) - 0.835 * Math.cos(roll);
+    const sunlight = ctx.createLinearGradient(-32 * sunX, -32 * sunY, 32 * sunX, 32 * sunY);
+    sunlight.addColorStop(0, '#3d241c59');
+    sunlight.addColorStop(0.45, '#f4daab00');
+    sunlight.addColorStop(0.86, '#ffe2a92e');
+    sunlight.addColorStop(1, '#fff6ce83');
+    oval(ctx, 0, 0, 36, 32, sunlight);
     temple(ctx, -1, twitch);
     temple(ctx, 1, twitch * 0.54);
     ctx.save();

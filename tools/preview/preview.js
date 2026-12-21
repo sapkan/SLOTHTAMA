@@ -50,7 +50,7 @@ function previewUnavailable() {
   function resize() {
     const width = canvas.clientWidth,
       height = canvas.clientHeight;
-    const ratio = Math.min(devicePixelRatio || 1, 2);
+    const ratio = Math.min(devicePixelRatio || 1, SlothCoat.light ? 1.25 : 2);
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     scale = Math.min(width / 300, height / 220);
@@ -73,7 +73,7 @@ function previewUnavailable() {
     }
   }
   function render(now) {
-    if (now - previous < 32) return requestAnimationFrame(render);
+    if (now - previous < (motion.matches || SlothCoat.light ? 32 : 15)) return requestAnimationFrame(render);
     const seconds = Math.min((now - previous) / 1000, 0.12);
     previous = now;
     pose = world.advance(seconds, { save, cursor: point, reducedMotion: motion.matches }) || pose;

@@ -1,6 +1,17 @@
 (() => {
   'use strict';
 
+  const device = globalThis.navigator;
+  const light = (device?.deviceMemory ?? 8) <= 2 || (device?.hardwareConcurrency ?? 8) <= 2;
+
+  function tile(width, height) {
+    if (typeof OffscreenCanvas === 'function') return new OffscreenCanvas(width, height);
+    const surface = document.createElement('canvas');
+    surface.width = width;
+    surface.height = height;
+    return surface;
+  }
+
   // Local x runs along a bone. Each profile gives [x, centre, radius]
   // through its cross sections, including the rounded ends of the joint.
   const coats = {
@@ -158,7 +169,7 @@
 
     // A lock has one direction and several differently coloured guard hairs.
     // Reverse growth on a sloth's abdomen carries rain toward its back.
-    for (let i = 0; i < coat.locks; i++) {
+    for (let i = 0; i < coat.locks * (light ? 0.56 : 1); i++) {
       const x = start + random() * span;
       const { centre, radius } = section(coat.profile, x);
       const v = random() * 2 - 1;
@@ -166,7 +177,7 @@
       const u = x / coat.length;
       const depth = Math.sqrt(1 - v * v) * Math.min(1, radius / coat.radius);
       const ripple = Math.sin(u * 24 + v * 4) + Math.sin(u * 57 + v * 7);
-      const warmth = (random() - 0.5) * 15 + (neck ? 6 : 0);
+      const warmth = (random() - 0.5) * 17 + (neck ? 9 : 2) + ripple * 3;
       let tone = 96 + 44 * depth + ripple * 5 + (random() - 0.5) * 34;
       let dx = 1,
         dy = 0.33 * v;
@@ -205,7 +216,10 @@
           rootX + flowX * reach - flowY * tipDrift,
           rootY + flowY * reach + flowX * tipDrift
         );
-        const value = j === 0 ? -36 : j === 6 ? 42 : (random() - 0.48) * 68;
+        // Clumped, uneven highlights follow the fibre direction. Keep the
+        // random sequence fixed so the sheen never sparkles between frames.
+        const glint = 22 * Math.max(0, Math.cos(angle * 2 + ripple * 0.4));
+        const value = j === 0 ? -44 : j === 6 ? 34 + glint : (random() - 0.48) * 72;
         ctx.strokeStyle = furColour(tone + value, warmth);
         ctx.lineWidth = j === 0 ? 1.8 : 0.29 + random() * 0.55;
         ctx.globalAlpha = j === 0 ? 0.38 : 0.76;
@@ -223,9 +237,10 @@
       y = -coat.radius - 28;
     const width = coat.profile.at(-1)[0] - x + 25,
       height = -2 * y;
-    const canvas = new OffscreenCanvas(width * 2, height * 2);
+    const density = light ? 1 : 2;
+    const canvas = tile(width * density, height * density);
     const ctx = canvas.getContext('2d');
-    ctx.scale(2, 2);
+    ctx.scale(density, density);
     ctx.translate(-x, -y);
     undercoat(ctx, coat);
     paintLocks(ctx, coat);
@@ -242,12 +257,8 @@
     ctx.translate(a.x, a.y);
     ctx.rotate(Math.atan2(dy, dx));
     ctx.scale(length / coat.length, thickness);
-    if (typeof OffscreenCanvas === 'function') {
-      const { canvas, x, y, width, height } = texture(coat);
-      ctx.drawImage(canvas, x, y, width, height);
-    } else {
-      undercoat(ctx, coat);
-    }
+    const { canvas, x, y, width, height } = texture(coat);
+    ctx.drawImage(canvas, x, y, width, height);
 
     // Project the same upper-left light onto the rotating local axes.
     const { d, n } = options;
@@ -258,22 +269,31 @@
     const offset = along * coat.length * 0.12;
     const cx = coat.length * 0.5;
     const shade = ctx.createLinearGradient(cx - offset, -coat.radius, cx + offset, coat.radius);
-    const shadow = far ? 0.49 : 0.24;
-    const glow = far ? 0.02 : 0.19;
+    const shadow = far ? 0.55 : 0.32;
+    const glow = far ? 0.045 : 0.23;
     shade.addColorStop(0, `rgba(47,32,21,${shadow + 0.13 * cross})`);
     shade.addColorStop(0.25 + 0.12 * cross, far ? '#3928184a' : '#40291b0b');
     shade.addColorStop(0.5 + 0.24 * cross, `rgba(255,236,195,${glow})`);
     shade.addColorStop(0.75 + 0.12 * cross, far ? '#3928184a' : '#40291b0b');
     shade.addColorStop(1, `rgba(47,32,21,${shadow - 0.13 * cross})`);
+    // Backlit fibres catch warm light on the sunward edge and cooler
+    // reflected sky on the other, even as the rig rotates around a corner.
+    const rim = ctx.createLinearGradient(0, -coat.radius, 0, coat.radius);
+    rim.addColorStop(0, `rgba(255,223,162,${0.12 + Math.max(0, -cross) * 0.48})`);
+    rim.addColorStop(0.21, '#f3cc8400');
+    rim.addColorStop(0.78, '#b6cdcd00');
+    rim.addColorStop(1, `rgba(255,232,182,${0.11 + Math.max(0, cross) * 0.46})`);
     outline(ctx, coat.profile);
     ctx.fillStyle = shade;
+    ctx.fill();
+    ctx.fillStyle = rim;
     ctx.fill();
     ctx.restore();
   }
 
   // These locks share the texture's dorsal contour. Only their ends
   // bend, so there is no shearing or sliding at the roots.
-  function guardHairs(ctx, rear, front, thickness, lag) {
+  function guardHairs(ctx, rear, front, thickness, lag, time, motion) {
     const dx = front.x - rear.x,
       dy = front.y - rear.y;
     ctx.save();
@@ -288,7 +308,8 @@
       const { centre, radius } = section(coats.torso.profile, x);
       const y = centre + radius - 6;
       const length = 9 + 3 * Math.sin(i * 4.2);
-      const sweep = -length * 0.54 + drift + 2.4 * Math.cos(i * 0.89);
+      const breeze = motion ? Math.sin(time * 1.57 - i * 0.31) + 0.5 * Math.sin(time * 2.1 + i * 0.4) : 0;
+      const sweep = -length * 0.54 + drift + 2.4 * Math.cos(i * 0.89) + breeze;
       for (let j = 0; j < 6; j++) {
         ctx.strokeStyle = colors[(i + j) % 4];
         ctx.lineWidth = j === 0 ? 1.38 : 0.63;
@@ -319,7 +340,16 @@
     const front = { x: chest.position.x + padding, y: chest.position.y + frontal * 7 };
     const thickness = 1 + expansion + (curl || 0) * 0.08;
     segment(ctx, coats.torso, rear, front, options, false, thickness);
-    guardHairs(ctx, rear, front, thickness, rig.view.furLag ?? 0);
+    if (!light)
+      guardHairs(
+        ctx,
+        rear,
+        front,
+        thickness,
+        options.reducedMotion ? 0 : (rig.view.furLag ?? 0),
+        options.time ?? 0,
+        !options.reducedMotion && curl < 0.9
+      );
     segment(ctx, coats.nape, chest.position, head.position, options, false);
   }
 
@@ -330,6 +360,16 @@
     ctx.save();
     ctx.translate(contact.x, contact.y);
     ctx.transform(normal.y, -normal.x, normal.x, normal.y, 0, 0);
+    if (limb.planted && limb.contact) {
+      ctx.save();
+      ctx.scale(1, 0.33);
+      const occlusion = ctx.createRadialGradient(0, -2, 1, 0, -2, 17);
+      occlusion.addColorStop(0, '#29190eb3');
+      occlusion.addColorStop(1, '#3c240e00');
+      ctx.fillStyle = occlusion;
+      ctx.fillRect(-17, -19, 34, 34);
+      ctx.restore();
+    }
     ctx.lineCap = 'round';
     // The middle hook passes through the exact IK contact. The turned-in
     // tips and rounded ends leave the claws wrapped around the support.
@@ -400,7 +440,7 @@
     ctx.save();
     ctx.translate(wrist.x, wrist.y);
     ctx.rotate(limb.handAngle);
-    for (let i = 0; i < 53; i++) {
+    for (let i = 0; i < (light ? 16 : 53); i++) {
       const y = ((i * 7.29) % 15) - 7.5;
       const x = 3.7 * Math.cos(y * 0.19) + 1.25 * Math.sin(i * 8);
       ctx.strokeStyle = ['#977c64a1', '#594534ad', '#c8ae8d85'][i % 3];
@@ -413,5 +453,5 @@
     ctx.restore();
   }
 
-  globalThis.SlothCoat = { drawLimb, drawBody };
+  globalThis.SlothCoat = { drawLimb, drawBody, tile, light };
 })();
