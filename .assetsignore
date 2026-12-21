@@ -13,7 +13,12 @@ package-lock.json
 electron-builder.yml
 biome.json
 release-public.json
-tray.png
-tray@2x.png
+preload.js
+main.js
+save.js
+identity.js
+economy.js
+stats.js
 wrangler.jsonc
 .assetsignore
+worker.js
