@@ -74,7 +74,9 @@
   video.addEventListener('pause', () => {
     toggle.textContent = 'Play clip';
   });
+  let optedOut = false;
   toggle.onclick = () => {
+    optedOut = !video.paused;
     if (video.paused)
       video.play().catch(() => {
         toggle.textContent = 'Retry clip';
@@ -82,11 +84,18 @@
     else video.pause();
   };
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let visible = false;
   function updateMotion() {
-    if (motion.matches) video.pause();
-    else if (!navigator.connection?.saveData) video.play().catch(() => {});
+    if (!visible || document.hidden || motion.matches) video.pause();
+    else if (!optedOut && !navigator.connection?.saveData) video.play().catch(() => {});
   }
   motion.addEventListener('change', updateMotion);
-  if ('requestIdleCallback' in window) requestIdleCallback(updateMotion, { timeout: 2000 });
-  else window.addEventListener('load', updateMotion, { once: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) tour?.pause();
+    updateMotion();
+  });
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    updateMotion();
+  }).observe(video);
 })();

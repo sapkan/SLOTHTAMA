@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { validate, latest, platforms, repo } = require('./site-downloads.cjs');
+const { validate, latest, platforms, releases } = require('./site-downloads.cjs');
 const project = path.resolve(__dirname, '..');
 const source = path.join(project, 'site');
 const target = path.resolve(process.argv[2] || path.join(project, 'build', 'site'));
@@ -52,7 +52,7 @@ async function run() {
   for (const name of ['screenshots', 'site.js', 'style.css'])
     fs.cpSync(path.join(source, name), path.join(target, name), { recursive: true });
   fs.copyFileSync(path.join(project, 'tray@2x.png'), path.join(target, 'favicon.png'));
-  fs.copyFileSync(path.join(project, 'packaging/icon.png'), path.join(target, 'apple-touch-icon.png'));
+  fs.copyFileSync(path.join(source, 'apple-touch-icon.png'), path.join(target, 'apple-touch-icon.png'));
   const relativeMeta =
     '<meta property="og:image" content="screenshots/slothy-social.jpg"><meta name="twitter:image" content="screenshots/slothy-social.jpg">';
   const absoluteMeta = canon
@@ -60,17 +60,23 @@ async function run() {
 <meta property="og:image" content="${html(new URL('screenshots/slothy-social.jpg', canon))}"><meta name="twitter:image" content="${html(new URL('screenshots/slothy-social.jpg', canon))}">`
     : relativeMeta;
   const beta = manifest.status === 'unsigned-beta';
+  const published = Object.values(manifest.downloads).some(Boolean);
   const status = beta
     ? 'Unsigned beta for testing. Windows SmartScreen or macOS Gatekeeper may block the installer. Check the SHA-256 and read the release notes before installing.'
     : manifest.status === 'unavailable'
       ? 'Release information is unavailable. Check GitHub Releases below.'
-      : Object.values(manifest.downloads).some(Boolean)
+      : published
         ? 'Choose the installer for your desktop.'
         : 'Desktop downloads are coming soon. The browser demo is available now.';
   const index = fs
     .readFileSync(path.join(source, 'index.html'), 'utf8')
     .replace('<!-- canonical metadata -->', absoluteMeta)
-    .replaceAll('<!-- repository URL -->', 'https://github.com/' + repo)
+    .replace(
+      '<!-- releases link -->',
+      published || manifest.status === 'unavailable'
+        ? `<p><a href="${html(releases)}">Browse GitHub Releases</a></p>`
+        : ''
+    )
     .replace(
       '        <!-- release badge -->',
       beta ? '        <span class="beta">Unsigned beta · ' + html(manifest.version) + '</span>' : ''

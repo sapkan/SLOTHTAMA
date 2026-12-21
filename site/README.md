@@ -14,7 +14,7 @@ node tools/site-downloads.cjs --latest
 SLOTHY_SITE_URL=https://example.com/ node tools/build-site.cjs build/site --latest
 ```
 
-Set `SLOTHY_SITE_URL` to the approved HTTPS destination with its trailing slash. It supplies canonical, sitemap and social URLs. The optional last build argument can also be a manifest path. For each enabled platform, provide the GitHub asset `url`, exact `name`, `bytes`, `sha256` and release `date`. Use a Slothy x64 Windows installer, a universal macOS DMG, or an x64 Linux AppImage. Missing or incompatible assets stay disabled. GitHub API errors show a message and the Releases link.
+Set `SLOTHY_SITE_URL` to the approved HTTPS destination with its trailing slash. It supplies canonical, sitemap and social URLs. The optional last build argument can also be a manifest path. For each enabled platform, provide the GitHub asset `url`, exact `name`, `bytes`, `sha256` and release `date`. Use a Slothy x64 Windows installer, a universal macOS DMG, or an x64 Linux AppImage. Missing or incompatible assets stay disabled. A pending build omits links to inaccessible releases and offers local help. GitHub API errors show a message and the Releases link.
 
 ## Style and media
 

@@ -4,7 +4,7 @@
 
 ## Your sloth and the browser demo
 
-The desktop app stores your sloth's identity, settings, inventory, notes, care history and recovery files in the app's data folder on your computer. It uses local files for saves and backups. It offers no account, cloud sync or payments. Virtual coins have no cash value. The browser demo uses a separate temporary pet state.
+The desktop app stores your sloth's identity, settings, inventory, notes, care history and recovery files in the app's data folder on your computer. It uses local files for saves and backups. It offers no account, cloud sync or payments. Virtual coins have no cash value. The browser demo uses a separate temporary pet state. It uses local browser storage to remember your sound preference and whether to play a first-visit or returning greeting.
 
 The desktop app can read display dimensions and, on supported desktop sessions, window bounds used for sloth movement. That observation happens locally. Optional diagnostics include display setup and a coarse save integrity result. They exclude the list of open windows and the contents of your save.
 

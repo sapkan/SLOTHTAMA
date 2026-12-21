@@ -77,7 +77,7 @@ function previewUnavailable() {
     dozing = false,
     hovering = false;
   function schedule() {
-    if (!document.hidden) frame = requestAnimationFrame(render);
+    if (!document.hidden) frame = requestAnimationFrame(drawFrame);
   }
   function present() {
     unattended = 0;
@@ -93,6 +93,16 @@ function previewUnavailable() {
     previous = performance.now();
     schedule();
   });
+  function drawFrame(now) {
+    try {
+      render(now);
+    } catch (error) {
+      // The retained poster also covers failures after a successful first paint.
+      $('preview-loading').hidden = false;
+      previewUnavailable();
+      console.error('Slothy preview could not draw the scene', error);
+    }
+  }
   function render(now) {
     if (now - previous < (motion.matches || SlothCoat.light ? 32 : 15)) return schedule();
     const seconds = Math.min((now - previous) / 1000, 0.12);
@@ -143,9 +153,9 @@ function previewUnavailable() {
       wellness,
       feedback,
     });
-    if ($('preview-loading')) {
+    if (!$('preview-loading').hidden) {
       clearTimeout(previewTimeout);
-      $('preview-loading').remove();
+      $('preview-loading').hidden = true;
     }
     schedule();
   }
@@ -167,7 +177,7 @@ function previewUnavailable() {
   }
   const buttons = {};
   let shared = false;
-  const intro = 'Try a tool, then tap your sloth. Each tool previews a different care moment.';
+  const intro = 'Pick a tool and tap your sloth, or tap with an empty hand for a slow dance.';
   function kit() {
     for (const [id, button] of Object.entries(buttons)) {
       button.setAttribute('aria-pressed', String(selected === id));
@@ -295,6 +305,7 @@ function previewUnavailable() {
       };
       $('rack').append(button);
     }
+    if (!$('rack').childElementCount) $('rack').textContent = 'No items in this category yet.';
   }
   for (const [id, label] of Object.entries({
     outfit: 'Outfits',
@@ -311,6 +322,7 @@ function previewUnavailable() {
     const button = document.createElement('button');
     button.style.backgroundColor = color.value;
     button.title = color.name;
+    button.setAttribute('aria-pressed', String(color.name === dye));
     button.setAttribute('aria-label', color.name);
     button.onclick = () => {
       dye = color.name;
@@ -318,7 +330,7 @@ function previewUnavailable() {
         equips.outfit = 'moss-knit';
         rack();
       }
-      for (const b of $('dyes').children) b.textContent = b === button ? '✓' : '';
+      for (const b of $('dyes').children) b.setAttribute('aria-pressed', String(b === button));
     };
     $('dyes').append(button);
   }
@@ -345,7 +357,6 @@ function previewUnavailable() {
   });
   wellness = normalize();
   save.wellness = wellness;
-  $('dyes').firstElementChild.textContent = '✓';
   volume();
   choose(null);
   rack();

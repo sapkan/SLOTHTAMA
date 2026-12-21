@@ -138,6 +138,8 @@ async function run() {
       await page.goto(base + '/pending/');
       assert.equal(await page.title(), 'Slothy! · A sloth for your desktop');
       assert.equal(await page.locator('.platforms button:disabled').count(), 3);
+      assert.equal(await page.locator('a[href^="https://github.com/"]').count(), 0);
+      assert.equal(await page.locator('a[href="#faq-title"]').count(), 1);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       assert.equal(
         await page

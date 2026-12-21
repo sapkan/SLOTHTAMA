@@ -574,7 +574,7 @@
   };
   audioState();
   function burst() {
-    if (ui.classList.contains('reduced') || panel.inert) return;
+    if (ui.classList.contains('reduced') || panel.inert || panel.querySelector('.fleck')) return;
     for (let i = 0; i < 7; i++) {
       const fleck = document.createElement('span');
       fleck.className = 'fleck';
@@ -589,7 +589,7 @@
             transform: 'translate(' + (i - 3) * 26 + 'px,' + (-38 - Math.random() * 50) + 'px) rotate(45deg)',
           },
         ],
-        { duration: 1150, easing: 'ease-out' }
+        { duration: 3200, easing: 'ease-in-out' }
       );
       flight.onfinish = () => fleck.remove();
     }

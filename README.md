@@ -4,7 +4,7 @@ Formerly Slothtama.
 
 A plain JavaScript Electron app with one transparent canvas overlay per display. The sloth lives on the primary display by default. It crawls the floor, climbs the walls and hangs upside down from the ceiling of that display's work area.
 
-Visit the [Slothy! website](https://sapkan.github.io/SLOTHTAMA/) for desktop downloads and the [limited browser preview](https://sapkan.github.io/SLOTHTAMA/demo/). The preview uses a temporary pet. The desktop app stores your pet locally.
+For the landing page and limited demo, follow the [local site instructions](site/README.md). A private repository can restrict access to Pages and Releases. The preview uses a temporary pet. The desktop app stores your pet locally.
 
 See the [beta changes](CHANGELOG.md), [verification report](docs/BETA-VERIFICATION.md) and [QA steps](QA.md).
 
@@ -22,7 +22,7 @@ The native helper prepares optional window discovery on Windows x64. The first r
 
 ## Try the controls
 
-Hover over the little portrait at the upper left or tap it to open the dock. Use the speaker to mute all UI taps and whistles. Pin keeps the dock open. The **•••** menu includes Notes, Stats, Items, Build and Settings. The 140 px reveal radius scales with the display. The default hide radius is 190 px, with 100 ms dwell, 900 ms grace and a 200 ms fade. Touch times out after eight seconds. Settings includes reduced motion, pinned and always-visible controls.
+Hover over the little portrait at the upper left or tap it to open the dock. Sound starts off. Use the speaker to turn on UI taps and quiet snores. Baby whistles also require the setting in Stats. Pin keeps the dock open. The **•••** menu includes Notes, Stats, Items, Build and Settings. The 140 px reveal radius scales with the display. The default hide radius is 190 px, with 100 ms dwell, 900 ms grace and a 200 ms fade. Touch times out after eight seconds. Settings includes reduced motion, pinned and always-visible controls.
 
 - **Care** lets you pet, feed, brush or tuck in your sloth. Tap the sloth directly or use the close-up. The first shared action each UTC day earns one bond and 15 coins. Feeding costs five coins and leaves the coat clean. Petting alone can unlock every dye. Open **Time together** for age and coin progress. No streak is required.
 - **Groom** clears a leaf or a muddy spot in one tap. For hands-on care, select the brush or washcloth and touch the coat. You can brush for comfort even when clean. Offer water or medicine when available. Press **Escape** to put a tool away.
@@ -35,7 +35,7 @@ Hover over the little portrait at the upper left or tap it to open the dock. Use
 The sloth is an illustrated Canvas 2D rig with a small pale face, dark eye stripes, long forelimbs, shaded fur and three hooked claws per foot. It crawls with its belly low, turns through a front-facing pose and moves one limb at a time. During rests it looks around, blinks, yawns, scratches, stretches or curls up to sleep. Pet it to wake it. Reduced motion limits decorative idles and reactions.
 
 
-- Drag the sloth near an oak branch to let it grip the branch. Drag it near a wall or the ceiling and release to grab the edge. An open-air release settles on the floor. When hanging, the sloth can stretch or scratch during a pause.
+- Drag the sloth near an oak branch to let it grip the branch. Drag it near a wall or the ceiling and release to grab the edge. An open-air release settles on the floor. When hanging, the sloth can stretch or scratch during a pause. Tap for a slow dance, tap twice for a victory wiggle or touch a reaching paw for a high-five. Sleep and reduced motion take precedence.
 - Pick a monitor under **Sloth lives on:**. Move or resize a display to check that overlays and placements adapt. Click through an empty region of the overlay. X11 uses native rectangular input regions, so the transparent pixels immediately around artwork may still receive your click. Chromium's X11 overlay uses one clipped overscan column to preserve all drawable edges.
 
 Each planted paw stays anchored to its surface while the body shifts or another limb reaches. Use **Debug: surfaces** in the tray to see the contacts, skeleton and joint angles.
@@ -55,7 +55,7 @@ Press **D** with the overlay focused or choose **Debug: surfaces** in the tray. 
 ### Tuning
 
 - In `config.js`, `BODY_LENGTH` is 105 CSS pixels for a roughly 60 cm adult reference. `TREE_BLPS` and `GROUND_BLPS` are .028 and .016 body lengths per second, with .042 and .025 hard caps. These are movement targets. Stops, forelimb-only ground pulls and temperament reduce the average.
-- `STEP_SECONDS` is 3.8 including `SETTLE_SECONDS` of .8. Four sequential limb transfers take 15.2 seconds. `PIVOT_SECONDS` is 8 and `REVERSE_SECONDS` is 15.2. `PHYSICS_STEP` is 1/120 seconds with interpolated rendering at 30 fps.
+- `STEP_SECONDS` is 3.8 including `SETTLE_SECONDS` of .8. Four sequential limb transfers take 15.2 seconds. `PIVOT_SECONDS` is 8 and `REVERSE_SECONDS` is 15.2. `PHYSICS_STEP` is 1/120 seconds with interpolated rendering. The desktop aims for 60 fps when drawing is cheap, 30 fps under load or with reduced motion, and slower updates during sleep.
 - `TIME_SCALE` is 120, giving a 12-minute day. Behavior timings, attention reaches and the slow hunger and coin clocks use real seconds. See `behavior.js` for the temperament presets, gesture durations and utility scores.
 - Run `npm test` to check seeded motion, individual grips and frame-rate independence, plus 10,000 simulated hours per temperament.
 
@@ -86,7 +86,7 @@ debug window still work. Wayland does not expose other apps' windows.
 
 ## Browser preview
 
-Build with `node tools/build-preview.js` and serve `build/preview` with any local static web server. Use **Branch**, **Ground** and **Pick up** to compare poses. Focus the sloth and press **Enter** or **Space** to pet it or use the selected tool. Care and wardrobe changes use a temporary profile.
+Build with `node tools/build-preview.js` and serve `build/preview` with any local static web server. Use **Branch**, **Ground** and **Pick up** to compare poses. Focus the sloth and press **Enter** or **Space** to pet it or use the selected tool. Care and wardrobe changes use a temporary profile. The browser remembers the sound toggle and whether it has greeted you. Switch tabs to pause the simulation. Tune movement durations and weights in the `moves` table in `behavior.js`.
 
 ## Distribution and beta builds
 

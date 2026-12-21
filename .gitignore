@@ -5,3 +5,18 @@ sloth.blend1
 __pycache__/
 
 dist/
+
+# Local settings, authentication and signing material
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.mobileprovision
+*.keystore
+.npmrc
+npm-debug.log*
+.DS_Store

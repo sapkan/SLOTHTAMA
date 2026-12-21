@@ -61,17 +61,21 @@ app
     await run(`window.frameSamples=[];
   const canvas=document.querySelector("body > canvas");
   const original=CanvasRenderingContext2D.prototype.clearRect;
+  window.stopSampling=()=>{CanvasRenderingContext2D.prototype.clearRect=original;return frameSamples};
   CanvasRenderingContext2D.prototype.clearRect=function(...args) {
-    if(this.canvas===canvas && frameSamples.length<180) frameSamples.push(performance.now());
+    if(this.canvas===canvas && performance.now() - (frameSamples.at(-1) ?? -Infinity)>4) frameSamples.push(performance.now());
     return original.apply(this,args);
   }; void 0;`);
+    // Cold fur caches can take longer than the sample window on software graphics.
+    await until(() => run('frameSamples.length >= 2'), 30000);
     await delay(4200);
-    const samples = await run('frameSamples');
+    const samples = await run('stopSampling()');
     const gaps = samples
       .slice(1)
       .map((t, i) => t - samples[i])
       .filter(t => t > 4)
       .sort((a, b) => a - b);
+    assert.ok(gaps.length, 'Expected distinct painted frames');
     console.log(
       'frames',
       gaps.length + 1,

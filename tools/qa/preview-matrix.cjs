@@ -9,12 +9,15 @@ async function check() {
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     const errors = [];
+    page.setDefaultTimeout(60000);
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => {
       if (message.type() === 'error') errors.push(message.text());
     });
     await page.goto(process.env.PREVIEW_URL || 'http://127.0.0.1:3000/');
     await page.getByRole('button', { name: /Brush A stray leaf/ }).waitFor();
+    assert.equal(await page.evaluate(() => SlothAudio.muted), true);
+    await page.locator('#preview-loading').waitFor({ state: 'hidden' });
     const tapSloth = async () => {
       // Find an opaque part of the torso below the branch. Its exact
       // position varies with the viewport, startup timing and gait.
@@ -91,6 +94,10 @@ async function check() {
       await wear('Dockside beanie');
       await wear('Straw boater');
     };
+    assert.equal(
+      await page.getByRole('button', { name: 'Rose', exact: true }).getAttribute('aria-pressed'),
+      'true'
+    );
     await tap('Original');
     await tryCollection();
     await page.getByRole('button', { name: 'Ground', exact: true }).click();
@@ -102,8 +109,10 @@ async function check() {
     await tryCollection();
     await page.getByRole('button', { name: 'Care', exact: true }).click();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    await page.setViewportSize({ width: 320, height: 680 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
     assert.deepEqual(errors, []);
-    console.log(engine + ' preview passed at 1280 and 390 CSS pixels.');
+    console.log(engine + ' preview passed at 1280, 390 and 320 CSS pixels.');
   } finally {
     await browser.close();
   }

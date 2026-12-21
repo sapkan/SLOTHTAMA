@@ -1,5 +1,12 @@
 # Slothy! changelog
 
+## Unreleased
+
+- Light follows each limb, with soft shadows at planted claws, finer facial detail and a lighter coat on lower-powered devices.
+- Taps, double taps and reaching paws get different slow reactions. Sound starts muted. A hidden preview pauses its animation.
+- The desktop tour has a new illustrated layout. The browser preview has clearer touch controls and a fallback still if drawing stops.
+- The desktop smoke test waits for painted frames before measuring timing.
+
 ## 1.0.0-beta.1
 
 An unsigned desktop test build. Stable promotion, code signing, notarization and legal approval remain separate owner decisions.
