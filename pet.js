@@ -98,7 +98,10 @@
       if (first) world = SlothPhysics.createWorld({ area, display, save: getSave(), stepItems, onWhistle });
       else world.setArea(area, display);
       refreshSurfaces();
-      if (first) world.restore(restoreCheckpoint, obstacles);
+      if (first) {
+        world.restore(restoreCheckpoint, obstacles);
+        SlothBehavior.greet(world, 'slothy-greeted');
+      }
       resizeCanvas();
       previous = performance.now();
       frameTimer = setTimeout(frame, 0);

@@ -530,7 +530,119 @@
     }
     return { step, signal, snapshot, checkpoint, restore };
   }
-  const api = { createBehavior, presets, defaultSettings, weatherOptions, duration };
+  // Seconds and relative weights. Amplitudes are in rig pixels or radians.
+  // Keep these accents independent of the feeding, travel and sleep clocks.
+  const moves = {
+    tilt: { seconds: 4, weight: 4, cooldown: 12, tilt: 0.18 },
+    grin: { seconds: 3, weight: 3, cooldown: 16, smile: 1 },
+    viewer: { seconds: 5, weight: 2, cooldown: 24, face: 1, smile: 0.6 },
+    glance: { seconds: 4, weight: 3, cooldown: 14, look: -0.95 },
+    flick: { seconds: 3.6, weight: 3, cooldown: 10, flick: 1, cycles: 2 },
+    flex: { seconds: 4.2, weight: 2, cooldown: 13, flex: 1, cycles: 2 },
+    hello: { seconds: 9, gesture: 'wave', smile: 1, face: 1, tilt: 0.13 },
+    welcome: { seconds: 8, smile: 1, face: 1, bob: 5, cycles: 2 },
+    surprise: { seconds: 4, bob: 5, tilt: -0.14, face: 1 },
+    sway: { seconds: 12, dance: 3, cycles: 1.5, sway: 14, tilt: 0.16, smile: 0.7 },
+    shimmy: { seconds: 11, dance: 2, cycles: 2.5, sway: 8, bob: 3, tilt: -0.1, smile: 0.8 },
+    wave: { seconds: 11, dance: 2, cycles: 2, gesture: 'wave', sway: 7, tilt: 0.12, smile: 0.8 },
+    nod: { seconds: 9, dance: 2, cycles: 2, bob: 6, face: 1, smile: 1 },
+    victory: { seconds: 9, cycles: 2, sway: 10, bob: 5, tilt: 0.21, smile: 1 },
+    highFive: { seconds: 7, gesture: 'reach', smile: 1, tilt: 0.1 },
+  };
+
+  function createExpression(random = Math.random) {
+    let now = 0,
+      start = 0,
+      name,
+      lastIdle,
+      lastDance,
+      lastTap = -Infinity;
+    let nextIdle = 3 + random() * 5,
+      nextDance = 45 + random() * 15,
+      nextReaction = 0;
+    const ready = new Map();
+    function pick(group, last) {
+      const choices = Object.keys(moves).filter(
+        key => key !== last && moves[key][group] && now >= (ready.get(key) || 0)
+      );
+      let roll = random() * choices.reduce((sum, key) => sum + moves[key][group], 0);
+      for (const key of choices) {
+        roll -= moves[key][group];
+        if (roll <= 0) return key;
+      }
+    }
+    function begin(key) {
+      if (!key) return;
+      name = key;
+      start = now;
+      const move = moves[key];
+      nextIdle = now + move.seconds + 2 + random() * 6;
+      if (move.cooldown) {
+        ready.set(key, now + move.cooldown);
+        lastIdle = key;
+      }
+      if (move.dance || key === 'victory') {
+        lastDance = key;
+        nextDance = now + 45 + random() * 15;
+      }
+    }
+    function signal(type) {
+      if (type === 'pet' || type === 'hand') {
+        const twice = now - lastTap < 0.48 && name !== 'victory';
+        begin(twice ? 'victory' : type === 'hand' ? 'highFive' : pick('dance', lastDance));
+        lastTap = now;
+      } else if (type === 'hello' || type === 'welcome') begin(type);
+      else if ((type === 'approach' || type === 'scroll') && !name && now >= nextReaction) {
+        begin(type === 'scroll' ? 'surprise' : 'tilt');
+        nextReaction = now + 8;
+      }
+    }
+    function step(dt, { hanging, quiet, reducedMotion } = {}) {
+      now += dt;
+      if (quiet || reducedMotion) {
+        name = undefined;
+        return;
+      }
+      if (name && now - start >= moves[name].seconds) name = undefined;
+      if (!name && hanging && now >= nextDance) begin(pick('dance', lastDance));
+      if (!name && now >= nextIdle) begin(pick('weight', lastIdle));
+      if (!name) return;
+      const move = moves[name];
+      const t = (now - start) / move.seconds;
+      const pulse = Math.sin(Math.PI * t) ** 2;
+      // Wind back before the beat, then let the head trail the body.
+      const beat = 2 * Math.PI * (move.cycles || 1) * (t - 0.095);
+      const wave = pulse * Math.sin(beat);
+      const trail = move.cycles ? pulse * Math.sin(beat - 0.58) : pulse;
+      return {
+        name,
+        progress: t,
+        gesture: move.gesture,
+        sway: wave * (move.sway || 0),
+        bob: trail * (move.bob || 0),
+        tilt: trail * (move.tilt || 0),
+        smile: pulse * (move.smile || 0),
+        face: pulse * (move.face || 0),
+        look: pulse * (move.look || 0),
+        flick: wave * (move.flick || 0),
+        flex: wave * (move.flex || 0),
+      };
+    }
+    return { step, signal };
+  }
+
+  function greet(world, key) {
+    let returning = false;
+    try {
+      returning = localStorage.getItem(key) === '1';
+      localStorage.setItem(key, '1');
+    } catch {
+      // Storage can be disabled in an embedded preview.
+    }
+    world.signal(returning ? 'welcome' : 'hello');
+  }
+
+  const api = { createExpression, greet, createBehavior, presets, defaultSettings, weatherOptions, duration };
   if (typeof module === 'object') module.exports = api;
   else globalThis.SlothBehavior = api;
 })();

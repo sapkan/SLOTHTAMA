@@ -111,7 +111,9 @@
     let pitch = 0;
     let pitchVelocity = 0;
     let impact = 0;
-    let breath = 0;
+    let breath = 0,
+      accent,
+      eyeY = 0;
     let curl = 0;
     let yawn = 0;
     let activity = 'crawl';
@@ -314,6 +316,7 @@
       const { targets, depth, sway, gaze, landed, reducedMotion } = pose;
       clock += dt;
       activity = pose.activity;
+      accent = pose.intent?.accent;
       progress = pose.progress || 0;
       const traits = pose.intent?.traits;
       const quirks = pose.intent?.quirks;
@@ -350,7 +353,7 @@
       if (landed) impact = 1;
       impact *= Math.exp(-dt * 5);
       breathing += dt * mix(1.08, 0.57, curl);
-      breath = reducedMotion ? 0 : Math.sin(breathing) * (1 - 0.67 * curl);
+      breath = reducedMotion ? 0 : Math.sin(breathing) * (1 - 0.67 * curl) - (accent?.bob || 0) * 0.14;
       updateSpine(dt, depth, sway, reducedMotion);
       solveLimbs(dt);
       const head = spine[5].position;
@@ -366,11 +369,15 @@
       const attention = looking ? 0.76 + 0.24 * curious : 0.12;
       const focus = activity === 'shy' ? -0.65 : mix(glance, look, gaze && !reducedMotion ? attention : 0);
       const desiredYaw = clamp(
-        (focus + idleTurn + wiggle * nervous * 0.72) * (1 - curl),
+        (focus + idleTurn + wiggle * nervous * 0.72 + (accent?.look || 0)) *
+          (1 - curl) *
+          (1 - (accent?.face || 0)),
         -135 * RAD,
         135 * RAD
       );
-      eyeLead += clamp(desiredYaw - yaw - eyeLead, -dt * 3, dt * 3);
+      const tracking = gaze && !reducedMotion ? (1 - curl) * (1 - (accent?.face || 0)) : 0;
+      eyeY += clamp(-pitchGoal * tracking - eyeY, -dt * 3, dt * 3);
+      eyeLead += clamp(desiredYaw - yaw + tracking * (look - yaw) * 0.55 - eyeLead, -dt * 3, dt * 3);
       eyeLead = clamp(eyeLead, -1, 1);
       yawVelocity = clamp(
         yawVelocity + clamp((desiredYaw - yaw) * 4 - yawVelocity * 4.2, -1.7, 1.7) * dt,
@@ -380,7 +387,12 @@
       yaw = clamp(yaw + yawVelocity * dt, -135 * RAD, 135 * RAD);
       const nod = activity === 'nod' ? -0.29 * Math.sin(progress * Math.PI * 2) ** 2 : 0;
       const desiredPitch = clamp(
-        (reducedMotion ? 0 : 0.48 * pitchGoal) + 0.14 * yawn - 0.22 * curl + nod + sniff * 0.08,
+        (reducedMotion ? 0 : 0.48 * pitchGoal) +
+          0.14 * yawn -
+          0.22 * curl +
+          nod +
+          sniff * 0.08 +
+          (accent?.bob || 0) * 0.047,
         -0.34,
         0.3
       );
@@ -424,6 +436,8 @@
           profile,
           progress,
           eyeLead,
+          eyeY,
+          accent,
           chew,
         };
       },

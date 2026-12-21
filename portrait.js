@@ -102,7 +102,7 @@
     ctx.restore();
   }
 
-  function eye(ctx, yaw, side, blink, lead) {
+  function eye(ctx, yaw, side, blink, lead, vertical) {
     const longitude = yaw + side * 0.375;
     const visible = clamp((1.53 - Math.abs(longitude)) * 3.5);
     if (!visible) return;
@@ -129,7 +129,7 @@
         '#22140d',
       ]);
       oval(ctx, 0, -0.2, 3.55, 3.12, iris);
-      ctx.translate(lead * 0.72, 0);
+      ctx.translate(lead * 0.72, vertical * 0.55);
       oval(ctx, 0.12, -0.47, 2.79, 2.76, '#110e0b');
       oval(ctx, -0.8, -1.4, 1.82, 0.73, '#adc7cc50', -0.2);
       oval(ctx, -1.3 - lead * 0.39, -1.5, 0.74, 0.66, '#fffbee');
@@ -208,7 +208,7 @@
     oval(ctx, -3.1, -2.62, 0.82, 0.29, '#f7f2df9e', -0.3);
   });
 
-  function muzzle(ctx, yaw, yawn, chew, lick, sniff) {
+  function muzzle(ctx, yaw, yawn, chew, lick, sniff, smile) {
     ctx.save();
     ctx.translate(project(yaw, 4) + Math.sin(yaw) * 3.3, 5);
     ctx.scale(0.58 + 0.42 * Math.cos(yaw), 1);
@@ -217,9 +217,9 @@
     oval(ctx, -1, 11 + opening * 7, 6, 0.88, '#f4d8b449');
     ctx.fillStyle = ramp(ctx.createLinearGradient(0, 7, 0, 16), ['#432e23', '#38211d', '#795043']);
     ctx.beginPath();
-    ctx.moveTo(-9.5, 6.7);
-    ctx.bezierCurveTo(-5, 9, 3.9, 9.6, 9.4, 6.6);
-    ctx.bezierCurveTo(5, 10.9 + opening * 9.8, -5, 10.2 + opening * 9.8, -9.5, 6.7);
+    ctx.moveTo(-9.5, 6.7 - smile * 2);
+    ctx.bezierCurveTo(-5, 9, 3.9, 9.6, 9.4, 6.6 - smile * 2);
+    ctx.bezierCurveTo(5, 10.9 + opening * 9.8, -5, 10.2 + opening * 9.8, -9.5, 6.7 - smile * 2);
     ctx.fill();
     if (yawn > 0.1) oval(ctx, 0, 10 + yawn * 4, 4.6 * yawn, 1.55 * yawn, '#ab7768');
     if (lick > 0) {
@@ -412,7 +412,7 @@
   }
 
   function draw(ctx, rig, options) {
-    const { d, n, equipped, reducedMotion, time = 0 } = options;
+    const { d, n, equipped, reducedMotion } = options;
     const { blink, yawn, curl, activity, progress = 0, eyeLead = 0, hatLag = 0, chew = 0 } = rig.view;
     const head = rig.spine[5].position;
     // Looking over a shoulder exposes the back of the head. The far eye
@@ -424,7 +424,8 @@
     const elevation = clamp(face.elevation, -1, 1);
     const closed = clamp(Math.max(blink, curl, yawn * 0.95));
     const motion = reducedMotion ? 0 : 1 - curl;
-    const twitch = Math.max(0, Math.cos(time * 0.73 + 1.2)) ** 26 * motion;
+    const { accent, eyeY = 0 } = rig.view;
+    const twitch = (accent?.flick || 0) * motion;
     const gesture = Math.sin(Math.PI * progress) ** 2;
     const sniff =
       activity === 'sniff' ? gesture * (0.55 - 0.45 * Math.cos(progress * TAU * 3)) : 0.28 * twitch;
@@ -449,13 +450,13 @@
     temple(ctx, 1, twitch * 0.54);
     ctx.save();
     ctx.translate(0, elevation * 3);
-    eye(ctx, bearing, -1, closed, eyeLead);
-    eye(ctx, bearing, 1, closed, eyeLead);
+    eye(ctx, bearing, -1, closed, eyeLead, eyeY);
+    eye(ctx, bearing, 1, closed, eyeLead, eyeY);
     ctx.translate(0, elevation * 4);
     const visible = clamp((1.77 - Math.abs(bearing)) / 0.37);
     if (visible > 0) {
       ctx.globalAlpha *= visible;
-      muzzle(ctx, bearing, yawn, chew, lick, sniff);
+      muzzle(ctx, bearing, yawn, chew, lick, sniff, accent?.smile || 0);
     }
     ctx.restore();
     if (equipped?.hat === 'felt-hat') hat(ctx, bearing, hatLag);

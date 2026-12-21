@@ -269,7 +269,7 @@
     const offset = along * coat.length * 0.12;
     const cx = coat.length * 0.5;
     const shade = ctx.createLinearGradient(cx - offset, -coat.radius, cx + offset, coat.radius);
-    const shadow = far ? 0.55 : 0.32;
+    const shadow = far ? 0.55 : 0.36;
     const glow = far ? 0.045 : 0.23;
     shade.addColorStop(0, `rgba(47,32,21,${shadow + 0.13 * cross})`);
     shade.addColorStop(0.25 + 0.12 * cross, far ? '#3928184a' : '#40291b0b');
@@ -288,12 +288,24 @@
     ctx.fill();
     ctx.fillStyle = rim;
     ctx.fill();
+    if (!light && coat === coats.torso) {
+      // A broad, moving highlight catches the nap over the rib cage.
+      // Leave the outer silhouette to the individual guard hairs.
+      const u = coat.length * (0.58 + 0.2 * along),
+        v = coat.radius * 0.46 * cross;
+      const sheen = ctx.createRadialGradient(u, v, 0, u, v, coat.radius * 1.44);
+      sheen.addColorStop(0, '#ffeacc34');
+      sheen.addColorStop(0.52, '#f6cc9200');
+      sheen.addColorStop(1, '#351f1345');
+      ctx.fillStyle = sheen;
+      ctx.fill();
+    }
     ctx.restore();
   }
 
   // These locks share the texture's dorsal contour. Only their ends
   // bend, so there is no shearing or sliding at the roots.
-  function guardHairs(ctx, rear, front, thickness, lag, time, motion) {
+  function guardHairs(ctx, rear, front, thickness, lag, time, motion, options) {
     const dx = front.x - rear.x,
       dy = front.y - rear.y;
     ctx.save();
@@ -302,13 +314,14 @@
     ctx.scale(Math.hypot(dx, dy) / coats.torso.length, thickness);
     ctx.lineCap = 'round';
     const drift = Math.sin(lag) * 21;
-    const colors = ['#44382d87', '#bea98c97', '#8a775db8', '#deccb66f'];
+    const backlit = Math.max(0, -0.55 * options.n.x - 0.835 * options.n.y);
+    const colors = ['#44382d87', '#bea98c97', '#8a775db8', `rgba(255,230,185,${0.25 + 0.52 * backlit})`];
     for (let i = 0; i < 18; i++) {
       const x = i * 7 - 9;
       const { centre, radius } = section(coats.torso.profile, x);
       const y = centre + radius - 6;
       const length = 9 + 3 * Math.sin(i * 4.2);
-      const breeze = motion ? Math.sin(time * 1.57 - i * 0.31) + 0.5 * Math.sin(time * 2.1 + i * 0.4) : 0;
+      const breeze = motion ? Math.sin(time * 0.87 - i * 0.31) + 0.5 * Math.sin(time * 1.21 + i * 0.4) : 0;
       const sweep = -length * 0.54 + drift + 2.4 * Math.cos(i * 0.89) + breeze;
       for (let j = 0; j < 6; j++) {
         ctx.strokeStyle = colors[(i + j) % 4];
@@ -348,12 +361,13 @@
         thickness,
         options.reducedMotion ? 0 : (rig.view.furLag ?? 0),
         options.time ?? 0,
-        !options.reducedMotion && curl < 0.9
+        !options.reducedMotion && curl < 0.9,
+        options
       );
     segment(ctx, coats.nape, chest.position, head.position, options, false);
   }
 
-  function drawClaws(ctx, limb) {
+  function drawClaws(ctx, limb, flex) {
     const wrist = limb.end.position;
     const normal = limb.contact?.normal ?? { x: -Math.cos(limb.handAngle), y: -Math.sin(limb.handAngle) };
     const contact = limb.contact?.point ?? { x: wrist.x - normal.x * 12, y: wrist.y - normal.y * 12 };
@@ -381,7 +395,7 @@
       const closed = phase * phase * (3 - 2 * phase);
       const free = 1 - closed;
       const x = index * 6;
-      const tip = x + free * (index * 1.8 + 2.4);
+      const tip = x + index * flex * 1.9 + free * (index * 1.8 + 2.4);
       const end = index === 0 ? 0 : 0.9 + free * 2.7;
       const keratin = ctx.createLinearGradient(x - 2, 13, x + 2, -4);
       keratin.addColorStop(0, limb.far ? '#44382f' : '#57483b');
@@ -435,7 +449,7 @@
     ctx.beginPath();
     ctx.ellipse(wrist.x, wrist.y, 7.5, 9, angle, 0, Math.PI * 2);
     ctx.fill();
-    drawClaws(ctx, limb);
+    drawClaws(ctx, limb, limb.fore && !limb.far ? options.flex || 0 : 0);
     // Fine hairs cover the roots of the hooks, blending into the paw.
     ctx.save();
     ctx.translate(wrist.x, wrist.y);

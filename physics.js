@@ -297,6 +297,7 @@
     const behavior = node ? require('./behavior') : SlothBehavior;
     const route = routes.createPatrol({ area, display, random });
     const rig = driver.createDesktopRig(random);
+    const expression = behavior.createExpression(random);
     let mind = behavior.createBehavior({ random, save });
     const swingBody = pendulum();
     let follow = carrier(route.snapshot().point);
@@ -364,6 +365,14 @@
         point: old.point,
         cursor,
         items: input.items || [],
+      });
+      intent.accent = expression.step(STEP, {
+        hanging: !turning && ['branch', 'ceiling'].includes(old.edge?.kind),
+        quiet:
+          held ||
+          airborne ||
+          ['feed', 'wake', 'curl', 'sleep', 'yawn', 'stretch', 'scratch'].includes(intent.activity),
+        reducedMotion: input.reducedMotion,
       });
       if (intent.whistle) onWhistle?.();
       if (held) {
@@ -479,7 +488,7 @@
       const lateral = pose.yaw * forward;
       const vertical = -pose.pitch;
       const lean = frame.d.x * frame.d.y * 0.45 + pose.curl * 0.17 * forward;
-      const tilt = roll(clamp(lean + 0.075 * spin, -0.41, 0.41));
+      const tilt = roll(clamp(lean + (intent.accent?.tilt || 0) * forward + 0.075 * spin, -0.41, 0.41));
       const lag = clamp(spin * 0.06 + velocity.x * 0.00015, -0.19, 0.19);
       const view = {
         ...pose,
@@ -490,7 +499,7 @@
         eyeLead: (pose.eyeLead || 0) * forward,
         hatLag: hat(-lag - tilt * 0.08),
         scarfLag: scarf(-lag + n.x * 0.09),
-        furLag: fur(lag + swingBody.angle * 0.12),
+        furLag: fur(lag + (intent.accent?.sway || 0) * 0.006 + swingBody.angle * 0.12),
       };
       const body = projectRig(raw, frame, view, current, 1, true);
       const grips = body.limbs.filter(l => l.planted).length;
@@ -563,7 +572,10 @@
       advance,
       hold,
       release,
-      signal: (type, p) => mind.signal(type, p),
+      signal(type, p) {
+        expression.signal(type);
+        mind.signal(type, p);
+      },
       adopt(next) {
         mind = behavior.createBehavior({ random, save: next });
       },

@@ -254,3 +254,47 @@ test('comfort brushing lets a sleeping sloth keep resting', () => {
   assert.equal(mind.step(0.1).activity, 'sleep');
   assert.ok(mind.snapshot().drives.affection > before);
 });
+
+test('expressive idles vary, random dances require a grip and have a separate cooldown', () => {
+  const { createExpression } = require('./behavior');
+  const player = createExpression(() => 0.25);
+  let last,
+    priorIdle,
+    priorDance = -Infinity;
+  const dances = [];
+  for (let i = 0; i < 1200; i++) {
+    const t = i / 4;
+    const move = player.step(0.25, { hanging: t >= 60 });
+    if (move && move.name !== last) {
+      if (['shimmy', 'sway', 'wave', 'nod'].includes(move.name)) {
+        assert.ok(t >= 60 && t - priorDance >= 45);
+        priorDance = t;
+        dances.push(move.name);
+      } else {
+        assert.notEqual(move.name, priorIdle);
+        priorIdle = move.name;
+      }
+    }
+    last = move?.name;
+  }
+  assert.ok(dances.length >= 3);
+  assert.ok(new Set(dances).size > 1);
+});
+
+test('taps interrupt idles immediately, double taps celebrate, quiet and reduced motion suppress accents', () => {
+  const player = require('./behavior').createExpression(() => 0);
+  for (const name of ['hello', 'welcome']) {
+    player.signal(name);
+    assert.equal(player.step(0.1).name, name);
+  }
+  player.signal('pet');
+  assert.equal(player.step(0.2).name, 'sway');
+  player.signal('pet');
+  assert.equal(player.step(0.2).name, 'victory');
+  assert.equal(player.step(6).name, 'victory');
+  player.signal('hand');
+  assert.equal(player.step(0.1).name, 'highFive');
+  assert.equal(player.step(0.1, { quiet: true }), undefined);
+  player.signal('pet');
+  assert.equal(player.step(0.1, { reducedMotion: true }), undefined);
+});

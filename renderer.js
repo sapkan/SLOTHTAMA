@@ -755,6 +755,7 @@
     obstacles = list;
     brain?.setObstacles(list);
   });
+  document.addEventListener('wheel', () => brain?.signal('scroll'), { passive: true });
   petHost.onIdle(idle => brain?.signal(idle ? 'idle' : 'presence'));
   petHost.onCursor(point => {
     if (!touch) updatePointer(point);
@@ -939,6 +940,7 @@
         reduceMotion: () => prefs.reduced,
         restoreCheckpoint: data.checkpoint,
         onIntent: snapshot => {
+          SlothAudio.rest(snapshot.activity);
           hud.live(snapshot);
           care.live(snapshot);
           if (preview) requestAnimationFrame(fitPreview);

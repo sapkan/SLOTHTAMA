@@ -72,11 +72,38 @@ function previewUnavailable() {
       pose = world.advance(1, { save });
     }
   }
+  let frame,
+    unattended = 0,
+    dozing = false,
+    hovering = false;
+  function schedule() {
+    if (!document.hidden) frame = requestAnimationFrame(render);
+  }
+  function present() {
+    unattended = 0;
+    if (dozing) world.signal('presence');
+    dozing = false;
+  }
+  for (const event of ['pointerdown', 'pointermove', 'keydown', 'scroll']) {
+    window.addEventListener(event, present, { passive: true, capture: true });
+  }
+  window.addEventListener('scroll', () => world.signal('scroll'), { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    cancelAnimationFrame(frame);
+    previous = performance.now();
+    schedule();
+  });
   function render(now) {
-    if (now - previous < (motion.matches || SlothCoat.light ? 32 : 15)) return requestAnimationFrame(render);
+    if (now - previous < (motion.matches || SlothCoat.light ? 32 : 15)) return schedule();
     const seconds = Math.min((now - previous) / 1000, 0.12);
     previous = now;
+    unattended += seconds;
+    if (!dozing && unattended > 180 && !drag) {
+      dozing = true;
+      world.signal('idle');
+    }
     pose = world.advance(seconds, { save, cursor: point, reducedMotion: motion.matches }) || pose;
+    SlothAudio.rest(pose.intent.activity);
     const { n, d, rig, route, point: origin } = pose;
     const mode =
       route.state === 'held'
@@ -120,7 +147,7 @@ function previewUnavailable() {
       clearTimeout(previewTimeout);
       $('preview-loading').remove();
     }
-    requestAnimationFrame(render);
+    schedule();
   }
 
   function local(event) {
@@ -187,7 +214,7 @@ function previewUnavailable() {
     world.signal(action, point);
     describe(
       {
-        pet: 'A slow blink and a little lean into your hand.',
+        pet: 'A little dance, in sloth time.',
         feed: 'A snack of young leaves.',
         groom: 'Fluffed up and cozy.',
         nap: 'Settling in for a nap…',
@@ -215,8 +242,14 @@ function previewUnavailable() {
     drag = { start: point, id: event.pointerId };
     canvas.setPointerCapture(event.pointerId);
   });
+  canvas.addEventListener('pointerleave', () => {
+    hovering = false;
+  });
   canvas.addEventListener('pointermove', event => {
     point = local(event);
+    const over = hit(event);
+    if (over && !hovering && !drag) world.signal('approach', point);
+    hovering = over;
     if (drag?.id !== event.pointerId) return;
     if (Math.hypot(point.x - drag.start.x, point.y - drag.start.y) > 3) drag.active = true;
     if (drag.active) world.hold(point);
@@ -318,6 +351,7 @@ function previewUnavailable() {
   rack();
   resize();
   place('branch', true);
+  SlothBehavior.greet(world, 'slothy-demo-greeted');
   new ResizeObserver(resize).observe(canvas);
-  requestAnimationFrame(render);
+  schedule();
 })().catch(previewUnavailable);

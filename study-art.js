@@ -98,6 +98,7 @@
       ctx.restore();
     }
     globalThis.SlothAccessories?.draw(ctx, rig, options, 'back');
+    options = { ...options, flex: rig.view.accent?.flex };
     for (const limb of rig.limbs) if (limb.far) SlothCoat.drawLimb(ctx, limb, options);
     SlothCoat.drawBody(ctx, rig, options);
     globalThis.SlothAccessories?.draw(ctx, rig, options, 'coat');

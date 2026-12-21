@@ -6,7 +6,17 @@
   const SCALE = 0.48;
   const WRIST_OFFSET = 12;
   const STRIDE_ORDER = [0, 1, 2, 3];
-  const GESTURES = new Set(['reach', 'idleReach', 'stretch', 'scratch', 'rake', 'dig', 'cling', 'feed']);
+  const GESTURES = new Set([
+    'wave',
+    'reach',
+    'idleReach',
+    'stretch',
+    'scratch',
+    'rake',
+    'dig',
+    'cling',
+    'feed',
+  ]);
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const smooth = t => t * t * t * (10 + t * (-15 + 6 * t));
@@ -60,6 +70,12 @@
         goal = { x: chest.x + dx * scale, y: Math.max(23, chest.y + dy * scale) };
         break;
       }
+      case 'wave':
+        goal = {
+          x: chest.x + 105 + Math.sin(t * Math.PI * 4) * 17,
+          y: chest.y + 35 + Math.cos(t * Math.PI * 4) * 12,
+        };
+        break;
       case 'idleReach':
         goal = { x: from.x + 45, y: from.y + 39 };
         break;
@@ -189,8 +205,13 @@
         gestured = false;
       }
       restTime += dt;
-      const cue = intent?.activity;
-      const progress = clamp(intent?.progress || 0, 0, 1);
+      const accent = intent?.accent;
+      const gesture =
+        accent?.gesture &&
+        !gait?.moving &&
+        ['happy', 'look', 'blink', 'sniff', 'nod', 'bask'].includes(intent.activity);
+      const cue = gesture ? accent.gesture : intent?.activity;
+      const progress = clamp((gesture ? accent.progress : intent?.progress) || 0, 0, 1);
       const sleepy = cue === 'sleep' || state === 'sleep';
       const tuck = sleepy || cue === 'curl' ? 1 : cue === 'shy' ? 0.57 : cue === 'cling' ? 0.39 : 0;
       curlProgress += clamp(tuck - curlProgress, -dt * 0.39, dt * (intent ? 0.33 : 0.45));
@@ -434,7 +455,8 @@
       });
       const depth =
         (state === 'held' ? 54 : state === 'fall' ? 49 : lerp(43, 109, suspension)) -
-        view.squash * 4 -
+        view.squash * 4 +
+        (accent?.bob || 0) * (0.4 + 0.6 * suspension) -
         suspension * curl * 28 -
         (cue === 'bask' ? 7 * Math.sin(progress * Math.PI) : 0);
       const yawn =
@@ -472,7 +494,9 @@
         progress,
         intent,
         activity: !intent && pleased && !sleepy ? 'look' : activity,
-        sway: reducedMotion ? 0 : (sway * 0.5 + balance * 3 + Number(pleased) * interest * 2) * profile,
+        sway: reducedMotion
+          ? 0
+          : (sway * 0.5 + (accent?.sway || 0) + balance * 3 + Number(pleased) * interest * 2) * profile,
         landed: acquired && state === 'land',
       });
       return { rig, point, d, n, toWorld };
