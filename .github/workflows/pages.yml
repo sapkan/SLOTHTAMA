@@ -47,8 +47,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  private-site:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Build for repository members only
+        env:
+          SLOTHY_PRIVATE_SITE: 'true'
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node tools/build-site.cjs build/site --latest
+          grep -q 'noindex,nofollow' build/site/index.html
+          test -s build/site/demo/index.html
+          test -s build/site/404.html
+      - uses: actions/upload-artifact@v7
+        with:
+          name: slothy-private-site
+          path: build/site
+          if-no-files-found: error
+
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'
     permissions:
       contents: read
       pages: read
