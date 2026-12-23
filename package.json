@@ -22,7 +22,9 @@
     "dist:win": "electron-builder --config packaging/release.cjs --win nsis --x64 --publish never",
     "dist:mac": "electron-builder --config packaging/release.cjs --mac dmg zip --universal --publish never",
     "build:site": "node tools/build-site.cjs",
-    "verify:site": "node tools/qa/verify-built-site.cjs"
+    "verify:site": "node tools/qa/verify-built-site.cjs",
+    "predeploy": "npm run build:site",
+    "release:metadata": "node --use-env-proxy tools/release-metadata.cjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

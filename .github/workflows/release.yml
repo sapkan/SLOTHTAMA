@@ -69,6 +69,10 @@ jobs:
           fi
           sign=0
           if [ "$GITHUB_REF_TYPE" = tag ] && [ "$SLOTH_SIGN_TAGS" = true ]; then sign=1; fi
+          if [ "$channel" = stable ] && [ "$sign" != 1 ]; then
+            echo 'Stable releases require SLOTH_SIGN_TAGS=true and configured signing credentials.' >&2
+            exit 1
+          fi
           echo "SLOTH_RELEASE_CHANNEL=$channel" >> "$GITHUB_ENV"
           echo "SLOTH_SIGN_RELEASE=$sign" >> "$GITHUB_ENV"
       - name: Install locked dependencies
@@ -77,6 +81,7 @@ jobs:
         run: node packaging/native.cjs
       - name: Check source tests
         run: npm test
+      - run: npm run lint
       - name: Prepare immutable public configuration
         env:
           SLOTH_UPDATE_FEED_URL: ${{ vars.SLOTH_UPDATE_FEED_URL }}
@@ -190,33 +195,27 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: bash packaging/publish-beta.sh
 
-  draft:
+  publish:
     if: github.ref_type == 'tag'
     needs: package
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: distribution-draft
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
       - uses: actions/download-artifact@v8
         with:
           pattern: distribution-*
           path: candidate
           merge-multiple: true
-      - name: Create or update an unpublished draft
+      - name: Publish verified release and update metadata
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: |
-          test "$(find candidate -maxdepth 1 -name '*.exe' | wc -l)" = 1
-          test "$(find candidate -maxdepth 1 -name '*.dmg' | wc -l)" = 1
-          test "$(find candidate -maxdepth 1 -name '*.AppImage' | wc -l)" = 1
-          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null); then
-            test "$draft" = true || { echo 'Existing release is published; refusing to replace artifacts.' >&2; exit 1; }
-            gh release upload "$GITHUB_REF_NAME" candidate/* --clobber
-          else
-            flags=()
-            case "$GITHUB_REF_NAME" in *-beta.*) flags+=(--prerelease);; esac
-            gh release create "$GITHUB_REF_NAME" candidate/* --verify-tag --draft --generate-notes "${flags[@]}"
-          fi
+        run: node tools/publish-release.cjs

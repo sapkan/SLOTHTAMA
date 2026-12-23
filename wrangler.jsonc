@@ -6,6 +6,6 @@
     "not_found_handling": "404-page"
   },
   "build": {
-    "command": "npm run build:site"
+    "command": "npm run predeploy"
   }
 }

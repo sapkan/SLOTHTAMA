@@ -153,6 +153,16 @@ async function run() {
   execFileSync(process.execPath, [path.join(__dirname, 'build-preview.js'), path.join(target, 'demo')], {
     stdio: 'inherit',
   });
+  const outputFiles = fs
+    .readdirSync(target, { recursive: true })
+    .map(file => path.join(target, file))
+    .filter(file => fs.statSync(file).isFile());
+  if (outputFiles.length > 20000) throw Error('Site exceeds 20,000 files.');
+  for (const file of outputFiles) {
+    if (fs.statSync(file).size > 25 * 1024 * 1024) throw Error('Asset exceeds 25 MiB: ' + file);
+    if (file.endsWith('.html') && /<!--(?!\s*Copyright\b)[\s\S]*?-->/.test(fs.readFileSync(file, 'utf8')))
+      throw Error('Unfilled HTML placeholder: ' + file);
+  }
   console.log('Built landing page and browser demo at ' + target);
 }
 run().catch(error => {
