@@ -14,9 +14,9 @@ Wrangler runs `npm run predeploy`, which calls `npm run build:site`.
 
 Push site changes or updated `site/downloads.json` to `main`. The
 `deploy-site.yml` workflow installs Node 24, locked dependencies and Chromium,
-builds, verifies, and deploys using `cloudflare/wrangler-action@v4`.
+builds, verifies, and deploys using the Wrangler version pinned in the npm lockfile.
 Deployments use a concurrency group so they run one at a time.
-Configure these repository Actions secrets before enabling the workflow:
+The workflow checks for these repository Actions secrets before installing dependencies:
 
 - `CLOUDFLARE_API_TOKEN`: a Cloudflare token scoped to the Slothy account with
   Account / Workers Scripts / Edit. Verify it can upload Worker static assets.
