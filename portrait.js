@@ -429,7 +429,9 @@
     const twitch = (accent?.flick || 0) * motion;
     const gesture = Math.sin(Math.PI * progress) ** 2;
     const sniff =
-      activity === 'sniff' ? gesture * (0.55 - 0.45 * Math.cos(progress * TAU * 3)) : 0.28 * twitch;
+      activity === 'sniff'
+        ? gesture * (0.55 - 0.45 * Math.cos(progress * TAU * 3))
+        : Math.max(0.28 * twitch, accent?.sniff || 0);
     const lick = activity === 'lick' ? Math.sin(progress * TAU) ** 2 : 0;
     ctx.save();
     ctx.translate(head.x, head.y);

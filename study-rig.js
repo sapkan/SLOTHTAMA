@@ -417,7 +417,12 @@
           : ['happy', 'blink', 'nod', 'wake'].includes(activity)
             ? envelope
             : 0;
-      const closed = Math.max(curl, yawn * 0.85, reducedMotion ? 0 : Math.max(eyelids, slowBlink));
+      const closed = Math.max(
+        curl,
+        accent?.blink || 0,
+        yawn * 0.85,
+        reducedMotion ? 0 : Math.max(eyelids, slowBlink)
+      );
       blink += clamp(closed - blink, -dt * 3.6, dt * 3.6);
     }
 

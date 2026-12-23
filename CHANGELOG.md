@@ -1,5 +1,11 @@
 # Slothy! changelog
 
+## 1.0.0-beta.2
+
+- Click or tap the portrait to open controls. Hovering leaves the dock closed, including while moving across other applications' tabs.
+- Added 48 slow pose variations selected from the pet's DNA traits. Recent-action memory, family spacing and individual cooldowns prevent repetitive sequences.
+- Spontaneous dances are spaced at least three minutes apart. Grooming pauses last at least three minutes, with longer gaps before asking for attention.
+
 ## Unreleased
 
 - Light follows each limb, with soft shadows at planted claws, finer facial detail and a lighter coat on lower-powered devices.

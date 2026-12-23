@@ -13,13 +13,13 @@ function path() {
   return { machine, at };
 }
 
-test('continuous approach dwells, reveals, fades and tolerates jitter', () => {
+test('hover stays click-through until the portrait is explicitly activated', () => {
   const { machine, at } = path();
   assert.equal(at(0, { point: away }).state, 'HIDDEN');
   assert.equal(at(20, { point: { x: 1261, y: 40 } }).state, 'HIDDEN');
-  assert.equal(machine.nextAt(), 120);
-  assert.equal(at(119).shown, false);
-  assert.equal(at(120).state, 'REVEALING');
+  assert.equal(machine.nextAt(), Infinity);
+  for (const t of [119, 120, 1000, 10000]) assert.equal(at(t).shown, false);
+  assert.equal(at(120, { command: 'toggle' }).state, 'REVEALING');
   assert.equal(at(320).state, 'VISIBLE');
   for (let t = 321; t < 1600; t += 10) {
     assert.equal(at(t, { point: { x: 1260 + Math.sin(t) * 12, y: 40 } }).state, 'VISIBLE');
@@ -45,7 +45,7 @@ test('a quick pass or stale hidden panel cannot reveal or intercept a pet click'
   assert.equal(pick(at(950)), 'sloth');
   assert.equal(at(1050, { point: away }).state, 'HIDDEN');
   assert.equal(at(1100).state, 'HIDDEN');
-  assert.equal(at(1200).interactive, true);
+  assert.equal(at(1200).interactive, false);
 });
 
 test('diagonal travel to a distant panel and its padded edges stays open beyond grace', () => {
@@ -58,7 +58,7 @@ test('diagonal travel to a distant panel and its padded edges stays open beyond 
   assert.equal(at(11000, { point: { x: 1000, y: 600 }, rects: [rect] }).state, 'VISIBLE');
   assert.equal(at(12000, { point: away, rects: [rect] }).state, 'GRACE');
   assert.equal(at(12900, { point: away }).state, 'HIDING');
-  assert.equal(at(12925).state, 'REVEALING');
+  assert.equal(at(12925).state, 'HIDING');
 });
 
 test('dragging, typing, modal confirmation and edit mode lock out automatic hiding', () => {
@@ -89,7 +89,7 @@ test('Tab focus, Enter and Escape allow explicit dismissal under the pointer', (
   assert.equal(at(2010, { command: 'escape' }).interactive, false);
   at(2300, { point: away });
   assert.equal(at(2500).state, 'HIDDEN');
-  assert.equal(at(2600).shown, true);
+  assert.equal(at(2600).shown, false);
 });
 
 test('touch has no hover, renews its timeout on use and dismisses outside', () => {

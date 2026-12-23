@@ -65,7 +65,6 @@
       revealRadius = clamp(Math.round(number(event.radius, defaults.REVEAL_RADIUS_PX) * scale), 100, 220);
       const gap = defaults.HIDE_RADIUS_PX - defaults.REVEAL_RADIUS_PX;
       hideRadius = Math.max(revealRadius + 10, number(event.hideRadius, revealRadius + gap));
-      const dwell = Math.max(0, number(event.dwellMs, defaults.DWELL_MS));
       const grace = Math.max(0, number(event.graceMs, defaults.GRACE_MS));
       // Reduced motion still fades. The renderer omits the transform.
       const fade = Math.max(0, number(event.fadeMs, defaults.FADE_MS));
@@ -102,18 +101,12 @@
         touchUntil = now + defaults.TOUCH_IDLE_MS;
       }
 
-      // A hidden panel never participates in proximity testing. Dwell must
-      // be continuous, and a fly-by cancels even on a late timer callback.
+      // Only an explicit action or active keyboard/edit session opens the dock.
+      // Pointer movement over other applications cannot capture their tabs.
       if (!visible) {
         if (!explicit && !engaged) {
-          if (!near || suppressed) {
-            if (state === 'HIDDEN') deadline = Infinity;
-            return snapshot();
-          }
-          if (state === 'HIDDEN') {
-            if (deadline === Infinity) deadline = now + dwell;
-            if (now < deadline) return snapshot();
-          }
+          if (state === 'HIDDEN') deadline = Infinity;
+          return snapshot();
         }
         return enter('REVEALING', now + fade);
       }

@@ -210,7 +210,7 @@
       const gesture =
         accent?.gesture &&
         !gait?.moving &&
-        ['happy', 'look', 'blink', 'sniff', 'nod', 'bask'].includes(intent.activity);
+        ['happy', 'look', 'blink', 'sniff', 'nod', 'bask', 'idleReach'].includes(intent.activity);
       const cue = gesture ? accent.gesture : intent?.activity;
       const progress = clamp((gesture ? accent.progress : intent?.progress) || 0, 0, 1);
       const sleepy = cue === 'sleep' || state === 'sleep';
@@ -460,8 +460,9 @@
         (accent?.bob || 0) * (0.4 + 0.6 * suspension) -
         suspension * curl * 28 -
         (cue === 'bask' ? 7 * Math.sin(progress * Math.PI) : 0);
-      const yawn =
-        cue === 'yawn'
+      const yawn = accent?.yawn
+        ? accent.yawn
+        : cue === 'yawn'
           ? pulse(progress, 0.02, 0.43, 0.56, 0.98)
           : view.gesture === 'yawn'
             ? Math.sin(Math.PI * clamp((restTime - 0.4) / 4.5, 0, 1)) ** 2

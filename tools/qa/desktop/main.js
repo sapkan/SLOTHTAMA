@@ -59,6 +59,15 @@ app
     const run = code => win.webContents.executeJavaScript(code);
     await until(() => run('!!document.querySelector(".care-view canvas")'));
     console.log('startup_ms', Math.round(performance.now() - started));
+    await run(`{
+      const box=document.querySelector('#pet-launcher').getBoundingClientRect();
+      window.dispatchEvent(new PointerEvent('pointermove', {
+        clientX:box.x+box.width/2, clientY:box.y+box.height/2, pointerType:'mouse'
+      }));
+    }`);
+    await delay(650);
+    assert.equal(await run('document.querySelector("#pet-panel").classList.contains("open")'), false);
+    console.log('hovering the portrait leaves controls closed');
     await run(`window.frameSamples=[];
   const canvas=document.querySelector("body > canvas");
   const original=CanvasRenderingContext2D.prototype.clearRect;

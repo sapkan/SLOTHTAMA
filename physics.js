@@ -298,7 +298,7 @@
     const behavior = node ? require('./behavior') : SlothBehavior;
     const route = routes.createPatrol({ area, display, random });
     const rig = driver.createDesktopRig(random);
-    const expression = behavior.createExpression(random);
+    let expression = behavior.createExpression(random);
     let mind = behavior.createBehavior({ random, save });
     const swingBody = pendulum();
     let follow = carrier(route.snapshot().point);
@@ -368,6 +368,7 @@
         items: input.items || [],
       });
       intent.accent = expression.step(STEP, {
+        traits: intent.traits,
         hanging: !turning && ['branch', 'ceiling'].includes(old.edge?.kind),
         quiet:
           held ||
@@ -578,6 +579,7 @@
         mind.signal(type, p);
       },
       adopt(next) {
+        expression = behavior.createExpression(random);
         mind = behavior.createBehavior({ random, save: next });
       },
       snapshot: () => current,

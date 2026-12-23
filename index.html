@@ -50,7 +50,7 @@
       <span id="tool-badge" hidden></span>
       <canvas id="portrait" width="144" height="144" aria-hidden="true"></canvas>
     </button>
-    <button id="first-hint" type="button" hidden>Hover over or tap the portrait for controls. Use the tray to show or quit Slothy! <span aria-hidden="true">×</span></button>
+    <button id="first-hint" type="button" hidden>Click or tap the portrait for controls. Use the tray to show or quit Slothy! <span aria-hidden="true">×</span></button>
     <section id="pet-panel" aria-label="Sloth controls" inert aria-hidden="true">
       <header class="panel-header">
         <button id="pet-edit" type="button" aria-pressed="false" aria-keyshortcuts="E" title="Edit items (E)">
@@ -91,9 +91,8 @@
         <p id="platform-notice" hidden></p>
         <strong>Controls</strong>
         <div class="sloth-preferences" id="ui-settings">
-          <label>Reveal radius <input id="radius" type="number" min="100" max="220" step="5"></label>
+          <label>Portrait highlight radius <input id="radius" type="number" min="100" max="220" step="5"></label>
           <label>Hide radius <input id="hideRadius" type="number" min="110" max="300" step="5"></label>
-          <label>Hover delay (ms) <input id="dwellMs" type="number" min="0" max="1000" step="25"></label>
           <label>Hide delay (ms) <input id="graceMs" type="number" min="100" max="5000" step="50"></label>
           <label>Fade (ms) <input id="fadeMs" type="number" min="0" max="900" step="25"></label>
           <label>Always show controls <input id="always" type="checkbox"></label>

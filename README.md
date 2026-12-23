@@ -24,7 +24,7 @@ The native helper prepares optional window discovery on Windows x64. The first r
 
 ## Try the controls
 
-Hover over the little portrait at the upper left or tap it to open the dock. Sound starts off. Use the speaker to turn on UI taps and quiet snores. Baby whistles also require the setting in Stats. Pin keeps the dock open. The **•••** menu includes Notes, Stats, Items, Build and Settings. The 140 px reveal radius scales with the display. The default hide radius is 190 px, with 100 ms dwell, 900 ms grace and a 200 ms fade. Touch times out after eight seconds. Settings includes reduced motion, pinned and always-visible controls.
+Click or tap the little portrait at the upper left to open the dock. Sound starts off. Use the speaker to turn on UI taps and quiet snores. Baby whistles also require the setting in Stats. Pin keeps the dock open. The **•••** menu includes Notes, Stats, Items, Build and Settings. Hovering keeps the dock closed. The default hide radius is 190 px, with 900 ms grace and a 200 ms fade. Touch times out after eight seconds. Settings includes reduced motion, pinned and always-visible controls.
 
 - **Care** lets you pet, feed, brush or tuck in your sloth. Tap the sloth directly or use the close-up. The first shared action each UTC day earns one bond and 15 coins. Feeding costs five coins and leaves the coat clean. Petting alone can unlock every dye. Open **Time together** for age and coin progress. No streak is required.
 - **Groom** clears a leaf or a muddy spot in one tap. For hands-on care, select the brush or washcloth and touch the coat. You can brush for comfort even when clean. Offer water or medicine when available. Press **Escape** to put a tool away.

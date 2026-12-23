@@ -114,7 +114,7 @@
       lastPet = 0,
       lastCall = -Infinity;
     let lastMove = -Infinity,
-      lastReach = -Infinity,
+      lastReach = 0,
       lastApproach = -Infinity;
     let lastCare = -Infinity,
       careIndex = 0,
@@ -272,7 +272,7 @@
       const { curiosity, boldness, playfulness, affection, tidiness, appetite } = traits;
       const { warmth, comfort, energy, hunger } = drives;
       const recent = now - lastPet;
-      const attentionDelay = 64 - 28 * affection - 17 * boldness;
+      const attentionDelay = 300 + 300 * (1 - affection);
       const perch = items.find(item => item.itemId === quirks.perch);
       const plush = settings.baby && items.find(item => item.itemId === quirks.plush);
       const sun = items.find(item => item.itemId === 'sun-patch');
@@ -283,7 +283,7 @@
       let best = -Infinity,
         choice;
       function consider(name, score, why, focus, seconds) {
-        const utility = score + random() * 0.23 - (name === activity ? 0.25 : 0);
+        const utility = score + random() * 0.23 - (name === activity ? 0.55 : 0);
         if (utility > best) {
           best = utility;
           choice = [name, why, focus, seconds];
@@ -316,14 +316,14 @@
           perch
         );
       }
-      if (now - lastCare > 18) {
+      if (now - lastCare > 180) {
         consider(
           ['scratch', 'rake', 'lick'][careIndex % 3],
           0.1 + tidiness * 0.27 + (1 - comfort) * 0.7,
           'Grooming the coat'
         );
       }
-      if (recent > attentionDelay && now - lastReach > attentionDelay + 240) {
+      if (recent > attentionDelay && now - lastReach > attentionDelay + 600) {
         consider(
           'reach',
           0.6 + (1 - drives.affection) * affection * 0.52 + boldness * 0.18,
@@ -551,6 +551,215 @@
     highFive: { seconds: 7, gesture: 'reach', smile: 1, tilt: 0.1 },
   };
 
+  // Independent pose variations. Trait affinities affect selection, amplitude,
+  // timing and rest intervals. Every pose uses the existing constrained rig.
+  const personalityMoves = {
+    canopySurvey: { trait: 'curiosity', family: 'look', seconds: 14, look: -0.65, face: 0.2, tilt: 0.08 },
+    followLeaf: { trait: 'curiosity', family: 'look', seconds: 12, look: 0.85, bob: -3, cycles: 1 },
+    inspectPaw: {
+      trait: 'curiosity',
+      family: 'reach',
+      seconds: 16,
+      gesture: 'idleReach',
+      look: -0.5,
+      tilt: -0.09,
+    },
+    scentBreeze: { trait: 'curiosity', family: 'sniff', seconds: 13, sniff: 0.8, bob: 2, look: 0.35 },
+    listenLeft: { trait: 'curiosity', family: 'ear', seconds: 11, flick: 0.5, tilt: 0.19, look: -0.3 },
+    peekBack: { trait: 'curiosity', family: 'look', seconds: 17, look: -1.1, face: 0.1, bob: -1 },
+    toeFan: { trait: 'playfulness', family: 'paw', seconds: 12, flex: 0.85, bob: 1.5, cycles: 1.5 },
+    slowJazz: { trait: 'playfulness', family: 'dance', seconds: 18, dance: 1, sway: 10, bob: 4, cycles: 2 },
+    hammockRock: {
+      trait: 'playfulness',
+      family: 'dance',
+      seconds: 20,
+      dance: 1,
+      sway: 15,
+      tilt: 0.15,
+      cycles: 1,
+    },
+    waveAndLean: { trait: 'playfulness', family: 'wave', seconds: 18, gesture: 'wave', sway: 6, smile: 0.7 },
+    headFigureEight: {
+      trait: 'playfulness',
+      family: 'look',
+      seconds: 16,
+      look: 0.6,
+      bob: 4,
+      tilt: -0.13,
+      cycles: 2,
+    },
+    tinyCelebration: {
+      trait: 'playfulness',
+      family: 'dance',
+      seconds: 16,
+      dance: 1,
+      sway: 7,
+      bob: 3,
+      smile: 0.8,
+      cycles: 1.5,
+    },
+    warmBlink: { trait: 'affection', family: 'blink', seconds: 12, blink: 0.95, face: 0.7, smile: 0.4 },
+    cheekLean: { trait: 'affection', family: 'look', seconds: 15, tilt: 0.17, face: 0.8, smile: 0.75 },
+    littleSalute: {
+      trait: 'affection',
+      family: 'wave',
+      seconds: 17,
+      gesture: 'wave',
+      face: 0.45,
+      blink: 0.25,
+    },
+    contentSigh: { trait: 'affection', family: 'breath', seconds: 18, bob: -2.5, blink: 0.6, tilt: -0.07 },
+    openPalm: {
+      trait: 'affection',
+      family: 'reach',
+      seconds: 20,
+      gesture: 'idleReach',
+      flex: 0.5,
+      smile: 0.6,
+    },
+    settleClose: {
+      trait: 'affection',
+      family: 'breath',
+      seconds: 17,
+      sway: 3,
+      face: 0.6,
+      blink: 0.4,
+      cycles: 0.5,
+    },
+    heavyLids: { trait: 'sleepiness', family: 'blink', seconds: 18, blink: 0.9, tilt: -0.12, bob: -1 },
+    morningYawn: { trait: 'sleepiness', family: 'yawn', seconds: 20, yawn: 0.85, bob: 3, flex: 0.2 },
+    sleepyNod: { trait: 'sleepiness', family: 'breath', seconds: 22, bob: -5, blink: 0.8, cycles: 0.5 },
+    blanketStretch: {
+      trait: 'sleepiness',
+      family: 'stretch',
+      seconds: 24,
+      gesture: 'stretch',
+      blink: 0.6,
+      tilt: 0.09,
+    },
+    halfAwakeLook: { trait: 'sleepiness', family: 'look', seconds: 19, look: -0.45, blink: 0.55, face: 0.3 },
+    drowsyGripFlex: { trait: 'sleepiness', family: 'paw', seconds: 21, flex: 0.4, bob: -1.5, blink: 0.45 },
+    proudChin: { trait: 'charisma', family: 'look', seconds: 14, bob: 4, face: 0.9, smile: 0.9 },
+    unhurriedBow: {
+      trait: 'charisma',
+      family: 'breath',
+      seconds: 18,
+      bob: -6,
+      tilt: 0.1,
+      smile: 0.7,
+      cycles: 1,
+    },
+    royalWave: {
+      trait: 'charisma',
+      family: 'wave',
+      seconds: 21,
+      gesture: 'wave',
+      face: 0.9,
+      tilt: -0.1,
+      smile: 0.7,
+    },
+    shoulderGroove: {
+      trait: 'charisma',
+      family: 'dance',
+      seconds: 19,
+      dance: 1,
+      sway: 8,
+      bob: -3,
+      tilt: 0.13,
+      cycles: 1.5,
+    },
+    deliberateGrin: { trait: 'charisma', family: 'smile', seconds: 16, smile: 1, face: 0.85, blink: 0.15 },
+    casualPerchScan: { trait: 'charisma', family: 'look', seconds: 15, look: 0.75, tilt: 0.12, smile: 0.45 },
+    bashfulGlance: { trait: 'grumpiness', family: 'look', seconds: 16, look: -0.8, tilt: -0.13, blink: 0.35 },
+    privateThought: { trait: 'grumpiness', family: 'blink', seconds: 20, face: 0.15, blink: 0.8, look: 0.25 },
+    turnAwayThenPeek: {
+      trait: 'grumpiness',
+      family: 'look',
+      seconds: 22,
+      look: -1.2,
+      tilt: 0.05,
+      cycles: 0.5,
+    },
+    quietEarFlick: { trait: 'grumpiness', family: 'ear', seconds: 14, flick: 0.85, look: -0.35, blink: 0.25 },
+    reluctantSmile: {
+      trait: 'grumpiness',
+      family: 'smile',
+      seconds: 23,
+      smile: 0.5,
+      face: 0.35,
+      blink: 0.55,
+    },
+    measuredExhale: { trait: 'grumpiness', family: 'breath', seconds: 25, bob: -2, tilt: 0.05, blink: 0.3 },
+    smoothChestFur: {
+      trait: 'boujee',
+      family: 'groom',
+      seconds: 18,
+      gesture: 'rake',
+      look: -0.2,
+      blink: 0.2,
+    },
+    examineManicure: {
+      trait: 'boujee',
+      family: 'reach',
+      seconds: 21,
+      gesture: 'idleReach',
+      flex: 0.8,
+      look: 0.4,
+    },
+    elegantStretch: {
+      trait: 'boujee',
+      family: 'stretch',
+      seconds: 23,
+      gesture: 'stretch',
+      bob: 2,
+      tilt: -0.06,
+    },
+    appraiseSurroundings: {
+      trait: 'boujee',
+      family: 'look',
+      seconds: 17,
+      look: 0.95,
+      tilt: 0.07,
+      blink: 0.3,
+    },
+    pleasedWithCoat: { trait: 'boujee', family: 'smile', seconds: 16, smile: 0.7, bob: 1.5, look: -0.25 },
+    tidyWristCurl: { trait: 'boujee', family: 'paw', seconds: 15, flex: 0.65, tilt: 0.11, cycles: 1 },
+    plantedAndPeaceful: { trait: 'calmness', family: 'breath', seconds: 26, sway: 2, bob: -1, blink: 0.35 },
+    sunwardTilt: { trait: 'calmness', family: 'look', seconds: 24, tilt: 0.15, bob: 1, look: 0.15 },
+    patientPawStretch: {
+      trait: 'stubbornness',
+      family: 'stretch',
+      seconds: 28,
+      gesture: 'stretch',
+      flex: 0.35,
+      blink: 0.2,
+    },
+    comfortableGrip: { trait: 'stubbornness', family: 'paw', seconds: 25, flex: 0.3, sway: 1.5, tilt: -0.05 },
+    recoverSmallWobble: {
+      trait: 'clumsiness',
+      family: 'breath',
+      seconds: 17,
+      sway: 5,
+      tilt: -0.18,
+      bob: 2,
+      cycles: 1.25,
+    },
+    balanceCheck: {
+      trait: 'clumsiness',
+      family: 'paw',
+      seconds: 20,
+      flex: 0.55,
+      sway: -4,
+      tilt: 0.1,
+      cycles: 0.75,
+    },
+  };
+  for (const move of Object.values(personalityMoves)) {
+    move.weight = move.dance ? 0 : 1;
+    move.cooldown = move.family === 'groom' ? 600 : 100 + move.seconds * 4;
+  }
+  Object.assign(moves, personalityMoves);
+
   function createExpression(random = Math.random) {
     let now = 0,
       start = 0,
@@ -558,17 +767,30 @@
       lastIdle,
       lastDance,
       lastTap = -Infinity;
-    let nextIdle = 3 + random() * 5,
-      nextDance = 45 + random() * 15,
+    let nextIdle = 12 + random() * 12,
+      nextDance = 180 + random() * 120,
       nextReaction = 0;
     const ready = new Map();
+    const recent = [];
+    let traits = {},
+      lastFamily;
+    const traitValue = key => clamp(traits[key] ?? 0.5);
+    function weight(move, group) {
+      const affinity = move.trait ? 0.08 + 7 * traitValue(move.trait) ** 3 : 0.35;
+      return move[group] * affinity;
+    }
     function pick(group, last) {
       const choices = Object.keys(moves).filter(
-        key => key !== last && moves[key][group] && now >= (ready.get(key) || 0)
+        key =>
+          key !== last &&
+          !recent.includes(key) &&
+          moves[key][group] &&
+          (!moves[key].trait || moves[key].family !== lastFamily) &&
+          now >= (ready.get(key) || 0)
       );
-      let roll = random() * choices.reduce((sum, key) => sum + moves[key][group], 0);
+      let roll = random() * choices.reduce((sum, key) => sum + weight(moves[key], group), 0);
       for (const key of choices) {
-        roll -= moves[key][group];
+        roll -= weight(moves[key], group);
         if (roll <= 0) return key;
       }
     }
@@ -577,14 +799,17 @@
       name = key;
       start = now;
       const move = moves[key];
-      nextIdle = now + move.seconds + 2 + random() * 6;
+      nextIdle = now + move.seconds + 14 + random() * 20 + traitValue('calmness') * 12;
+      recent.push(key);
+      if (recent.length > 6) recent.shift();
+      lastFamily = move.family;
       if (move.cooldown) {
         ready.set(key, now + move.cooldown);
         lastIdle = key;
       }
       if (move.dance || key === 'victory') {
         lastDance = key;
-        nextDance = now + 45 + random() * 15;
+        nextDance = now + 180 + random() * 120 + traitValue('calmness') * 60;
       }
     }
     function signal(type) {
@@ -598,10 +823,15 @@
         nextReaction = now + 8;
       }
     }
-    function step(dt, { hanging, quiet, reducedMotion } = {}) {
+    function step(dt, nextContext = {}) {
+      const { hanging, quiet, reducedMotion } = nextContext;
+      traits = nextContext.traits || traits;
+      if (!Number.isFinite(dt) || dt <= 0) return;
       now += dt;
       if (quiet || reducedMotion) {
         name = undefined;
+        nextIdle = Math.max(nextIdle, now + 14);
+        nextDance = Math.max(nextDance, now + 180);
         return;
       }
       if (name && now - start >= moves[name].seconds) name = undefined;
@@ -611,14 +841,18 @@
       const move = moves[name];
       const t = (now - start) / move.seconds;
       const pulse = Math.sin(Math.PI * t) ** 2;
+      const intensity = move.trait ? 0.65 + 0.35 * traitValue(move.trait) : 1;
       // Wind back before the beat, then let the head trail the body.
       const beat = 2 * Math.PI * (move.cycles || 1) * (t - 0.095);
-      const wave = pulse * Math.sin(beat);
-      const trail = move.cycles ? pulse * Math.sin(beat - 0.58) : pulse;
+      const wave = pulse * Math.sin(beat) * intensity;
+      const trail = (move.cycles ? pulse * Math.sin(beat - 0.58) : pulse) * intensity;
       return {
         name,
         progress: t,
         gesture: move.gesture,
+        blink: pulse * (move.blink || 0),
+        yawn: pulse * (move.yawn || 0),
+        sniff: pulse * (move.sniff || 0),
         sway: wave * (move.sway || 0),
         bob: trail * (move.bob || 0),
         tilt: trail * (move.tilt || 0),
@@ -643,7 +877,16 @@
     world.signal(returning ? 'welcome' : 'hello');
   }
 
-  const api = { createExpression, greet, createBehavior, presets, defaultSettings, weatherOptions, duration };
+  const api = {
+    personalityMoves,
+    createExpression,
+    greet,
+    createBehavior,
+    presets,
+    defaultSettings,
+    weatherOptions,
+    duration,
+  };
   if (typeof module === 'object') module.exports = api;
   else globalThis.SlothBehavior = api;
 })();

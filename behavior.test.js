@@ -68,7 +68,7 @@ test('10,000 sloth-hours per personality give different sleep and exploration bu
   assert.ok(curious.awakeMotion > shy.awakeMotion);
 });
 
-test('different first-minute reactions, soft attention reach and quiet optional baby call', () => {
+test('different first reactions, infrequent attention reaches and quiet optional baby call', () => {
   const shy = pet('Shy');
   const curious = pet('Curious');
   const cursor = { x: 50, y: 150 };
@@ -84,7 +84,7 @@ test('different first-minute reactions, soft attention reach and quiet optional 
     let calls = 0,
       first,
       reach;
-    for (let i = 0; i < 600; i++) {
+    for (let i = 0; i < 24000; i++) {
       const intent = animal.step(0.1, { cursor });
       if (intent.whistle) calls++;
       if (intent.activity === 'reach') {
@@ -168,7 +168,7 @@ test('weekly visits request a descent, dig only on the floor and end on return',
 test('interrupted reaches pause through turns and grabs, preserving preferred hand and hold time', () => {
   const animal = pet('Cheerful');
   let intent;
-  for (let i = 0; i < 600; i++) {
+  for (let i = 0; i < 24000; i++) {
     intent = animal.step(0.1);
     if (intent.activity === 'reach' && intent.progress > 0.35) break;
   }
@@ -263,12 +263,13 @@ test('expressive idles vary, random dances require a grip and have a separate co
     priorIdle,
     priorDance = -Infinity;
   const dances = [];
-  for (let i = 0; i < 1200; i++) {
+  const catalog = require('./behavior').personalityMoves;
+  for (let i = 0; i < 12000; i++) {
     const t = i / 4;
     const move = player.step(0.25, { hanging: t >= 60 });
     if (move && move.name !== last) {
-      if (['shimmy', 'sway', 'wave', 'nod'].includes(move.name)) {
-        assert.ok(t >= 60 && t - priorDance >= 45);
+      if (['shimmy', 'sway', 'wave', 'nod'].includes(move.name) || catalog[move.name]?.dance) {
+        assert.ok(t >= 60 && t - priorDance >= 180);
         priorDance = t;
         dances.push(move.name);
       } else {
@@ -298,4 +299,65 @@ test('taps interrupt idles immediately, double taps celebrate, quiet and reduced
   assert.equal(player.step(0.1, { quiet: true }), undefined);
   player.signal('pet');
   assert.equal(player.step(0.1, { reducedMotion: true }), undefined);
+});
+
+test('48 distinct physical variations are reachable and DNA traits change the behavior distribution', () => {
+  const { personalityMoves, createExpression } = require('./behavior');
+  const names = Object.keys(personalityMoves);
+  assert.ok(names.length >= 40);
+  const poses = names.map(name => {
+    const { trait, family, cooldown, weight, ...pose } = personalityMoves[name];
+    assert.ok(trait && family && cooldown >= 100 && weight >= 0);
+    assert.ok(pose.seconds >= 10);
+    return JSON.stringify(pose);
+  });
+  assert.equal(new Set(poses).size, names.length, 'Every variation has its own physical configuration');
+  const seen = new Set();
+  const affinityCounts = {};
+  for (const trait of new Set(names.map(name => personalityMoves[name].trait))) {
+    let seed = 9821;
+    const player = createExpression(() => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 2 ** 32;
+    });
+    const traits = Object.fromEntries(names.map(name => [personalityMoves[name].trait, 0.02]));
+    traits[trait] = 0.98;
+    let prior, previousFamily;
+    const last = new Map();
+    let matching = 0,
+      total = 0;
+    for (let i = 0; i < 24000; i++) {
+      const move = player.step(0.5, { traits, hanging: true });
+      if (move && move.name !== prior && personalityMoves[move.name]) {
+        const config = personalityMoves[move.name];
+        assert.ok(i * 0.5 - (last.get(move.name) ?? -Infinity) >= config.cooldown);
+        assert.notEqual(previousFamily, config.family);
+        previousFamily = config.family;
+        last.set(move.name, i * 0.5);
+        seen.add(move.name);
+        total++;
+        matching += Number(config.trait === trait);
+      } else if (move && !personalityMoves[move.name]) previousFamily = undefined;
+      prior = move?.name;
+    }
+    affinityCounts[trait] = matching / total;
+    const baseline = names.filter(name => personalityMoves[name].trait === trait).length / names.length;
+    assert.ok(affinityCounts[trait] > baseline * 2, trait + ' should favor its own actions');
+  }
+  assert.equal(seen.size, names.length, 'Every variation was exercised');
+});
+
+test('attention requests never occur in the first five minutes and grooming has a three-minute cooldown', () => {
+  const animal = pet('Cheerful');
+  let previous;
+  let lastGroom = -Infinity;
+  for (let i = 0; i < 2400; i++) {
+    const intent = animal.step(0.5, { cursor: { x: 50, y: 100 } });
+    if (i < 600) assert.notEqual(intent.activity, 'reach');
+    if (intent.activity !== previous && ['scratch', 'rake', 'lick'].includes(intent.activity)) {
+      assert.ok(i * 0.5 - lastGroom >= 180);
+      lastGroom = i * 0.5;
+    }
+    previous = intent.activity;
+  }
 });

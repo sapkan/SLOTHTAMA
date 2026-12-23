@@ -22,7 +22,7 @@ The Mac check inspects the Intel and Apple silicon slices and runs the app on th
 ## Manual desktop checks
 
 1. Launch twice. Expect one sloth, an upper-left portrait and a working system tray. Confirm typing and clicking through empty areas still work.
-2. Hover or tap the portrait. Feed or brush, try a free outfit, place and rotate a branch, exit Edit and reopen Stats. Try keyboard navigation and reduced motion.
+2. Click or tap the portrait. Feed or brush, try a free outfit, place and rotate a branch, exit Edit and reopen Stats. Try keyboard navigation and reduced motion.
 3. Drag near each edge and let go. Check three or more grips during turns. Release in open space to see a short fall. Resize the display while the sloth is far from the origin.
 4. Export a backup from DNA, restart and compare the name, Sloth ID, outfit and items. Import the same backup. A Recovery Code restores identity only.
 5. Use Ctrl+W or Cmd+W, then Show sloth in the tray. Verify login registration after a real sign-out, display hotplug with mixed DPI and the Wayland fallback on appropriate systems.
