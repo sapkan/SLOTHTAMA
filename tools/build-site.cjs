@@ -7,8 +7,9 @@ const { execFileSync } = require('node:child_process');
 const { validate, latest, platforms, releases } = require('./site-downloads.cjs');
 const project = path.resolve(__dirname, '..');
 const source = path.join(project, 'site');
-const target = path.resolve(process.argv[2] || path.join(project, 'build', 'site'));
+const target = path.resolve(process.argv[2] || path.join(project, 'dist', 'site'));
 const option = process.argv[3];
+const deployment = !process.argv[2];
 const html = text =>
   String(text).replace(
     /[&<>"']/g,
@@ -49,6 +50,7 @@ async function run() {
   ) {
     throw Error('SLOTHY_SITE_URL must be an HTTPS URL ending in a slash.');
   }
+  if (deployment) fs.rmSync(target, { recursive: true, force: true });
   fs.mkdirSync(target, { recursive: true });
   for (const name of ['screenshots', 'site.js', 'style.css'])
     fs.cpSync(path.join(source, name), path.join(target, name), { recursive: true });
@@ -62,7 +64,7 @@ async function run() {
     : relativeMeta;
   const beta = manifest.status === 'unsigned-beta';
   const published = Object.values(manifest.downloads).some(Boolean);
-  const restricted = process.env.SLOTHY_PRIVATE_SITE === 'true';
+  const restricted = process.env.SLOTHY_PRIVATE_SITE === 'true' || manifest.access === 'github';
   const access = 'Downloads require a GitHub account with access to this repository.';
   const status = beta
     ? 'Unsigned beta for testing. Windows SmartScreen or macOS Gatekeeper may block the installer. Check the SHA-256 and read the release notes before installing.'
@@ -106,6 +108,7 @@ async function run() {
         .map(([key, value]) => card(key, value, manifest.downloads[key], manifest.version))
         .join('\n')
     );
+  if (/<!--(?!\s*Copyright\b)[^>]*-->/.test(index)) throw Error('Unfilled landing page placeholder.');
   fs.writeFileSync(path.join(target, 'index.html'), index);
   fs.writeFileSync(
     path.join(target, '404.html'),

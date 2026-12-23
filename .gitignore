@@ -20,3 +20,5 @@ dist/
 .npmrc
 npm-debug.log*
 .DS_Store
+
+.wrangler/

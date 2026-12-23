@@ -6,7 +6,7 @@ Copyright (c) 2026 sapkan. All rights reserved. Slothy! is proprietary and confi
 
 A plain JavaScript Electron app with one transparent canvas overlay per display. The sloth lives on the primary display by default. It crawls the floor, climbs the walls and hangs upside down from the ceiling of that display's work area.
 
-For the landing page and limited demo, follow the [local site instructions](site/README.md). A private repository can restrict access to Pages and Releases. The preview uses a temporary pet. The desktop app stores your pet locally.
+For the landing page and limited demo, follow the [local site instructions](site/README.md). A private repository can restrict access to Pages and Releases. The preview has its own browser save. The desktop app stores your pet locally.
 
 See the [beta changes](CHANGELOG.md), [verification report](docs/BETA-VERIFICATION.md) and [QA steps](QA.md).
 
@@ -88,7 +88,7 @@ debug window still work. Wayland does not expose other apps' windows.
 
 ## Browser preview
 
-Build with `node tools/build-preview.js` and serve `build/preview` with any local static web server. Use **Branch**, **Ground** and **Pick up** to compare poses. Focus the sloth and press **Enter** or **Space** to pet it or use the selected tool. Care and wardrobe changes use a temporary profile. The browser remembers the sound toggle and whether it has greeted you. Switch tabs to pause the simulation. Tune movement durations and weights in the `moves` table in `behavior.js`.
+Build with `node tools/build-preview.js` and serve `build/preview` with any local static web server. Use **Branch**, **Ground** and **Pick up** to compare poses. Focus the sloth and press **Enter** or **Space** to pet it or use the selected tool. The browser remembers the preview bond, wardrobe, sound toggle and greeting. Reset clears the bond and wardrobe. Switch tabs to pause the simulation. Tune movement durations and weights in the `moves` table in `behavior.js`.
 
 ## Distribution and beta builds
 
@@ -108,4 +108,4 @@ In Settings, **Report a problem** opens the review form. **Ctrl+Shift+R** or **C
 4. Upload reviewed artifacts, then sign the channel policy with the exact content version and installer hashes. Serve the policy and renderer bundles over HTTPS. Use a small beta rollout, verify live reload and rollback, and increase the percentage after reviewing results. See [feed format and controls](docs/UPDATE-FEED.md).
 5. Codex can prepare and test code, document failures, and, with authorization, open a beta PR. The owner holds the private keys, configures GitHub Secrets and hosting, publishes signed policies and releases, and approves promotion to stable.
 
-Build the landing page with `node tools/build-site.cjs`. It includes the browser demo and has a separate [GitHub Pages workflow](.github/workflows/pages.yml). Use the `--latest` option after the output path for published release metadata. The [privacy draft](docs/PRIVACY-DRAFT.md), [terms draft](docs/TERMS-DRAFT.md), and [asset notices](THIRD_PARTY_LICENSES.md) are ready for owner review.
+Build the landing page with `npm run build:site`. See the [Cloudflare deployment guide](docs/DEPLOY.md). It includes the browser demo and has a separate [GitHub Pages workflow](.github/workflows/pages.yml). Use the `--latest` option after the output path for published release metadata. The [privacy draft](docs/PRIVACY-DRAFT.md), [terms draft](docs/TERMS-DRAFT.md), and [asset notices](THIRD_PARTY_LICENSES.md) are ready for owner review.

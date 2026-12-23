@@ -20,14 +20,17 @@
     "pack": "electron-builder --config packaging/release.cjs --dir --publish never",
     "dist:linux": "electron-builder --config packaging/release.cjs --linux AppImage --x64 --publish never",
     "dist:win": "electron-builder --config packaging/release.cjs --win nsis --x64 --publish never",
-    "dist:mac": "electron-builder --config packaging/release.cjs --mac dmg zip --universal --publish never"
+    "dist:mac": "electron-builder --config packaging/release.cjs --mac dmg zip --universal --publish never",
+    "build:site": "node tools/build-site.cjs",
+    "verify:site": "node tools/qa/verify-built-site.cjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
     "axe-core": "4.14.1",
     "electron": "45.8.1",
     "electron-builder": "26.18.0",
-    "playwright": "1.62.1"
+    "playwright": "1.62.1",
+    "wrangler": "4.177.0"
   },
   "optionalDependencies": {
     "get-windows": "10.0.0"

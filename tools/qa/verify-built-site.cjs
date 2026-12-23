@@ -1,0 +1,121 @@
+// Copyright (c) 2026 sapkan. All rights reserved.
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const { createServer } = require('node:http');
+const { createReadStream, readdirSync, readFileSync, statSync } = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const repo = path.resolve(__dirname, '../..');
+const root = path.join(repo, 'dist/site');
+const types = {
+  '.html': 'text/html',
+  '.css': 'text/css',
+  '.js': 'text/javascript',
+  '.json': 'application/json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.webm': 'video/webm',
+  '.xml': 'application/xml',
+  '.txt': 'text/plain',
+};
+
+async function verify() {
+  execFileSync(process.execPath, [path.join(repo, 'tools/build-site.cjs')], { stdio: 'inherit' });
+  const files = new Set(
+    readdirSync(root, { recursive: true }).filter(file => statSync(path.join(root, file)).isFile())
+  );
+  assert.ok(files.size <= 20000);
+  const privateSources = /^(main|preload|save|identity|economy|stats|renderer|web-host-shim)\.js$/;
+  for (const file of files) {
+    const fullPath = path.join(root, file);
+    assert.ok(
+      types[path.extname(file)] && !privateSources.test(path.basename(file)),
+      'Unexpected asset: ' + file
+    );
+    assert.ok(statSync(fullPath).size <= 25 * 1024 * 1024, 'Oversize asset: ' + file);
+    if (file.endsWith('.html')) {
+      assert.doesNotMatch(readFileSync(fullPath, 'utf8'), /<!--(?!\s*Copyright\b)[\s\S]*?-->/, file);
+    }
+  }
+  const server = createServer((req, res) => {
+    const pathname = new URL(req.url, 'http://localhost').pathname;
+    const file = pathname.slice(1) + (pathname.endsWith('/') ? 'index.html' : '');
+    if (!files.has(file)) return res.writeHead(404).end();
+    res.writeHead(200, { 'Content-Type': types[path.extname(file)] });
+    createReadStream(path.join(root, file)).pipe(res);
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  let browser;
+  try {
+    browser = await chromium.launch({ executablePath: process.env.PREVIEW_BROWSER || undefined });
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('response', response => {
+      if (response.status() >= 400) errors.push(response.status() + ' ' + response.url());
+    });
+    const references = new Set();
+    for (const file of files) {
+      if (!file.endsWith('.html')) continue;
+      await page.goto(origin + '/' + file.replace(/(^|\/)index\.html$/, '$1'));
+      const links = await page
+        .locator('[href], [src], [poster]')
+        .evaluateAll(nodes =>
+          nodes.map(
+            node => node.getAttribute('href') ?? node.getAttribute('src') ?? node.getAttribute('poster')
+          )
+        );
+      for (const href of links) {
+        const url = new URL(href, page.url());
+        if (url.origin === origin) references.add(new URL(url.pathname + url.search, origin).href);
+      }
+    }
+    for (const file of files) {
+      if (!file.endsWith('.css')) continue;
+      for (const [, ref] of readFileSync(path.join(root, file), 'utf8').matchAll(
+        /url\(['"]?([^)'"]+)['"]?\)/g
+      )) {
+        const url = new URL(ref, origin + '/' + file);
+        if (url.origin === origin) references.add(url.href);
+      }
+    }
+    for (const url of references) {
+      const response = await page.request.get(url);
+      assert.equal(response.status(), 200, url);
+      await response.dispose();
+    }
+    await page.goto(origin + '/');
+    assert.equal(await page.locator('[data-download]').count(), 3);
+    await page.locator('#load-demo').click();
+    const demo = page.frameLocator('iframe');
+    await demo.locator('#preview-loading').waitFor({ state: 'hidden', timeout: 60000 });
+    await demo.getByRole('button', { name: 'Pet', exact: true }).click();
+    assert.equal(await demo.locator('#health').textContent(), 'Bond 1');
+    await page.goto(origin + '/demo/');
+    await page.locator('#preview-loading').waitFor({ state: 'hidden', timeout: 60000 });
+    assert.equal(await page.locator('#health').textContent(), 'Bond 1');
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    await page.locator('#preview-loading').waitFor({ state: 'hidden', timeout: 60000 });
+    assert.equal(await page.locator('#health').textContent(), 'Bond 0');
+    assert.deepEqual(errors, []);
+    console.log(
+      'Verified',
+      files.size,
+      'deployable files and',
+      references.size,
+      'local asset and page URLs.'
+    );
+  } finally {
+    await browser?.close();
+    server.close();
+  }
+}
+
+verify().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

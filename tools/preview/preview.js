@@ -35,6 +35,14 @@ function previewUnavailable() {
     debug = false,
     previous = 0;
   let dye = 'Original';
+  const previewKey = 'slothy-preview-save-v1';
+  function remember() {
+    try {
+      localStorage.setItem(previewKey, JSON.stringify({ bond: wellness.bond, equips, dye }));
+    } catch {
+      // The preview still works when browser storage is disabled.
+    }
+  }
   const logo = $('logo').getContext('2d');
   logo.setTransform(1.52, 0, 0, -1.52, 60, 60);
   SlothPortrait.draw(
@@ -202,6 +210,7 @@ function previewUnavailable() {
   function use() {
     const tool = selected;
     tend(wellness, tool, Date.now());
+    remember();
     shared = true;
     world.signal(tool, point);
     SlothAudio.play('tap');
@@ -219,7 +228,10 @@ function previewUnavailable() {
     if (action === 'groom' && (selected === 'brush' || selected === 'cloth')) return use();
     choose(null);
     const gain = !shared;
-    if (gain) connect(wellness);
+    if (gain) {
+      connect(wellness);
+      remember();
+    }
     shared = true;
     kit();
     world.signal(action, point);
@@ -301,6 +313,7 @@ function previewUnavailable() {
       button.onclick = () => {
         if (equips[item.slot] === item.id) delete equips[item.slot];
         else equips[item.slot] = item.id;
+        remember();
         for (const b of $('rack').children)
           b.setAttribute('aria-pressed', String(b === button && !!equips[item.slot]));
       };
@@ -319,6 +332,17 @@ function previewUnavailable() {
   })) {
     $('category').add(new Option(label, id));
   }
+  wellness = normalize();
+  try {
+    const remembered = JSON.parse(localStorage.getItem(previewKey));
+    wellness = normalize({ bond: remembered?.bond });
+    for (const item of items) {
+      if (item.slot && remembered?.equips?.[item.slot] === item.id) equips[item.slot] = item.id;
+    }
+    if (colors.some(color => color.name === remembered?.dye)) dye = remembered.dye;
+  } catch {
+    // Ignore unavailable storage or a malformed preview save.
+  }
   for (const color of colors) {
     const button = document.createElement('button');
     button.style.backgroundColor = color.value;
@@ -331,6 +355,7 @@ function previewUnavailable() {
         equips.outfit = 'moss-knit';
         rack();
       }
+      remember();
       for (const b of $('dyes').children) b.setAttribute('aria-pressed', String(b === button));
     };
     $('dyes').append(button);
@@ -340,7 +365,12 @@ function previewUnavailable() {
     debug = !debug;
     $('bones').setAttribute('aria-pressed', String(debug));
   };
-  $('restart').onclick = () => location.reload();
+  $('restart').onclick = () => {
+    try {
+      localStorage.removeItem(previewKey);
+    } catch {}
+    location.reload();
+  };
   function volume() {
     $('sound').setAttribute('aria-pressed', String(SlothAudio.muted));
     $('sound').title = SlothAudio.muted ? 'Unmute sound' : 'Mute sound';
@@ -356,7 +386,6 @@ function previewUnavailable() {
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') choose(null);
   });
-  wellness = normalize();
   save.wellness = wellness;
   volume();
   choose(null);

@@ -3,11 +3,11 @@
 Build a static landing page and browser demo with Node.js 24.
 
 ```sh
-node tools/build-site.cjs
-python3 -m http.server 3000 --bind 127.0.0.1 --directory build/site
+npm run build:site
+python3 -m http.server 3000 --bind 127.0.0.1 --directory dist/site
 ```
 
-The default manifest leaves desktop downloads in the **Coming soon** state. With `--latest`, the build first looks for a stable release. Before the first stable release it can use a published prerelease with a versioned title such as `Slothy! v1.0.0-beta.1 (unsigned beta)` with the corresponding tag version. Drafts and files without a GitHub SHA-256 digest are omitted. The resulting HTML has ordinary links and works with JavaScript disabled.
+The default manifest lists the current private GitHub beta installers. GitHub requires sign-in and repository access to download them. With `--latest`, the build first looks for a stable release. Before the first stable release it can use a published prerelease with a versioned title such as `Slothy! v1.0.0-beta.1 (unsigned beta)` with the corresponding tag version. Drafts and files without a GitHub SHA-256 digest are omitted. The resulting HTML has ordinary links and works with JavaScript disabled.
 
 ```sh
 node tools/site-downloads.cjs --latest

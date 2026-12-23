@@ -48,6 +48,8 @@ async function run() {
   }
   const manifest = path.join(temp, 'downloads.json');
   fs.writeFileSync(manifest, JSON.stringify({ version: '1.2.3', downloads: assetByOS }));
+  const pendingManifest = path.join(temp, 'pending.json');
+  fs.writeFileSync(pendingManifest, JSON.stringify({ version: null, downloads: {} }));
   const unavailableManifest = path.join(temp, 'unavailable.json');
   fs.writeFileSync(
     unavailableManifest,
@@ -58,7 +60,7 @@ async function run() {
     })
   );
   for (const [site, args] of [
-    ['pending', []],
+    ['pending', [pendingManifest]],
     ['private', [manifest]],
     ['approved', [manifest]],
     ['unavailable', [unavailableManifest]],
