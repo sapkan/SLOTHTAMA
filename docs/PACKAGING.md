@@ -29,11 +29,11 @@ The build hook checks that UI, updater, tray and habitat assets are present in t
 
 On the unsigned beta path, macOS uses a local ad hoc signature for Apple silicon. It provides no publisher assurance or notarization. Windows installers are unsigned. The workflow exercises the Linux AppImage, the app inside the mounted DMG and the installed Windows app against a pre-rename profile.
 
-A manual run of **Distribution candidates** builds unsigned artifacts. By default it stops after testing. With explicit owner approval, select **main**, **beta** and **Publish this unsigned beta**. The publication job requires a beta version, a new tag, the current main commit and all three passing package jobs. It checks the size and SHA-256 of all three installers and the checksum file on a draft before making the prerelease public. It never marks a beta as latest. After publication, run the Pages workflow on main, then **Verify live Slothy! downloads**.
+A manual run of **Distribution candidates** builds unsigned artifacts. By default it stops after testing. With explicit owner approval, select **main**, **beta** and **Publish this unsigned beta**. The publication job requires a beta version, a new tag, the current main commit and all three passing package jobs. It checks the size and SHA-256 of all three installers and the checksum file on a draft before publishing the prerelease to repository members. It never marks a beta as latest. After publication, generate and commit the download manifest as described in [DEPLOY.md](DEPLOY.md), then verify the live downloads.
 
-A version tag of the form `v1.2.3-beta.1` or `v1.2.3` must match the version in `package.json`. Tagged builds upload to an unpublished GitHub Release draft. The owner reviews the candidates and chooses when to publish the draft. Published release assets cannot be replaced by this workflow.
+A version tag of the form `v1.2.3-beta.1` or `v1.2.3` must match the version in `package.json`. After all three package jobs pass, tagged builds create a draft, verify uploaded sizes and SHA-256 digests, and publish it. Beta tags publish a prerelease, never the latest stable release. Create a tag only when publication is authorized. Published release assets cannot be replaced by this workflow.
 
-Before a signed tag build, create GitHub environments named `distribution-signing` and `distribution-draft`. Limit them to approved release references and add required reviewers where available. Put signing credentials in the signing environment secrets. Set its variable `SLOTH_SIGN_TAGS` to `true` when all signing credentials are ready. A tagged signing run requires both sets of credentials. Temporary Apple key material lives in the runner's private temporary directory and is removed at the end of the step. [GitHub environment access controls](https://docs.github.com/actions/deployment/targeting-different-environments/managing-environments-for-deployment)
+Before a signed tag build, create GitHub environments named `distribution-signing` (tags) and `distribution-check` (manual builds). Limit them to approved release references and add required reviewers where available. Put signing credentials in the signing environment secrets. Set its variable `SLOTH_SIGN_TAGS` to `true` when all signing credentials are ready. A tagged signing run requires both sets of credentials. Temporary Apple key material lives in the runner's private temporary directory and is removed at the end of the step. [GitHub environment access controls](https://docs.github.com/actions/deployment/targeting-different-environments/managing-environments-for-deployment)
 
 ### Windows with Azure Artifact Signing
 
@@ -63,7 +63,7 @@ Use environment-specific GitHub configuration variables for `SLOTH_UPDATE_PUBLIC
 
 ## Packaged smoke checklist
 
-- Launch the fresh candidate. Verify that the tray icon appears, the hint explains the hover dock, and a click through a clear desktop area reaches the app underneath.
+- Launch the fresh candidate. Verify that the tray icon appears, the hint explains the click-to-open dock, and a click through a clear desktop area reaches the app underneath.
 - Move the pet via the tray to another monitor, including asymmetric positions and different scaling. Disconnect that monitor and verify it returns to the primary work area.
 - Toggle **Launch at login**, sign out and back in, then toggle it off and repeat. Verify that closing the overlay hides it and that the tray can bring it back.
 - Quit the previous version and start the candidate. Verify that the companion's ID, coat, outfits, bond and placements match the original save. Check that installer removal keeps the profile.

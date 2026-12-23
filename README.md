@@ -44,6 +44,8 @@ Each planted paw stays anchored to its surface while the body shifts or another 
 
 ## Personality and movement
 
+Your sloth’s inherited traits weight 48 slow animation variations: curious scans, shy glances, affectionate gestures, sleepy stretches and playful sways. Recent moves are excluded from selection, and individual cooldowns keep them from repeating too often. Automatic handshakes wait at least five minutes after launch; autonomous grooming has a three-minute cooldown. Quiet mode and reduced motion suppress decorative accents.
+
 Open **••• → Stats** to set weather or enable weekly visits. Pet a sleeping sloth to wake it. Baby whistles are off by default. The UI uses soft, low-pass filtered tones with up to 5% pitch variation. To override a sound, supply a licensed WAV in `assets/audio/` named `hover.wav`, `tap.wav`, `tab.wav` or `purchase.wav`. For new overlay accessories, set the matching entry's `sprite` in `items.json` to a transparent PNG or WebP such as `assets/accessories/crown.png`. The original felt hat and knit scarf use their existing rig drawings.
 
 The **Adoption Certificate** in **DNA** shows your Sloth ID and offers a Recovery Code and QR. Keep a **Download my sloth** backup if you want to move the full profile. Import shows the sloth's name, age, and coin balance before switching, and writes a rescue copy of the current profile first. A Recovery Code restores the generated identity, with a new inventory and progress. Renames and other edits are included in full backups.
