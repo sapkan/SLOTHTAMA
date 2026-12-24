@@ -19,14 +19,15 @@ Push site changes or updated `site/downloads.json` to `main`. The
 `deploy-site.yml` workflow installs Node 24, locked dependencies and Chromium,
 builds, verifies, and deploys using the Wrangler version pinned in the npm lockfile.
 Deployments use a concurrency group so they run one at a time.
-The workflow checks for these **repository Actions secrets** before installing
+The workflow checks for the **repository Actions secret** before installing
 dependencies. Only a repository admin can add them under **Settings → Secrets
 and variables → Actions → Repository secrets**.
 
 - `CLOUDFLARE_API_TOKEN`: a Cloudflare token scoped to the Slothy account with
   Account / Workers Scripts / Edit. Verify it can upload Worker static assets.
   The existing workers.dev address needs no zone routes permission.
-- `CLOUDFLARE_ACCOUNT_ID`: the target account ID shown in Cloudflare's account overview.
+The workflow defaults to Slothy’s Cloudflare account ID. A repository Actions secret
+named `CLOUDFLARE_ACCOUNT_ID` can explicitly supply the same account ID.
 
 If Cloudflare Workers Builds is still connected to this repository, disable its
 automatic deployment trigger when adopting this workflow. That trigger has its
