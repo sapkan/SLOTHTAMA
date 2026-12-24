@@ -68,6 +68,7 @@ body > canvas { display: block; z-index: 1; touch-action: none; }
 }
 #pet-launcher {
   width: 50px; height: 50px; padding: 0;
+  touch-action: none;
   border: 2px solid #e5e3cd;
   border-radius: 50%;
   background: radial-gradient(circle at 40% 25%,#f4efd7,#a0b795);
@@ -103,6 +104,15 @@ body > canvas { display: block; z-index: 1; touch-action: none; }
   transform: translate(-7px,-9px) scale(.97); opacity: 0; visibility: hidden; pointer-events: none;
 }
 #pet-panel.open { opacity: 1; transform: none; visibility: visible; pointer-events: auto; }
+#pet-ui #pet-launcher { cursor: grab; }
+#pet-ui #pet-launcher:active { cursor: grabbing; }
+#pet-ui.portrait-moved #pet-launcher { left: var(--portrait-left); top: var(--portrait-top); }
+#pet-ui.portrait-moved #pet-panel {
+  left: var(--dock-left); top: var(--dock-edge); max-height: var(--dock-room);
+}
+#pet-ui.portrait-moved.dock-above #pet-panel {
+  top: auto; bottom: calc(100% - var(--dock-edge)); transform-origin: bottom left;
+}
 #pet-panel[inert], #pet-panel[inert] * { pointer-events: none !important; }
 #pet-ui.reduced #pet-panel { transform: none; }
 #pet-ui.reduced * { animation: none !important; }
@@ -117,6 +127,12 @@ body > canvas { display: block; z-index: 1; touch-action: none; }
 #pet-ui #pet-edit[aria-pressed=true] { background: #854c2e; }
 #pet-ui .panel-header button:hover:enabled, #pet-ui #pin[aria-pressed=true] { background: #e3f2eb; }
 #pet-ui #pet-close { font-size: 24px; font-weight: 400; }
+#desktop-visibility { padding: 0 12px 8px; }
+#pet-ui #hide-slothy {
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--line);
+  border-radius: 12px; background: #edf6f0; color: var(--green); font: inherit;
+}
+#pet-ui #hide-slothy:hover { background: #ddf1e7; }
 .pet-tabs { display: flex; flex-wrap: wrap; padding: 0 9px 9px; border-bottom: 1px solid var(--line); }
 #pet-ui .pet-tabs button { flex: auto; padding: 0 5px; color: #426456; background: transparent; border: 0; border-radius: 10px; font-size: 12px; font-weight: 550; }
 #pet-ui .pet-tabs [aria-selected=true] { color: #21654f; background: #ddf1e7; }

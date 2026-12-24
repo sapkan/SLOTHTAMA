@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const playwright = require('playwright');
-const { latest, releases, verifyAsset } = require('../site-downloads.cjs');
+const { validate, verifyAsset } = require('../site-downloads.cjs');
 
 const userAgents = {
   windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
@@ -18,8 +18,16 @@ async function run() {
   const url = new URL(process.argv[2]);
   assert.ok(url.pathname.endsWith('/'), 'Use the project URL with its trailing slash.');
   const canonical = process.env.SLOTH_SITE_CANONICAL || url.href;
-  const release = await latest();
-  assert.notEqual(release.status, 'unavailable', 'GitHub Releases could not be verified.');
+  const downloadBase = process.env.SLOTHY_DOWNLOAD_BASE_URL;
+  const manifest = validate(JSON.parse(fs.readFileSync(path.join(__dirname, '../../site/downloads.json'))));
+  const release = {
+    downloads: Object.fromEntries(
+      Object.entries(manifest.downloads).map(([platform, asset]) => [
+        platform,
+        downloadBase && asset ? { ...asset, url: new URL(asset.name, downloadBase).href } : null,
+      ])
+    ),
+  };
   const published = Object.values(release.downloads).filter(Boolean);
   if (process.env.SLOTH_REQUIRE_DOWNLOADS === '1')
     assert.equal(published.length, 3, 'Expected a public installer for each desktop platform.');
@@ -88,7 +96,7 @@ async function run() {
       if (published.some(asset => asset.url === link)) continue;
       if (link.startsWith(url.origin))
         assert.ok(link.startsWith(url.href), 'Resource leaves the project subpath: ' + link);
-      else assert.ok(link === releases || link === releases.replace(/releases$/, 'issues'), link);
+      else assert.fail('Unexpected external link: ' + link);
       const result = await fetch(link, { signal: AbortSignal.timeout(60000) });
       await result.body?.cancel();
       assert.equal(result.status, 200, link);
@@ -156,10 +164,7 @@ async function run() {
       await staticPage.locator('[data-download]').evaluateAll(links => links.map(link => link.href)),
       published.map(asset => asset.url)
     );
-    assert.equal(
-      await staticPage.getByText('Browse GitHub Releases', { exact: true }).getAttribute('href'),
-      releases
-    );
+    assert.doesNotMatch(await staticPage.content(), /github/i);
     await noJS.close();
     for (const [platform, userAgent] of Object.entries(userAgents)) {
       const asset = release.downloads[platform];

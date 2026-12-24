@@ -59,7 +59,7 @@
         playTour.hidden = true;
         tour.focus({ preventScroll: true });
       } catch {
-        playTour.textContent = 'Retry tour';
+        playTour.textContent = 'Try playing again';
         document.querySelector('.gallery').open = true;
       }
     };
@@ -70,17 +70,17 @@
   video.controls = false;
   toggle.hidden = false;
   video.addEventListener('play', () => {
-    toggle.textContent = 'Pause clip';
+    toggle.textContent = 'Pause close-up';
   });
   video.addEventListener('pause', () => {
-    toggle.textContent = 'Play clip';
+    toggle.textContent = 'Play close-up';
   });
   let optedOut = false;
   toggle.onclick = () => {
     optedOut = !video.paused;
     if (video.paused)
       video.play().catch(() => {
-        toggle.textContent = 'Retry clip';
+        toggle.textContent = 'Try playing again';
       });
     else video.pause();
   };

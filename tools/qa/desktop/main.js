@@ -166,6 +166,17 @@ app
       );
       assert.equal((await snapshot()).dna.name, 'Almond');
       console.log('backup exported and restored through Electron IPC');
+      assert.equal(
+        await run('document.querySelector("#hide-slothy").getBoundingClientRect().height >= 44'),
+        true
+      );
+      await click('#hide-slothy');
+      await until(() => BrowserWindow.getAllWindows().every(window => !window.isVisible()));
+      trayMenu.items.find(item => item.label === 'Show sloth').click();
+      await until(() => win.isVisible());
+      await until(() => run('!document.querySelector("#pet-ui").hidden'));
+      assert.equal((await snapshot()).dna.name, 'Almond');
+      console.log('Hide Slothy hides the overlay and the tray restores the same pet');
       await run('window.cursorUpdates=0; petHost.onCursor(()=>window.cursorUpdates++); void 0;');
       await delay(120);
       const updates = await run('window.cursorUpdates');
@@ -176,6 +187,34 @@ app
       await until(() => win.isVisible());
       await until(() => run('window.cursorUpdates > ' + updates));
       console.log('close-to-tray and stationary-cursor tracking after reopening verified');
+      win.focus();
+      await click('#pet-close');
+      const portraitBounds = () =>
+        run('document.querySelector("#pet-launcher").getBoundingClientRect().toJSON()');
+      const start = await portraitBounds();
+      const x = Math.round(start.x + start.width / 2);
+      const y = Math.round(start.y + start.height / 2);
+      const endX = win.getContentBounds().width - 35;
+      const endY = win.getContentBounds().height - 65;
+      win.webContents.sendInputEvent({ type: 'mouseMove', x, y });
+      win.webContents.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 });
+      win.webContents.sendInputEvent({ type: 'mouseMove', x: endX, y: endY, button: 'left' });
+      await until(async () => (await portraitBounds()).x > start.x + 50);
+      win.webContents.sendInputEvent({ type: 'mouseUp', x: endX, y: endY, button: 'left', clickCount: 1 });
+      await until(() => run('!!JSON.parse(localStorage.getItem("sloth-ui-v1")).portraitPosition'));
+      assert.equal(await run('document.querySelector("#pet-panel").classList.contains("open")'), false);
+      const moved = await portraitBounds();
+      await click('#pet-launcher');
+      await until(() =>
+        run(`(() => {
+          const panel = document.querySelector('#pet-panel');
+          const dock = panel.getBoundingClientRect();
+          const bubble = document.querySelector('#pet-launcher').getBoundingClientRect();
+          return panel.classList.contains('open') && dock.bottom <= bubble.top &&
+            dock.left >= 0 && dock.right <= innerWidth && dock.top >= 0;
+        })()`)
+      );
+      console.log('portrait drag leaves the dock closed, and clicking opens it in bounds above the portrait');
       const loaded = new Promise(resolve => win.webContents.once('did-finish-load', resolve));
       const stopped = new Promise(resolve => win.webContents.once('render-process-gone', resolve));
       const waitForStage = (event, message) =>
@@ -189,6 +228,11 @@ app
       await waitForStage(stopped, 'Renderer did not stop after the crash request');
       await waitForStage(loaded, 'Renderer did not reload after stopping');
       await until(() => run('!!document.querySelector(".care-view canvas")'));
+      await until(() => run('!document.querySelector("#pet-ui").hidden'));
+      assert.deepEqual(await portraitBounds(), moved);
+      await run('document.querySelector("#reset-portrait").click()');
+      assert.deepEqual(await portraitBounds(), start);
+      console.log('portrait position survives renderer reload and can be reset');
       assert.equal(await run('petHost.getData().then(d=>d.save.dna.name)'), 'Almond');
       const restored = await snapshot();
       assert.equal(restored.wellness.bond, 1);

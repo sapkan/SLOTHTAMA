@@ -32,7 +32,7 @@ When the network is unavailable, a queued report and its chosen attachments can 
 
 The service uses incoming connection information to limit abuse and estimate separate reporting sources. Different users may share a source, so that estimate is approximate. The service groups similar failures and uses the reports to investigate defects or respond to an issue.
 
-The planned deployment retains reported details and the included attachments in private storage for up to 30 days. Confirm production retention, deletion schedules for service backups and host logs, support access, and rights-request processes before publication. Aggregate notices and public GitHub issues may include severity, approximate count, app and content versions and a reference. Descriptions, diagnostics, screenshots and backup files remain in private report review.
+The planned deployment retains reported details and the included attachments in private storage for up to 30 days. Confirm production retention, deletion schedules for service backups and host logs, support access, and rights-request processes before publication. Aggregate notices and public issue summaries may include severity, approximate count, app and content versions and a reference. Descriptions, diagnostics, screenshots and backup files remain in private report review.
 
 ## Children and contact
 

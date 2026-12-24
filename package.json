@@ -24,6 +24,7 @@
     "build:site": "node tools/build-site.cjs",
     "verify:site": "node tools/qa/verify-built-site.cjs",
     "predeploy": "npm run build:site",
+    "deploy": "npm run predeploy && wrangler deploy",
     "release:metadata": "node --use-env-proxy tools/release-metadata.cjs"
   },
   "devDependencies": {

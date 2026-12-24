@@ -46,11 +46,11 @@
     <div class="debug-resize" aria-label="Resize fake window"></div>
   </div>
   <div id="pet-ui" hidden>
-    <button id="pet-launcher" type="button" aria-label="Show sloth controls" aria-controls="pet-panel" aria-expanded="false">
+    <button id="pet-launcher" type="button" aria-label="Sloth controls" title="Click to open. Drag or use the arrow keys to move." aria-controls="pet-panel" aria-expanded="false">
       <span id="tool-badge" hidden></span>
       <canvas id="portrait" width="144" height="144" aria-hidden="true"></canvas>
     </button>
-    <button id="first-hint" type="button" hidden>Click or tap the portrait for controls. Use the tray to show or quit Slothy! <span aria-hidden="true">×</span></button>
+    <button id="first-hint" type="button" hidden>Click or tap the portrait for controls. Drag it to move it. <span aria-hidden="true">×</span></button>
     <section id="pet-panel" aria-label="Sloth controls" inert aria-hidden="true">
       <header class="panel-header">
         <button id="pet-edit" type="button" aria-pressed="false" aria-keyshortcuts="E" title="Edit items (E)">
@@ -63,6 +63,9 @@
         <button id="help" aria-label="Shortcuts" aria-expanded="false">?</button>
         <button id="pet-close" type="button" aria-label="Close sloth controls">×</button>
       </header>
+      <div id="desktop-visibility" hidden>
+        <button id="hide-slothy" type="button" title="Hide the pet and portrait. Bring them back from the system tray.">Hide Slothy</button>
+      </div>
       <p id="save-status" role="status"></p>
       <p id="shortcuts" hidden><kbd>E</kbd> Edit · <kbd>Esc</kbd> Close · <kbd>D</kbd> Physics<br><kbd>←</kbd> <kbd>→</kbd> Switch tabs or nudge an item</p>
       <p id="edit-banner" hidden>Choose an object to move or rotate.</p>
@@ -100,6 +103,7 @@
           <label>Reduce motion <input id="reduced" type="checkbox"></label>
           <label>Show a needs dot <input id="alerts" type="checkbox"></label>
         </div>
+        <button type="button" id="reset-portrait">Reset portrait position</button>
         <section class="release-settings">
           <strong>Updates</strong>
           <p id="release-status" role="status"></p>

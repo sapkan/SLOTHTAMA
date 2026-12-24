@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { validate, latest, platforms, releases } = require('./site-downloads.cjs');
+const { validate, latest, platforms } = require('./site-downloads.cjs');
 const project = path.resolve(__dirname, '..');
 const source = path.join(project, 'site');
 const target = path.resolve(process.argv[2] || path.join(project, 'dist', 'site'));
@@ -18,9 +18,9 @@ const html = text =>
 function card(key, platform, asset, version) {
   const control = asset
     ? `<a class="button primary" data-download="${key}" href="${html(asset.url)}">Download for ${platform.label}</a>`
-    : '<button class="button" type="button" disabled>Coming soon</button>';
+    : '<button class="button" type="button" disabled>Download unavailable</button>';
   const metadata = asset
-    ? `<dl><dt>Version</dt><dd>${html(version)}</dd><dt>Size</dt><dd>${asset.bytes.toLocaleString('en-US')} bytes</dd><dt>Released</dt><dd>${new Date(asset.date).toISOString().slice(0, 10)}</dd><dt>SHA-256</dt><dd><code>${asset.sha256}</code></dd></dl>`
+    ? `<dl><dt>Version</dt><dd>${html(version)}</dd><dt>Size</dt><dd>${Math.ceil(asset.bytes / 1_000_000)} MB</dd><dt>Released</dt><dd>${new Date(asset.date).toISOString().slice(0, 10)}</dd><dt>SHA-256</dt><dd><code>${asset.sha256}</code></dd></dl>`
     : '';
   return `<li><h3>${platform.label}</h3><p>${platform.format}</p>${control}${metadata}</li>`;
 }
@@ -62,17 +62,35 @@ async function run() {
     ? `<link rel="canonical" href="${html(canon.href)}"><meta property="og:url" content="${html(canon.href)}">
 <meta property="og:image" content="${html(new URL('screenshots/slothy-social.jpg', canon))}"><meta name="twitter:image" content="${html(new URL('screenshots/slothy-social.jpg', canon))}">`
     : relativeMeta;
-  const beta = manifest.status === 'unsigned-beta';
-  const published = Object.values(manifest.downloads).some(Boolean);
-  const restricted = process.env.SLOTHY_PRIVATE_SITE === 'true' || manifest.access === 'github';
-  const access = 'Downloads require a GitHub account with access to this repository.';
+  const downloadBase = process.env.SLOTHY_DOWNLOAD_BASE_URL
+    ? new URL(process.env.SLOTHY_DOWNLOAD_BASE_URL)
+    : null;
+  if (
+    downloadBase &&
+    (downloadBase.protocol !== 'https:' ||
+      downloadBase.username ||
+      downloadBase.password ||
+      downloadBase.search ||
+      downloadBase.hash ||
+      !downloadBase.pathname.endsWith('/') ||
+      /(^|[.])(?:github[.]com|githubusercontent[.]com|github[.]io)$/i.test(downloadBase.hostname))
+  ) {
+    throw Error('SLOTHY_DOWNLOAD_BASE_URL must be a public HTTPS download directory ending in a slash.');
+  }
+  const restricted = process.env.SLOTHY_PRIVATE_SITE === 'true';
+  const downloads = Object.fromEntries(
+    Object.entries(manifest.downloads).map(([key, asset]) => [
+      key,
+      downloadBase && asset ? { ...asset, url: new URL(asset.name, downloadBase).href } : null,
+    ])
+  );
+  const published = Object.values(downloads).some(Boolean);
+  const beta = published && manifest.status === 'unsigned-beta';
   const status = beta
-    ? 'Unsigned beta for testing. Windows SmartScreen or macOS Gatekeeper may block the installer. Check the SHA-256 and read the release notes before installing.'
-    : manifest.status === 'unavailable'
-      ? 'Release information is unavailable. Check GitHub Releases below.'
-      : published
-        ? 'Choose the installer for your desktop.'
-        : 'Desktop downloads are coming soon. The browser demo is available now.';
+    ? 'These are early test builds. Your computer may warn you about the installer. See the help below.'
+    : published
+      ? 'Choose the kind of computer you use.'
+      : 'Desktop downloads are currently unavailable. You can still watch Slothy or try the browser sample.';
   const index = fs
     .readFileSync(path.join(source, 'index.html'), 'utf8')
     .replace(
@@ -80,32 +98,19 @@ async function run() {
       restricted ? '<meta name="robots" content="noindex,nofollow">' : absoluteMeta
     )
     .replace(
-      '        <!-- access note -->',
-      restricted && published ? `        <p class="access-note">${access}</p>` : ''
-    )
-    .replace(
-      '<!-- releases link -->',
-      published || manifest.status === 'unavailable'
-        ? `<p><a href="${html(releases)}">Browse GitHub Releases</a></p>`
-        : ''
-    )
-    .replace(
       '        <!-- release badge -->',
       beta ? '        <span class="beta">Unsigned beta · ' + html(manifest.version) + '</span>' : ''
     )
     .replace(
       '<!-- hero media -->',
-      '<video controls muted playsinline loop preload="none" poster="screenshots/slothy-poster.webp" width="800" height="500" aria-label="A sloth resting beneath a branch"><source src="screenshots/slothy-loop.webm" type="video/webm"></video>'
+      '<video controls muted playsinline loop preload="none" poster="screenshots/desktop-closeup.webp" width="800" height="520" aria-label="Close-up of Slothy crawling and climbing on a desktop"><source src="screenshots/desktop-closeup.webm" type="video/webm"></video>'
     )
-    .replace('<!-- release status -->', restricted && published ? status + ' ' + access : status)
-    .replace(
-      '<!-- footer version -->',
-      html(manifest.version ? 'Version ' + manifest.version : 'Release pending')
-    )
+    .replace('<!-- release status -->', status)
+    .replace('<!-- footer version -->', html(published ? 'Version ' + manifest.version : 'Release pending'))
     .replace(
       '<!-- download cards -->',
       Object.entries(platforms)
-        .map(([key, value]) => card(key, value, manifest.downloads[key], manifest.version))
+        .map(([key, value]) => card(key, value, downloads[key], manifest.version))
         .join('\n')
     );
   if (/<!--(?!\s*Copyright\b)[^>]*-->/.test(index)) throw Error('Unfilled landing page placeholder.');

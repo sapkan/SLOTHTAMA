@@ -481,6 +481,9 @@ function reloadContent(checkpoint, { fallback = false } = {}) {
 }
 
 function registerIpc() {
+  ipcMain.on('pet:hide', event => {
+    if (activeOverlay(event)) hidePet();
+  });
   ipcMain.on('pet:renderer-ready', (event, version) => {
     const overlay = ownedOverlay(event);
     if (overlay?.contentVersion === version) contentSession?.ready(overlay.display.id, version);

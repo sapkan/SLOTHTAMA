@@ -2,13 +2,15 @@
 
 ## Deploy
 
-Run `npm run build:site` to generate `dist/site`, then `npx wrangler deploy`.
-Wrangler's build hook runs `npm run predeploy`, which rebuilds the site.
+- Deploy: `npm run deploy` (builds `dist/site`, then uploads).
+- After any change to `site/`, run `npm run verify:site` before deploying.
+- Never deploy `site/` directly.
+- The Worker name is `slothy`. Never change it.
+- Keep `assets.directory` set to `./dist/site`. Never set it to `"."`.
 
 ## Never
 
-Never set `assets.directory` to `.` or deploy `site/` directly. Keep Worker name
-`slothy` and assets directory `./dist/site`. Keep `main.js`, `preload.js`,
+Keep `main.js`, `preload.js`,
 `save.js`, `identity.js`, `economy.js` and `stats.js` out of deployed assets.
 Never commit tokens or `.env` files or put installers in Worker assets.
 

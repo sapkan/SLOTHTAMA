@@ -46,6 +46,8 @@ async function run() {
       sha256: createHash('sha256').update(payload).digest('hex'),
     };
   }
+  const deliveryBase = 'https://downloads.example.test/slothy/';
+  const deliveryUrl = asset => deliveryBase + asset.name;
   const manifest = path.join(temp, 'downloads.json');
   fs.writeFileSync(manifest, JSON.stringify({ version: '1.2.3', downloads: assetByOS }));
   const pendingManifest = path.join(temp, 'pending.json');
@@ -69,7 +71,11 @@ async function run() {
       process.execPath,
       [path.join(root, 'tools/build-site.cjs'), path.join(temp, site), ...args],
       {
-        env: { ...process.env, SLOTHY_PRIVATE_SITE: String(site === 'private') },
+        env: {
+          ...process.env,
+          SLOTHY_PRIVATE_SITE: String(site === 'private'),
+          SLOTHY_DOWNLOAD_BASE_URL: site === 'approved' ? deliveryBase : '',
+        },
       }
     );
   }
@@ -104,7 +110,7 @@ async function run() {
       res.end(
         pathname === '/approved/' && new URL(req.url, 'http://localhost/').searchParams.has('fixtures')
           ? Object.values(assetByOS).reduce(
-              (html, asset) => html.replaceAll(asset.url, '/redirect/' + asset.name),
+              (html, asset) => html.replaceAll(deliveryUrl(asset), '/redirect/' + asset.name),
               data.toString()
             )
           : data
@@ -265,23 +271,24 @@ async function run() {
     }
     await page.goto(base + '/private/');
     assert.equal(await page.locator('meta[name="robots"]').getAttribute('content'), 'noindex,nofollow');
-    assert.equal(await page.locator('[data-download]').count(), 3);
-    assert.match(await page.locator('.access-note').textContent(), /GitHub account/);
+    assert.equal(await page.locator('[data-download]').count(), 0);
+    assert.equal(await page.locator('.platforms button:disabled').count(), 3);
     assert.match(await page.locator('.platform-line').textContent(), /Windows, macOS and Linux/);
     await page.goto(base + '/unavailable/');
     assert.equal(await page.locator('.platforms button:disabled').count(), 3);
-    assert.ok(await page.getByText(/Release information is unavailable/).isVisible());
-    assert.equal(
-      await page.getByRole('link', { name: 'Browse GitHub Releases' }).getAttribute('href'),
-      releases
-    );
+    assert.ok(await page.getByText(/Desktop downloads are currently unavailable/).isVisible());
+    for (const route of ['', 'privacy.html', 'terms.html', 'license.html', 'demo/']) {
+      const response = await page.request.get(base + '/private/' + route);
+      assert.equal(response.status(), 200);
+      assert.doesNotMatch(await response.text(), /github/i, route);
+    }
     assert.deepEqual(errors, []);
     const noJS = await browser.newContext({ javaScriptEnabled: false });
     const staticPage = await noJS.newPage();
     await staticPage.goto(base + '/approved/');
     assert.deepEqual(
       await staticPage.locator('[data-download]').evaluateAll(links => links.map(link => link.href)),
-      Object.values(assetByOS).map(asset => asset.url)
+      Object.values(assetByOS).map(deliveryUrl)
     );
     assert.equal(await staticPage.getByText('A sloth for your desktop', { exact: true }).isVisible(), true);
     await noJS.close();

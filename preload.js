@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('petHost', {
   onRelease: callback => subscribe('pet:release', callback),
   update: request => ipcRenderer.invoke('pet:update', request),
   openReports: () => ipcRenderer.send('pet:reports'),
+  hide: () => ipcRenderer.send('pet:hide'),
   reportRequest: request => ipcRenderer.invoke('report:request', request),
   onDebug: callback => subscribe('pet:debug', callback),
   reportPanel: rect => ipcRenderer.send('obstacles:panel', rect),

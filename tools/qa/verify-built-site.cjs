@@ -37,7 +37,9 @@ async function verify() {
     );
     assert.ok(statSync(fullPath).size <= 25 * 1024 * 1024, 'Oversize asset: ' + file);
     if (file.endsWith('.html')) {
-      assert.doesNotMatch(readFileSync(fullPath, 'utf8'), /<!--(?!\s*Copyright\b)[\s\S]*?-->/, file);
+      const html = readFileSync(fullPath, 'utf8');
+      assert.doesNotMatch(html, /<!--(?!\s*Copyright\b)[\s\S]*?-->/, file);
+      assert.doesNotMatch(html, /github/i, file);
     }
   }
   const server = createServer((req, res) => {
@@ -89,7 +91,12 @@ async function verify() {
       await response.dispose();
     }
     await page.goto(origin + '/');
-    assert.equal(await page.locator('[data-download]').count(), 3);
+    const manifest = JSON.parse(readFileSync(path.join(repo, 'site/downloads.json'), 'utf8'));
+    const expected = process.env.SLOTHY_DOWNLOAD_BASE_URL
+      ? Object.values(manifest.downloads).filter(Boolean).length
+      : 0;
+    assert.equal(await page.locator('[data-download]').count(), expected);
+    assert.equal(await page.locator('.platforms button:disabled').count(), 3 - expected);
     await page.locator('#load-demo').click();
     const demo = page.frameLocator('iframe');
     await demo.locator('#preview-loading').waitFor({ state: 'hidden', timeout: 60000 });

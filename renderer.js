@@ -130,6 +130,9 @@
     showHint = !localStorage.getItem('sloth-hint-v1');
   let activeTab = 'care';
   let fallback;
+  let portraitDrag;
+  let draggedPortrait = false;
+  const clampUnit = value => Math.min(1, Math.max(0, value));
   function paintBubble() {
     const ctx = $('portrait').getContext('2d');
     ctx.setTransform(1.72, 0, 0, 1.72, 72, 73);
@@ -231,6 +234,37 @@
     for (const [key, value] of Object.entries(area)) {
       document.documentElement.style.setProperty(`--work-${key}`, `${value}px`);
     }
+    positionPortrait();
+  }
+
+  function positionPortrait() {
+    const { x, y } = prefs.portraitPosition || {};
+    const area = layout?.area;
+    ui.classList.toggle('portrait-moved', Number.isFinite(x) && Number.isFinite(y));
+    if (!area || !layout.active || !ui.classList.contains('portrait-moved')) return;
+    const size = launcher.offsetWidth;
+    const left = area.x + clampUnit(x) * Math.max(0, area.width - size);
+    const top = area.y + clampUnit(y) * Math.max(0, area.height - launcher.offsetHeight);
+    const above = top - area.y;
+    const below = area.y + area.height - top - launcher.offsetHeight;
+    const dockLeft = Math.max(area.x, Math.min(left, area.x + area.width - panel.offsetWidth));
+    ui.style.setProperty('--portrait-left', left + 'px');
+    ui.style.setProperty('--portrait-top', top + 'px');
+    ui.style.setProperty('--dock-left', dockLeft + 'px');
+    ui.style.setProperty('--dock-edge', (above > below ? top - 9 : top + launcher.offsetHeight + 9) + 'px');
+    ui.style.setProperty('--dock-room', Math.max(0, Math.max(above, below) - 17) + 'px');
+    ui.classList.toggle('dock-above', above > below);
+  }
+
+  function movePortrait(left, top) {
+    const area = layout.area;
+    prefs.portraitPosition = {
+      x: clampUnit((left - area.x) / Math.max(1, area.width - launcher.offsetWidth)),
+      y: clampUnit((top - area.y) / Math.max(1, area.height - launcher.offsetHeight)),
+    };
+    if (!hint.hidden) dismissHint();
+    positionPortrait();
+    queueRegions();
   }
 
   function showFake() {
@@ -356,6 +390,7 @@
     const inside = Boolean(
       layout?.active &&
         (held ||
+          portraitDrag ||
           fakeDrag ||
           (pointer &&
             regions.some(
@@ -430,6 +465,7 @@
     showFake();
     if (!next.active) {
       held = false;
+      finishPortraitDrag();
       fakeDrag = null;
       debugRegions = [];
       pointer = undefined;
@@ -497,7 +533,55 @@
     }
   }
 
-  launcher.addEventListener('click', () => {
+  launcher.addEventListener('pointerdown', event => {
+    if (!layout?.active || !event.isPrimary || event.button !== 0) return;
+    const { x, y } = launcher.getBoundingClientRect();
+    portraitDrag = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      left: x,
+      top: y,
+    };
+    draggedPortrait = false;
+    launcher.setPointerCapture(event.pointerId);
+    queueRegions();
+  });
+  launcher.addEventListener('pointermove', event => {
+    if (portraitDrag?.id !== event.pointerId || !layout?.active) return;
+    const dx = event.clientX - portraitDrag.x;
+    const dy = event.clientY - portraitDrag.y;
+    if (!draggedPortrait && Math.hypot(dx, dy) < 6) return;
+    draggedPortrait = true;
+    movePortrait(portraitDrag.left + dx, portraitDrag.top + dy);
+  });
+  function finishPortraitDrag(event) {
+    if (!portraitDrag || (event && portraitDrag.id !== event.pointerId)) return;
+    const { id } = portraitDrag;
+    portraitDrag = undefined;
+    if (launcher.hasPointerCapture(id)) launcher.releasePointerCapture(id);
+    if (draggedPortrait) applySettings();
+    queueRegions();
+  }
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    launcher.addEventListener(type, finishPortraitDrag);
+  launcher.addEventListener('keydown', event => {
+    const delta = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[
+      event.key
+    ];
+    if (!layout?.active || !delta || event.altKey || event.metaKey || event.ctrlKey) return;
+    event.preventDefault();
+    const { x, y } = launcher.getBoundingClientRect();
+    movePortrait(x + delta[0], y + delta[1]);
+    applySettings();
+  });
+  $('reset-portrait').addEventListener('click', () => {
+    delete prefs.portraitPosition;
+    positionPortrait();
+    applySettings();
+  });
+  launcher.addEventListener('click', event => {
+    if (event.detail && draggedPortrait) return;
     if (shop?.isEditing()) return closePanel();
     requestControls('toggle');
   });
@@ -505,6 +589,13 @@
     if (keyboard) requestControls('focus');
   });
   $('pet-close').addEventListener('click', closePanel);
+  if (typeof petHost.hide === 'function') {
+    $('desktop-visibility').hidden = false;
+    $('hide-slothy').addEventListener('click', async () => {
+      await saveNotes();
+      petHost.hide();
+    });
+  }
   $('open-reports').onclick = () => petHost.openReports();
   $('check-update').onclick = async () => {
     const button = $('check-update');
