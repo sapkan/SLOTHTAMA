@@ -160,7 +160,7 @@ async function run() {
       assert.equal(
         await page
           .locator('video')
-          .evaluateAll(videos => videos.length === 2 && videos.every(video => video.paused && video.muted)),
+          .evaluateAll(videos => videos.length === 3 && videos.every(video => video.paused && video.muted)),
         true
       );
       const paths = await page

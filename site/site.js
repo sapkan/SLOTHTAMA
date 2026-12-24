@@ -70,10 +70,10 @@
   video.controls = false;
   toggle.hidden = false;
   video.addEventListener('play', () => {
-    toggle.textContent = 'Pause close-up';
+    toggle.textContent = 'Pause clip';
   });
   video.addEventListener('pause', () => {
-    toggle.textContent = 'Play close-up';
+    toggle.textContent = 'Play clip';
   });
   let optedOut = false;
   toggle.onclick = () => {

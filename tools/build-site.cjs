@@ -103,7 +103,7 @@ async function run() {
     )
     .replace(
       '<!-- hero media -->',
-      '<video controls muted playsinline loop preload="none" poster="screenshots/desktop-closeup.webp" width="800" height="520" aria-label="Close-up of Slothy crawling and climbing on a desktop"><source src="screenshots/desktop-closeup.webm" type="video/webm"></video>'
+      '<video controls muted playsinline loop preload="none" poster="screenshots/desktop-closeup.webp" width="960" height="720" aria-label="Slothy walks along the desktop while a checklist is used"><source src="screenshots/desktop-closeup.webm" type="video/webm"></video>'
     )
     .replace('<!-- release status -->', status)
     .replace('<!-- footer version -->', html(published ? 'Version ' + manifest.version : 'Release pending'))
