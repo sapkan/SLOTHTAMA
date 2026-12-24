@@ -47,6 +47,16 @@ browser. Set `SLOTHY_DOWNLOAD_BASE_URL` to that directory (including the trailin
 slash) in the local environment and as a **repository Actions variable** for CI.
 The generated page shows downloads as unavailable when no directory is configured.
 Installers stay outside the Worker static asset directory.
+
+To mirror the files from the current release manifest, run **Deploy Slothy
+website** manually with **publish_installers** enabled. The workflow uses the
+dedicated `slothy-public-installers` R2 bucket and checks the public files
+against the manifest before deploying the site. This step needs **Workers R2
+Storage: Edit** on the Slothy account. Set the repository secret
+`CLOUDFLARE_R2_TOKEN` if the deployment token only has permission to edit Workers.
+The managed `r2.dev` address is rate limited. Use a custom download domain for
+sustained public traffic and set `SLOTHY_DOWNLOAD_BASE_URL` for future deploys.
+
 Set `SLOTHY_PRIVATE_SITE=true` to discourage indexing. Use Cloudflare Access to
 restrict who can visit.
 

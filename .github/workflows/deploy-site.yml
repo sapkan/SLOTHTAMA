@@ -16,6 +16,11 @@ on:
       - 'LICENSE'
       - 'THIRD_PARTY_LICENSES.md'
   workflow_dispatch:
+    inputs:
+      publish_installers:
+        description: Mirror verified beta installers to the public Slothy download bucket
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -48,6 +53,12 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: Publish verified installers
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_R2_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+        run: node tools/publish-downloads.cjs
       - run: npx playwright install --with-deps chromium
       - run: npm run build:site
       - run: npm run verify:site
