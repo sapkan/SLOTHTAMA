@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
+const { setTimeout: delay } = require('node:timers/promises');
 const { validate, verifyAsset } = require('./site-downloads.cjs');
 
 async function main() {
@@ -79,12 +80,26 @@ async function main() {
         { stdio: 'inherit' }
       );
     }
-    const result = await api('PUT', '/' + bucket + '/domains/managed', { enabled: true });
+    const managedDomain = '/' + bucket + '/domains/managed';
+    const current = await api('GET', managedDomain);
+    const result = current.enabled ? current : await api('PUT', managedDomain, { enabled: true });
     if (!result.enabled || !/^pub-[a-f0-9]+\.r2\.dev$/i.test(result.domain))
       throw Error('R2 did not return an enabled public download domain.');
     const base = 'https://' + result.domain + '/';
+    console.log('Checking public download base:', base);
     for (const asset of assets) {
-      await verifyAsset({ ...asset, url: new URL(asset.name, base).href });
+      const publicAsset = { ...asset, url: new URL(asset.name, base).href };
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await verifyAsset(publicAsset);
+          break;
+        } catch (error) {
+          if (attempt >= 7 || !/^Asset returned HTTP (401|403|404|429|50[0234])$/.test(error.message))
+            throw error;
+          console.log(asset.name + ': ' + error.message + '. Retrying public verification in 10 seconds.');
+          await delay(10000);
+        }
+      }
       console.log('Verified public installer:', asset.name, asset.bytes, 'bytes', asset.sha256);
     }
     fs.appendFileSync(envFile, 'SLOTHY_DOWNLOAD_BASE_URL=' + base + '\n');
