@@ -31,7 +31,13 @@ async function main() {
 
   const directory = path.resolve('dist');
   const installers = target.files.map(suffix => 'Slothy-' + version + '-' + suffix);
-  const channelFile = (beta ? 'beta' : 'latest') + target.update + '.yml';
+  const latest = 'latest' + target.update + '.yml';
+  const betaFile = 'beta' + target.update + '.yml';
+  // GitHub builds may emit the default channel filename even for prereleases.
+  // Keep the generated update data intact and publish it under the beta channel.
+  if (beta && !fs.existsSync(path.join(directory, betaFile)))
+    fs.copyFileSync(path.join(directory, latest), path.join(directory, betaFile), fs.constants.COPYFILE_EXCL);
+  const channelFile = beta ? betaFile : latest;
   const names = [...installers, channelFile];
   for (const installer of installers) {
     const blockmap = installer + '.blockmap';

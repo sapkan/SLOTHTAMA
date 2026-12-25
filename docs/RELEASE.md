@@ -10,7 +10,9 @@
    that tag can receive a missing platform, but published installer files cannot
    be replaced. To run the current workflow on a tag that already exists, run
    **Distribution candidates** from `main` with `release_tag` set to `vVERSION`.
-   This builds the tagged source without moving the tag.
+   This builds the tagged source without moving the tag. If a completed push run
+   for that same tag has already passed the native launch checks, its numeric
+   run ID can be supplied as `verified_run` to reuse those artifacts.
 5. [Distribution candidates](../.github/workflows/release.yml) validates the
    version and runs the tests and lint before building Windows NSIS on
    `windows-latest`, universal macOS DMG and ZIP on `macos-latest`, and Linux

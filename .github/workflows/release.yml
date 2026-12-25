@@ -17,6 +17,9 @@ on:
       release_tag:
         description: Build and publish installers for an existing tag without moving it
         type: string
+      verified_run:
+        description: Optional run ID to reuse successful packages built by a push of the same tag
+        type: string
 
 permissions:
   contents: read
@@ -52,6 +55,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           REQUESTED_TAG: ${{ inputs.release_tag }}
+          VERIFIED_RUN: ${{ inputs.verified_run }}
           MANUAL_BETA: ${{ inputs.publish_beta }}
           TEST_CHANNEL: ${{ inputs.channel }}
           SLOTH_SIGN_TAGS: ${{ vars.SLOTH_SIGN_TAGS }}
@@ -60,6 +64,9 @@ jobs:
           version=$(node -p 'require("./package.json").version')
           source=$(git rev-parse HEAD)
           tag=$REQUESTED_TAG
+          if [[ -n "$VERIFIED_RUN" ]]; then
+            [[ "$VERIFIED_RUN" =~ ^[0-9]+$ && -n "$tag" && "$MANUAL_BETA" != true ]]
+          fi
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then tag=$GITHUB_REF_NAME; fi
           if [[ "$MANUAL_BETA" == true ]]; then
             [[ -z "$tag" && "$GITHUB_REF" == refs/heads/main && "$TEST_CHANNEL" == beta ]]
@@ -115,6 +122,7 @@ jobs:
 
   package:
     needs: prepare
+    if: inputs.verified_run == ''
     permissions:
       contents: write
     strategy:
@@ -255,6 +263,85 @@ jobs:
           persist-credentials: false
       - name: Publish this platform's verified installer and update files
         if: needs.prepare.outputs.release_id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SLOTH_RELEASE_ID: ${{ needs.prepare.outputs.release_id }}
+          SLOTH_RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          SLOTH_RELEASE_PLATFORM: ${{ matrix.platform }}
+        run: node release-tools/tools/publish-release.cjs
+
+  recover-platform:
+    needs: prepare
+    if: inputs.verified_run != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: win
+            check: Install and launch the Windows candidate
+          - platform: linux
+            check: Launch packaged Linux app in an isolated X11 session
+          - platform: mac
+            check: Verify universal macOS app
+    continue-on-error: ${{ matrix.platform == 'mac' }}
+    steps:
+      - name: Verify the package provenance and launch check
+        id: verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERIFIED_RUN: ${{ inputs.verified_run }}
+          SOURCE: ${{ needs.prepare.outputs.source }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          CHECK: ${{ matrix.check }}
+        run: |
+          set -euo pipefail
+          run="repos/$GH_REPO/actions/runs/$VERIFIED_RUN"
+          gh api "$run" | jq -e --arg tag "$TAG" --arg source "$SOURCE" '
+            .path == ".github/workflows/release.yml" and .event == "push" and
+            .head_branch == $tag and .head_sha == $source and .status == "completed"
+          ' >/dev/null
+          ready=$(gh api "$run/jobs?per_page=100" | jq --arg check "$CHECK" '
+            any(.jobs[]; .conclusion == "success" and
+              any(.steps[]; .name == $check and .conclusion == "success"))
+          ')
+          if [[ "$ready" != true ]]; then
+            echo "No successful package from this run for $CHECK."
+            if [[ "${{ matrix.platform }}" != mac ]]; then exit 1; fi
+          fi
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: steps.verified.outputs.ready == 'true'
+        with:
+          ref: ${{ needs.prepare.outputs.source }}
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        if: steps.verified.outputs.ready == 'true'
+        with:
+          ref: ${{ github.sha }}
+          path: release-tools
+          sparse-checkout: tools/publish-release.cjs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: steps.verified.outputs.ready == 'true'
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v8
+        if: steps.verified.outputs.ready == 'true'
+        with:
+          name: distribution-${{ matrix.platform }}
+          path: dist
+          run-id: ${{ inputs.verified_run }}
+          github-token: ${{ github.token }}
+      - name: Publish this platform's verified installer and update files
+        if: steps.verified.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
