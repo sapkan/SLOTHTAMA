@@ -122,7 +122,7 @@ app
       await click('.care-progress summary');
       assert.equal(await run('document.querySelector(".care-progress").open'), true);
       await click('#boutique-tab');
-      await click('.bt-fast');
+      await click('.bt-shortcuts .bt-fast');
       const preview = '[aria-label="Preview Harbor tee"]';
       await click(preview);
       await until(() => run('!!document.querySelector(".bt-preview .fitting")'));
@@ -140,6 +140,21 @@ app
       assert.equal(dressed.stats.coins, initial.stats.coins + 15 - 125);
       assert.equal(dressed.inventory.harbor, 1);
       console.log('single-tap care, pet feedback, free gift, try-on, dye and outfit swap verified');
+      await click('.bt-code summary');
+      const redeem = code =>
+        run(`document.querySelector('.bt-code-input').value = ${JSON.stringify(code)};
+          document.querySelector('.bt-code-form').requestSubmit();`);
+      await redeem('not-a-code');
+      await until(() =>
+        run('document.querySelector(".bt-code-status").textContent.includes("didn’t match")')
+      );
+      assert.equal((await snapshot()).stats.coins, dressed.stats.coins);
+      await redeem('dobbychompx2');
+      await until(() =>
+        run('document.querySelector(".bt-code-status").textContent === "3,000 coins added."')
+      );
+      assert.equal((await snapshot()).stats.coins, dressed.stats.coins + 3000);
+      console.log('Boutique rejects invalid codes and credits 3,000 coins through the save service');
       await run(
         'document.querySelector("#dna-tab").click(); document.querySelector(".recovery-code").open=true'
       );
@@ -240,6 +255,7 @@ app
       assert.equal(restored.dye, 'Ocean');
       assert.deepEqual(restored.equipped, dressed.equipped);
       assert.deepEqual(restored.inventory, dressed.inventory);
+      assert.equal(restored.stats.coins, dressed.stats.coins + 3000);
       console.log('forced renderer crash recovered the renamed sloth, care and wardrobe');
     }
     const hours = Number(process.env.SLOTH_SOAK_HOURS || 0);

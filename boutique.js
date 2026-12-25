@@ -65,7 +65,38 @@
       return { color, swatch };
     });
     fabric.append(selection, palette);
-    root.append(header, shortcuts, fabric, status, grid);
+    const codeBox = element('details', 'bt-code');
+    const codeForm = element('form', 'bt-code-form');
+    const code = element('input', 'bt-code-input');
+    code.type = 'text';
+    code.required = true;
+    code.maxLength = 64;
+    code.autocomplete = 'off';
+    code.spellcheck = false;
+    code.setAttribute('aria-label', 'Boutique code');
+    const redeem = element('button', 'bt-fast', 'Redeem');
+    redeem.type = 'submit';
+    const codeStatus = element('p', 'bt-code-status');
+    codeStatus.setAttribute('role', 'status');
+    codeForm.append(code, redeem);
+    codeBox.append(element('summary', '', 'Enter code'), codeForm, codeStatus);
+    codeForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (pending || redeem.disabled) return;
+      redeem.disabled = true;
+      codeStatus.textContent = '';
+      try {
+        const result = await dispatch({ type: 'redeem-code', code: code.value });
+        if (result?.save) update(result.save);
+        codeStatus.textContent = result?.ok ? '3,000 coins added.' : result?.error || 'Could not redeem.';
+        if (result?.ok) code.value = '';
+      } catch {
+        codeStatus.textContent = 'Could not redeem. Try again.';
+      } finally {
+        redeem.disabled = false;
+      }
+    });
+    root.append(header, shortcuts, codeBox, fabric, status, grid);
 
     const cards = items
       .filter(item => item.slot)

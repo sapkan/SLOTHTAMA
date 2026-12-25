@@ -1,5 +1,12 @@
 # Slothy! changelog
 
+## 1.0.0-beta.3
+
+- Drag the portrait to a new spot or reset its position in Settings. The dock follows it and stays on screen.
+- Hide Slothy and its portrait from the dock. Bring both back from the system tray.
+- Redeem the Boutique test code for 3,000 coins. The coins are saved immediately.
+- Includes the click-only dock and the personality variations from the beta 2 candidate.
+
 ## 1.0.0-beta.2
 
 - Click or tap the portrait to open controls. Hovering leaves the dock closed, including while moving across other applications' tabs.

@@ -193,6 +193,11 @@
   function applyAction(save, action, items, makeId, options) {
     const next = copySave(save);
     switch (action?.type) {
+      case 'redeem-code':
+        if (typeof action.code !== 'string' || action.code.trim() !== 'dobbychompx2')
+          throw new Error('That code didn’t match. Check it and try again.');
+        next.stats.coins = Math.min(Number.MAX_SAFE_INTEGER, next.stats.coins + 3000);
+        return next;
       case 'tend':
         wellness.tend(next.wellness, action.tool, next.updatedAt);
         next.stats.affection = percentage(next.stats.affection + 2);
