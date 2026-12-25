@@ -89,15 +89,17 @@ jobs:
               --jq ".[] | select(.tag_name == \"$tag\") | .id")
             if [[ -z "$release_id" ]]; then
               title="Slothy! $tag"
-              prerelease=false
+              options=(--draft --verify-tag --latest=false)
               if [[ "$channel" == beta ]]; then
-                prerelease=true
+                options+=(--prerelease)
                 if [[ "$sign" != 1 ]]; then title+=" (unsigned beta)"; fi
               fi
-              release_id=$(gh api --method POST "repos/$GH_REPO/releases" \
-                -f tag_name="$tag" -f target_commitish="$source" -f name="$title" \
-                -F draft=true -F prerelease="$prerelease" -F generate_release_notes=true --jq .id)
+              gh release create "$tag" "${options[@]}" --title "$title" \
+                --notes 'Verified installers are added as their platform checks finish.'
+              release_id=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+                --jq ".[] | select(.tag_name == \"$tag\") | .id")
             fi
+            [[ "$release_id" =~ ^[0-9]+$ ]]
           elif [[ "$channel" != beta ]]; then
             echo 'Stable releases require a tag and signing credentials.' >&2
             exit 1

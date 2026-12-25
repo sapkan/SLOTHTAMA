@@ -79,7 +79,16 @@ async function main() {
   }
 
   if (release.draft)
-    gh(['api', '--method', 'PATCH', endpoint, '-F', 'draft=false', '-f', 'make_latest=' + !beta]);
+    gh([
+      'release',
+      'edit',
+      tag,
+      '--repo',
+      repo,
+      '--draft=false',
+      '--prerelease=' + beta,
+      '--latest=' + !beta,
+    ]);
   console.log('Published ' + platform + ' assets for ' + tag + ': ' + release.html_url);
 }
 
