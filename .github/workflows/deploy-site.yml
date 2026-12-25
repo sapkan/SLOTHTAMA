@@ -33,7 +33,7 @@ jobs:
     env:
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '7fe9124ee4bceddeec29c2f5af3a6a88' }}
       SLOTHY_SITE_URL: https://slothy.jcarkana.workers.dev/
-      SLOTHY_DOWNLOAD_BASE_URL: ${{ vars.SLOTHY_DOWNLOAD_BASE_URL }}
+      SLOTHY_DOWNLOAD_BASE_URL: ${{ vars.SLOTHY_DOWNLOAD_BASE_URL || 'https://pub-49fc6874e7ad436085833a33165f3509.r2.dev/' }}
     steps:
       - name: Check Cloudflare credentials
         env:
