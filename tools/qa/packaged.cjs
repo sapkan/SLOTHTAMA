@@ -42,10 +42,21 @@ async function run() {
   });
   try {
     const portFile = path.join(profile, 'DevToolsActivePort');
-    for (let i = 0; i < 240 && !fs.existsSync(portFile) && child.exitCode == null; i++) await delay(200);
-    if (!fs.existsSync(portFile)) throw Error('No DevTools endpoint from packaged app. ' + output);
-    const [port] = fs.readFileSync(portFile, 'utf8').split(/\r?\n/);
-    assert.match(port, /^\d+$/);
+    let port;
+    for (let i = 0; i < 240 && child.exitCode == null; i++) {
+      try {
+        const [candidate] = fs.readFileSync(portFile, 'utf8').split(/\r?\n/);
+        if (/^\d+$/.test(candidate) && Number(candidate) > 0 && Number(candidate) <= 65535) {
+          port = candidate;
+          break;
+        }
+      } catch (error) {
+        // On Windows the file can be visible before Chromium releases the write handle.
+        if (!['ENOENT', 'EBUSY', 'EPERM'].includes(error.code)) throw error;
+      }
+      await delay(200);
+    }
+    if (!port) throw Error('No readable DevTools endpoint from packaged app. ' + output);
     browser = await chromium.connectOverCDP('http://127.0.0.1:' + port);
     const context = browser.contexts()[0];
     const page = context.pages()[0] || (await context.waitForEvent('page', { timeout: 20000 }));

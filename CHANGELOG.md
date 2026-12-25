@@ -1,5 +1,9 @@
 # Slothy! changelog
 
+## 1.0.0-beta.5
+
+- The packaged Windows smoke test waits for Chromium to release its debugging port file. Includes the beta 3 desktop changes.
+
 ## 1.0.0-beta.4
 
 - Build and verify installers on the current Windows, macOS, and Linux GitHub-hosted runners. Includes all beta 3 desktop changes.
