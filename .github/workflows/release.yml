@@ -28,11 +28,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-22.04
+          - os: ubuntu-latest
             platform: linux
           - os: windows-latest
             platform: win
-          - os: macos-15
+          - os: macos-latest
             platform: mac
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45

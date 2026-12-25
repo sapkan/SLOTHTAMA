@@ -8,10 +8,13 @@
    `npm run test:desktop` in a graphical session. Commit the version and changelog.
 4. Create `vVERSION` on that commit and push the tag. The existing release with
    that tag is immutable. Use a new version instead of replacing published files.
-5. The release workflow validates the version, tests and builds Windows NSIS,
-   universal macOS DMG and ZIP, and Linux AppImage. It launches each packaged app,
+5. [Distribution candidates](../.github/workflows/release.yml) validates the
+   version and runs the tests and lint before building Windows NSIS on
+   `windows-latest`, universal macOS DMG and ZIP on `macos-latest`, and Linux
+   AppImage on `ubuntu-latest`. It launches each packaged app,
    collects channel update YAML and blockmaps, calculates SHA-256 and sizes,
    and publishes a GitHub Release after comparing uploaded GitHub digests.
+   **macOS installers cannot be built on Windows.** Use the macOS runner or a Mac.
 6. Inspect the Release assets, `release-assets.json` and `SHA256SUMS.txt`.
    Beta versions use `beta*.yml`; stable versions use `latest*.yml`.
    Verify installation and launch on actual supported desktops.
@@ -20,13 +23,27 @@
    Release, requires every platform and digest, and atomically updates
    `site/downloads.json`. Run it twice to confirm identical bytes.
    `npm run release:metadata -- --dry-run` validates the existing manifest offline.
-8. Run the gates again and commit `site/downloads.json` to `main`. Its push
-   triggers the Cloudflare website workflow. Verify all download buttons and
-   compare the downloaded files against their published hashes.
+8. Keep the current production links in place until the new files are mirrored.
+   Run the gates again, then commit `site/downloads.json` to `main` with
+   `[skip ci]` in the commit message so an ordinary push cannot deploy the new
+   links ahead of the files. Run **Deploy Slothy website** on `main` with
+   **publish_installers** enabled. It publishes and verifies the R2 copies before
+   deploying the site.
+9. Open the live download page without signing in. Download each installer and
+   compare the size and SHA-256 against the release manifest.
+
+`npm run release` is the direct deployment command once the verified,
+versioned files are already on the public download host. Set `GITHUB_TOKEN`,
+`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and
+`SLOTHY_DOWNLOAD_BASE_URL` in the environment. This command regenerates the
+manifest, builds the site, and deploys it. Use the workflow in step 8 to mirror
+installers as part of the deploy.
 
 ## Signing and updates
 
-The GitHub publish provider is already configured in `electron-builder.yml`.
+The desktop distribution config sets GitHub Releases as the electron-updater
+publish provider. The packagers generate the update metadata and the release job
+uploads the files. The macOS ZIP is included for the updater.
 The distribution workflow preserves the existing signing and native launch checks.
 Unsigned betas use an ad hoc Mac signature and can trigger OS security blocks.
 The workflows do not make unsigned builds trusted by Windows or Gatekeeper.

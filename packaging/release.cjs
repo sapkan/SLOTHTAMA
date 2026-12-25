@@ -7,7 +7,10 @@ function required(name) {
   return value;
 }
 
-const config = { extends: path.join(__dirname, '..', 'electron-builder.yml') };
+const config = {
+  extends: path.join(__dirname, '..', 'electron-builder.yml'),
+  publish: { provider: 'github', owner: 'sapkan', repo: 'SLOTHTAMA', releaseType: 'draft' },
+};
 const sign = process.env.SLOTH_SIGN_RELEASE === '1';
 
 if (!sign) {

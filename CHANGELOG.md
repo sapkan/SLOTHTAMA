@@ -1,5 +1,9 @@
 # Slothy! changelog
 
+## 1.0.0-beta.4
+
+- Build and verify installers on the current Windows, macOS, and Linux GitHub-hosted runners. Includes all beta 3 desktop changes.
+
 ## 1.0.0-beta.3
 
 - Drag the portrait to a new spot or reset its position in Settings. The dock follows it and stays on screen.
