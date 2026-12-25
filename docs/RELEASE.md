@@ -7,21 +7,28 @@
 3. Run `npm test`, `npm run lint`, `npm run test:site`, `npm run verify:site` and
    `npm run test:desktop` in a graphical session. Commit the version and changelog.
 4. Create `vVERSION` on that commit and push the tag. The existing release with
-   that tag is immutable. Use a new version instead of replacing published files.
+   that tag can receive a missing platform, but published installer files cannot
+   be replaced. To run the current workflow on a tag that already exists, run
+   **Distribution candidates** from `main` with `release_tag` set to `vVERSION`.
+   This builds the tagged source without moving the tag.
 5. [Distribution candidates](../.github/workflows/release.yml) validates the
    version and runs the tests and lint before building Windows NSIS on
    `windows-latest`, universal macOS DMG and ZIP on `macos-latest`, and Linux
-   AppImage on `ubuntu-latest`. It launches each packaged app,
-   collects channel update YAML and blockmaps, calculates SHA-256 and sizes,
-   and publishes a GitHub Release after comparing uploaded GitHub digests.
+   AppImage on `ubuntu-latest`. Each platform launches its packaged app, then
+   attaches its own installer, update files and checksums to the same release.
+   It publishes after comparing the uploaded sizes and SHA-256 digests. A
+   waiting or failing macOS job does not hold up the Windows or Linux uploads.
    **macOS installers cannot be built on Windows.** Use the macOS runner or a Mac.
-6. Inspect the Release assets, `release-assets.json` and `SHA256SUMS.txt`.
+6. Inspect the Release assets and each platform's `release-assets-*.json` and
+   `SHA256SUMS-*.txt`.
    Beta versions use `beta*.yml`; stable versions use `latest*.yml`.
    Verify installation and launch on actual supported desktops.
 7. With `GITHUB_TOKEN` set to a repository-read credential for a private repo,
    run `npm run release:metadata -- --tag vVERSION`. This reads the published
-   Release, requires every platform and digest, and atomically updates
-   `site/downloads.json`. Run it twice to confirm identical bytes.
+   Release, requires Windows and Linux installers and the digest of every listed
+   installer, and atomically updates `site/downloads.json`. If the Mac installer
+   is missing, its manifest entry is `null` and the site shows it as unavailable.
+   Run the command twice to confirm identical bytes.
    `npm run release:metadata -- --dry-run` validates the existing manifest offline.
 8. Keep the current production links in place until the new files are mirrored.
    Run the gates again, then commit `site/downloads.json` to `main` with

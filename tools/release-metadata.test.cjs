@@ -18,7 +18,7 @@ function release() {
     }),
   };
 }
-test('release metadata is deterministic and rejects incomplete, wrong-version and Worker downloads', () => {
+test('release metadata is deterministic and rejects missing required installers, wrong versions and Worker URLs', () => {
   const value = release();
   assert.deepEqual(metadata(value, true, '1.0.0-beta.1'), metadata(value, true, '1.0.0-beta.1'));
   assert.equal(metadata(value, true, '1.0.0-beta.1').access, 'github');
@@ -30,4 +30,16 @@ test('release metadata is deterministic and rejects incomplete, wrong-version an
   assert.throws(() => metadata(bad, true, '1.0.0-beta.1'));
   value.assets[0].browser_download_url = 'https://slothy.jcarkana.workers.dev/installer.exe';
   assert.throws(() => metadata(value, true, '1.0.0-beta.1'));
+});
+
+test('release metadata marks an absent Mac build unavailable and rejects a Mac build without a checksum', () => {
+  const partial = release();
+  const [mac] = partial.assets.splice(1, 1);
+  const result = metadata(partial, true, '1.0.0-beta.1');
+  assert.equal(result.downloads.macos, null);
+  assert.match(result.downloads.windows.name, /\.exe$/);
+  assert.match(result.downloads.linux.name, /\.AppImage$/);
+  delete mac.digest;
+  partial.assets.push(mac);
+  assert.throws(() => metadata(partial, true, '1.0.0-beta.1'), /Missing SHA-256/);
 });

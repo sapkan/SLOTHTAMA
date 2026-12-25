@@ -4,83 +4,86 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
-const version = require('../package.json').version;
-const tag = 'v' + version;
-const beta = version.includes('-beta.');
-if (process.env.GITHUB_REF !== 'refs/tags/' + tag) throw Error('Tag must match package.json.');
-const gh = args => execFileSync('gh', args, { encoding: 'utf8' });
-const directory = path.resolve('candidate');
-const names = fs
-  .readdirSync(directory)
-  .filter(
-    name =>
-      /^Slothy-[\w.-]+\.(exe|dmg|zip|AppImage|blockmap)$/.test(name) || /^(latest|beta).*\.yml$/.test(name)
-  );
-for (const suffix of ['-win-x64.exe', '-mac-universal.dmg', '-mac-universal.zip', '-linux-x64.AppImage']) {
-  if (!names.includes('Slothy-' + version + suffix)) throw Error('Missing installer ' + suffix);
-}
-const channel = beta ? 'beta' : 'latest';
-for (const name of [channel + '.yml', channel + '-mac.yml', channel + '-linux.yml']) {
-  if (!names.includes(name)) throw Error('Missing update metadata ' + name);
-}
-const assets = [];
-for (const name of names.sort()) {
-  if (name.startsWith('Slothy-') && !name.startsWith('Slothy-' + version + '-'))
-    throw Error('Mixed artifact versions.');
-  const filename = path.join(directory, name);
-  const stat = fs.lstatSync(filename);
-  if (!stat.isFile() || stat.size === 0) throw Error('Expected regular nonempty file ' + name);
-  const hash = createHash('sha256');
-  const descriptor = fs.openSync(filename, 'r');
-  try {
-    const buffer = Buffer.alloc(1024 * 1024);
-    let bytes = fs.readSync(descriptor, buffer);
-    while (bytes > 0) {
-      hash.update(buffer.subarray(0, bytes));
-      bytes = fs.readSync(descriptor, buffer);
-    }
-  } finally {
-    fs.closeSync(descriptor);
+
+async function main() {
+  const {
+    GH_REPO: repo,
+    SLOTH_RELEASE_ID: id,
+    SLOTH_RELEASE_TAG: tag,
+    SLOTH_RELEASE_PLATFORM: platform,
+  } = process.env;
+  const version = require(path.resolve('package.json')).version;
+  const beta = version.includes('-beta.');
+  const targets = {
+    win: { files: ['win-x64.exe'], update: '' },
+    mac: { files: ['mac-universal.dmg', 'mac-universal.zip'], update: '-mac' },
+    linux: { files: ['linux-x64.AppImage'], update: '-linux' },
+  };
+  const target = targets[platform];
+  if (!repo || !/^\d+$/.test(id || '') || tag !== 'v' + version || !target)
+    throw Error('A matching release tag, release ID and platform are required.');
+
+  const gh = args => execFileSync('gh', args, { encoding: 'utf8' });
+  const endpoint = 'repos/' + repo + '/releases/' + id;
+  const release = JSON.parse(gh(['api', endpoint]));
+  if (release.tag_name !== tag || release.prerelease !== beta)
+    throw Error('The existing release does not match this tag and release channel.');
+
+  const directory = path.resolve('dist');
+  const installers = target.files.map(suffix => 'Slothy-' + version + '-' + suffix);
+  const channelFile = (beta ? 'beta' : 'latest') + target.update + '.yml';
+  const names = [...installers, channelFile];
+  for (const installer of installers) {
+    const blockmap = installer + '.blockmap';
+    if (fs.existsSync(path.join(directory, blockmap))) names.push(blockmap);
   }
-  assets.push({ name, bytes: stat.size, sha256: hash.digest('hex') });
+
+  async function hashFile(name) {
+    const filename = path.join(directory, name);
+    const stat = fs.lstatSync(filename);
+    if (!stat.isFile() || stat.size === 0) throw Error('Expected a regular nonempty file: ' + name);
+    const hash = createHash('sha256');
+    for await (const chunk of fs.createReadStream(filename)) hash.update(chunk);
+    return { name, bytes: stat.size, sha256: hash.digest('hex') };
+  }
+
+  const assets = await Promise.all(names.map(hashFile));
+  // Per-platform records let two publishing jobs attach files to the same
+  // release without racing to overwrite a shared checksum file.
+  const metadata = 'release-assets-' + platform + '.json';
+  const checksums = 'SHA256SUMS-' + platform + '.txt';
+  fs.writeFileSync(path.join(directory, metadata), JSON.stringify({ version, assets }, null, 2) + '\n');
+  fs.writeFileSync(
+    path.join(directory, checksums),
+    assets.map(asset => asset.sha256 + '  ' + asset.name).join('\n') + '\n'
+  );
+  const expected = [...assets, ...(await Promise.all([metadata, checksums].map(hashFile)))];
+  const list = () => JSON.parse(gh(['api', endpoint + '/assets?per_page=100']));
+  const matches = (local, remote) =>
+    remote?.state === 'uploaded' && remote.size === local.bytes && remote.digest === 'sha256:' + local.sha256;
+
+  const existing = new Map(list().map(asset => [asset.name, asset]));
+  const missing = [];
+  for (const asset of expected) {
+    const remote = existing.get(asset.name);
+    if (!remote) missing.push(path.join(directory, asset.name));
+    else if (!matches(asset, remote))
+      throw Error('Refusing to replace a different release asset: ' + asset.name);
+  }
+  if (missing.length) gh(['release', 'upload', tag, '--repo', repo, ...missing]);
+
+  const uploaded = new Map(list().map(asset => [asset.name, asset]));
+  for (const asset of expected) {
+    if (!matches(asset, uploaded.get(asset.name))) throw Error('Uploaded digest mismatch: ' + asset.name);
+    console.log(asset.name + ' · ' + asset.bytes + ' bytes · SHA-256 ' + asset.sha256);
+  }
+
+  if (release.draft)
+    gh(['api', '--method', 'PATCH', endpoint, '-F', 'draft=false', '-f', 'make_latest=' + !beta]);
+  console.log('Published ' + platform + ' assets for ' + tag + ': ' + release.html_url);
 }
-fs.writeFileSync(
-  path.join(directory, 'release-assets.json'),
-  JSON.stringify({ version, assets }, null, 2) + '\n'
-);
-fs.writeFileSync(
-  path.join(directory, 'SHA256SUMS.txt'),
-  assets.map(a => a.sha256 + '  ' + a.name).join('\n') + '\n'
-);
-const files = [...names, 'release-assets.json', 'SHA256SUMS.txt'].map(name => path.join(directory, name));
-const existing = JSON.parse(gh(['api', 'repos/{owner}/{repo}/releases?per_page=100'])).find(
-  r => r.tag_name === tag
-);
-if (existing && !existing.draft)
-  throw Error('Published release already exists. Refusing to replace its files.');
-if (existing) gh(['release', 'upload', tag, ...files, '--clobber']);
-else
-  gh([
-    'release',
-    'create',
-    tag,
-    ...files,
-    '--verify-tag',
-    '--draft',
-    '--title',
-    'Slothy! ' + tag + (beta ? ' (unsigned beta)' : ''),
-    '--generate-notes',
-    ...(beta ? ['--prerelease'] : []),
-  ]);
-const uploaded = JSON.parse(gh(['api', 'repos/{owner}/{repo}/releases/tags/' + tag]));
-const remote = JSON.parse(
-  gh(['api', 'repos/{owner}/{repo}/releases/' + uploaded.id + '/assets?per_page=100'])
-);
-for (const file of files) {
-  const bytes = fs.readFileSync(file);
-  const digest = 'sha256:' + createHash('sha256').update(bytes).digest('hex');
-  if (!remote.some(a => a.name === path.basename(file) && a.size === bytes.length && a.digest === digest))
-    throw Error('Uploaded digest mismatch for ' + path.basename(file));
-}
-gh(['release', 'edit', tag, '--draft=false', '--prerelease=' + beta, '--latest=' + !beta]);
-console.log('Published ' + tag + ' with verified installers, update metadata and checksums.');
+
+main().catch(error => {
+  console.error(error.message);
+  process.exitCode = 1;
+});

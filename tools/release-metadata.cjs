@@ -12,6 +12,10 @@ function metadata(release, privateRepo, version) {
   const downloads = {};
   for (const [platform, definition] of Object.entries(platforms)) {
     const matches = release.assets.filter(asset => definition.suffix.test(asset.name));
+    if (platform === 'macos' && matches.length === 0) {
+      downloads.macos = null;
+      continue;
+    }
     if (matches.length !== 1) throw Error('Expected exactly one installer for ' + platform);
     const asset = matches[0];
     if (!/^sha256:[a-f0-9]{64}$/.test(asset.digest)) throw Error('Missing SHA-256 for ' + asset.name);
@@ -42,7 +46,7 @@ async function main() {
   if (args.includes('--dry-run')) {
     const current = validate(JSON.parse(fs.readFileSync(path.join(project, 'site/downloads.json'), 'utf8')));
     if (current.version !== version) throw Error('Download manifest version differs from package.json.');
-    for (const platform of Object.keys(platforms)) {
+    for (const platform of ['windows', 'linux']) {
       if (!current.downloads[platform]) throw Error('Missing installer for ' + platform);
     }
     console.log('Offline dry run passed. Existing metadata is valid; live release was not queried.');
