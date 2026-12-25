@@ -1,33 +1,25 @@
 {
-  "version": "1.0.0-beta.1",
+  "version": "1.0.0-beta.6",
   "status": "unsigned-beta",
   "access": "github",
   "downloads": {
     "windows": {
-      "version": "1.0.0-beta.1",
-      "name": "Slothy-1.0.0-beta.1-win-x64.exe",
-      "url": "https://github.com/sapkan/SLOTHTAMA/releases/download/v1.0.0-beta.1/Slothy-1.0.0-beta.1-win-x64.exe",
-      "bytes": 123747810,
-      "date": "2026-12-20T18:53:02Z",
-      "sha256": "310189e905b2bb6bd1c8fa1461d045ffcd9d3e2a342e974e4074b143ea3e21ef",
+      "version": "1.0.0-beta.6",
+      "name": "Slothy-1.0.0-beta.6-win-x64.exe",
+      "url": "https://github.com/sapkan/SLOTHTAMA/releases/download/v1.0.0-beta.6/Slothy-1.0.0-beta.6-win-x64.exe",
+      "bytes": 122806543,
+      "date": "2026-12-25T22:39:49Z",
+      "sha256": "117a6cc6d9e36f12fbcbcdd670a47e9c682a74dc7dc8f066c24ab31f5a1c64a6",
       "status": "unsigned-beta"
     },
-    "macos": {
-      "version": "1.0.0-beta.1",
-      "name": "Slothy-1.0.0-beta.1-mac-universal.dmg",
-      "url": "https://github.com/sapkan/SLOTHTAMA/releases/download/v1.0.0-beta.1/Slothy-1.0.0-beta.1-mac-universal.dmg",
-      "bytes": 229662437,
-      "date": "2026-12-20T18:53:02Z",
-      "sha256": "8cbddef08515816deec8b2ed3445ceab80830d5c0cc0280379d3579720c401c7",
-      "status": "unsigned-beta"
-    },
+    "macos": null,
     "linux": {
-      "version": "1.0.0-beta.1",
-      "name": "Slothy-1.0.0-beta.1-linux-x64.AppImage",
-      "url": "https://github.com/sapkan/SLOTHTAMA/releases/download/v1.0.0-beta.1/Slothy-1.0.0-beta.1-linux-x64.AppImage",
-      "bytes": 129139145,
-      "date": "2026-12-20T18:53:02Z",
-      "sha256": "0a43df4060853065f3c88d8321e0ad335c79c7592cbc3c5191b67dd192c7ceec",
+      "version": "1.0.0-beta.6",
+      "name": "Slothy-1.0.0-beta.6-linux-x64.AppImage",
+      "url": "https://github.com/sapkan/SLOTHTAMA/releases/download/v1.0.0-beta.6/Slothy-1.0.0-beta.6-linux-x64.AppImage",
+      "bytes": 129147481,
+      "date": "2026-12-25T22:39:49Z",
+      "sha256": "19d7a4d5e1825eed0bdb2edb245b6fbf5019a1d9362f6b8bde5112f40c1433a4",
       "status": "unsigned-beta"
     }
   }
