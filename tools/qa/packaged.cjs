@@ -97,7 +97,7 @@ async function run() {
       await panel.waitFor({ state: 'detached' });
     }
     assert.equal(await launcher.getAttribute('aria-expanded'), 'false');
-    await launcher.evaluate(button => button.click());
+    await launcher.click();
     await action.waitFor();
     assert.equal(await launcher.getAttribute('aria-expanded'), 'true');
     assert.deepEqual(errors, []);

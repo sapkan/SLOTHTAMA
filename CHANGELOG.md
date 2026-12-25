@@ -1,5 +1,9 @@
 # Slothy! changelog
 
+## 1.0.0-beta.6
+
+- Exercise the desktop dock with a pointer click in the packaged smoke test. Includes the beta 3 desktop changes.
+
 ## 1.0.0-beta.5
 
 - The packaged Windows smoke test waits for Chromium to release its debugging port file. Includes the beta 3 desktop changes.
