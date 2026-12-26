@@ -43,6 +43,7 @@
     let deadline = Infinity;
     let touchUntil = Infinity;
     let suppressed = false;
+    let explicitlyClosed = false;
     let near = false;
     let revealRadius = defaults.REVEAL_RADIUS_PX;
     let hideRadius = defaults.HIDE_RADIUS_PX;
@@ -75,15 +76,21 @@
 
       if (state === 'HIDING' && now >= deadline) enter('HIDDEN');
       if (state === 'REVEALING' && now >= deadline) enter('VISIBLE');
+      const explicit = command === 'focus' || command === 'show' || command === 'toggle';
+      if (command === 'escape' || command === 'hide') {
+        explicitlyClosed = true;
+        touchUntil = Infinity;
+        if (state !== 'HIDDEN' && state !== 'HIDING') return enter('HIDING', now + fade);
+        return snapshot();
+      }
+      if (explicit) explicitlyClosed = false;
+      if (explicitlyClosed) return snapshot();
+
       if (event.always || event.pinned) return enter('PINNED');
       if (state === 'PINNED') enter('VISIBLE');
 
       const visible = state !== 'HIDDEN' && state !== 'HIDING';
-      const dismiss =
-        command === 'hide' ||
-        command === 'escape' ||
-        command === 'outside' ||
-        (command === 'toggle' && visible);
+      const dismiss = command === 'outside' || (command === 'toggle' && visible);
       const locked = event.editing || event.dragging || event.dialog;
       if (dismiss && !locked) {
         suppressed = near || Boolean(event.focused);
@@ -93,7 +100,6 @@
         return snapshot();
       }
 
-      const explicit = command === 'focus' || command === 'show' || command === 'toggle';
       if (explicit) suppressed = false;
       const engaged = locked || (!blurred && event.focused && !suppressed);
       if (!touch || blurred) touchUntil = Infinity;

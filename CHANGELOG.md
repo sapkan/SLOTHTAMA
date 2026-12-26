@@ -1,5 +1,9 @@
 # Slothy! changelog
 
+## 1.0.0-beta.7
+
+- The dock’s X closes it even when pinned or set to stay visible. Click the portrait to open it again.
+
 ## 1.0.0-beta.6
 
 - Exercise the desktop dock with a pointer click in the packaged smoke test. Includes the beta 3 desktop changes.

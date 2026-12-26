@@ -100,9 +100,17 @@ async function run() {
     await launcher.click();
     await action.waitFor();
     assert.equal(await launcher.getAttribute('aria-expanded'), 'true');
+    await page.locator('#pin').click();
+    await page.waitForFunction(() => document.querySelector('#pin').getAttribute('aria-pressed') === 'true');
+    await page.locator('#pet-close').click();
+    await panel.waitFor({ state: 'detached' });
+    assert.equal(await launcher.getAttribute('aria-expanded'), 'false');
+    await launcher.click();
+    await action.waitFor();
+    assert.equal(await page.locator('#pin').getAttribute('aria-pressed'), 'true');
     assert.deepEqual(errors, []);
     console.log(
-      'Packaged overlay painted on transparent canvas, opened the upper-left dock and retained the golden profile.'
+      'Packaged overlay painted on transparent canvas, closed and reopened the pinned dock and retained the golden profile.'
     );
   } finally {
     if (browser) await browser.close().catch(() => {});

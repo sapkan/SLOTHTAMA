@@ -92,6 +92,20 @@ test('Tab focus, Enter and Escape allow explicit dismissal under the pointer', (
   assert.equal(at(2600).shown, false);
 });
 
+test('explicit close releases the dock even while pinned, always visible or locked', () => {
+  for (const preference of ['pinned', 'always', 'editing', 'dragging', 'dialog']) {
+    const { machine, at } = path();
+    const flags = { [preference]: true, focused: true };
+    assert.equal(at(0, { ...flags, command: 'show' }).shown, true);
+    assert.equal(at(300, { ...flags, command: 'escape' }).interactive, false);
+    assert.equal(at(320, flags).state, 'HIDING');
+    assert.equal(at(550, flags).state, 'HIDDEN');
+    assert.equal(at(800, { ...flags, point: away, blurred: true }).shown, false);
+    assert.equal(machine.nextAt(), Infinity);
+    assert.equal(at(1000, { ...flags, command: 'toggle' }).interactive, true);
+  }
+});
+
 test('touch has no hover, renews its timeout on use and dismisses outside', () => {
   const { machine, at } = path();
   const tap = (now, command) => at(now, { touch: true, command });
