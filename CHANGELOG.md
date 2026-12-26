@@ -1,5 +1,12 @@
 # Slothy! changelog
 
+## 1.0.0-beta.8
+
+- Separate the name field from Rename and Cancel, and keep the editor reachable on short displays.
+- Hide the smaller portrait alongside Slothy and restore both from the tray.
+- Add more lifelike breathing, sleeping motion, fur shading and a saved size control.
+- Add mix-and-match clothes, fur colors, preview backgrounds and named outfits.
+
 ## 1.0.0-beta.7
 
 - The dock’s X closes it even when pinned or set to stay visible. Click the portrait to open it again.
