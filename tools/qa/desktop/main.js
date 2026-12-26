@@ -160,14 +160,64 @@ app
       );
       await until(() => run('document.querySelector(".recovery-code code").textContent.length>20'));
       const before = await run('petHost.getData().then(d=>d.save.dna)');
-      await run(
-        `const form=document.querySelector(".rename-sloth");form.querySelector("input").value="Almond";form.requestSubmit();`
-      );
+      const typeName = value =>
+        run(`{
+          const field = document.querySelector('.rename-sloth input');
+          field.focus();
+          field.value = ${JSON.stringify(value)};
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+        }`);
+      const submitName = () => click('.rename-sloth button[type=submit]');
+      const readName = () => run('document.querySelector(".rename-sloth input").value');
+      await typeName('');
+      await submitName();
+      assert.equal(await run('document.querySelector(".rename-sloth input").ariaInvalid'), 'true');
+      assert.ok(await run('document.querySelector(".rename-feedback").textContent'));
+      assert.equal((await snapshot()).dna.name, before.name);
+      await typeName('Unsaved');
+      await click('.rename-sloth button[type=button]');
+      assert.equal(await readName(), before.name);
+      assert.equal((await snapshot()).dna.name, before.name);
+      const longName = 'W'.repeat(36);
+      await typeName(longName);
+      await submitName();
+      await until(async () => (await snapshot()).dna.name === longName);
+      await until(() => run('!document.querySelector(".rename-sloth input").readOnly'));
+      // Constrain the scrollport as a short display with the on-screen keyboard up would.
+      const clearOfActions = await run(`(() => {
+        const panel = document.querySelector('#pet-panel');
+        const form = panel.querySelector('.rename-sloth');
+        const previous = panel.style.cssText;
+        try {
+          panel.style.width = '242px';
+          panel.style.maxHeight = '180px';
+          form.scrollIntoView({block: 'center'});
+          const field = form.querySelector('input').getBoundingClientRect();
+          const dock = panel.getBoundingClientRect();
+          return field.width > 0 && field.left >= dock.left && field.right <= dock.right &&
+            [...form.querySelectorAll('button')].every(button => {
+              const bounds = button.getBoundingClientRect();
+              return bounds.top >= field.bottom && bounds.left >= dock.left &&
+                bounds.right <= dock.right && bounds.height >= 44;
+            });
+        } finally {
+          panel.style.cssText = previous;
+        }
+      })()`);
+      assert.ok(clearOfActions, 'The name and both actions must fit without overlap');
+      await typeName('Almond');
+      await submitName();
       await until(() => run('document.querySelector(".sloth-name").textContent==="Almond"'));
+      await until(() => run('!document.querySelector(".rename-sloth input").readOnly'));
       const after = await run('petHost.getData().then(d=>d.save.dna)');
       assert.equal(before.slothId, after.slothId);
       assert.ok(fs.readdirSync(saveFile + '.journal').length >= 2);
-      console.log('certificate, recovery QR, rename, and durable journal verified');
+      const reopened = require(project + '/save').openSave(saveFile, {
+        items: require(project + '/items.json'),
+      });
+      assert.equal(reopened.get().dna.name, 'Almond');
+      assert.deepEqual(reopened.get().equipped, dressed.equipped);
+      console.log('certificate, QR, empty and long names, layout, cancel, rename and reopened save verified');
       await click('.backup-out');
       await until(() =>
         run('document.querySelector(".recovery-feedback").textContent==="Backup downloaded."')
@@ -187,9 +237,11 @@ app
       );
       await click('#hide-slothy');
       await until(() => BrowserWindow.getAllWindows().every(window => !window.isVisible()));
+      await until(() => run('!document.querySelector("#pet-launcher").getClientRects().length'));
       trayMenu.items.find(item => item.label === 'Show sloth').click();
       await until(() => win.isVisible());
       await until(() => run('!document.querySelector("#pet-ui").hidden'));
+      await until(() => run('document.querySelector("#pet-launcher").getClientRects().length'));
       assert.equal((await snapshot()).dna.name, 'Almond');
       console.log('Hide Slothy hides the overlay and the tray restores the same pet');
       await run('window.cursorUpdates=0; petHost.onCursor(()=>window.cursorUpdates++); void 0;');
@@ -207,6 +259,7 @@ app
       const portraitBounds = () =>
         run('document.querySelector("#pet-launcher").getBoundingClientRect().toJSON()');
       const start = await portraitBounds();
+      assert.ok(start.width >= 44 && start.width <= 45 && start.height === start.width);
       const x = Math.round(start.x + start.width / 2);
       const y = Math.round(start.y + start.height / 2);
       const endX = win.getContentBounds().width - 35;
@@ -230,6 +283,17 @@ app
         })()`)
       );
       console.log('portrait drag leaves the dock closed, and clicking opens it in bounds above the portrait');
+      await click('#settings-tab');
+      const petSize = () => run('document.querySelector("#pet-size").valueAsNumber');
+      assert.equal(await petSize(), 100);
+      await run(`{
+        const size = document.querySelector('#pet-size');
+        size.value = '135';
+        size.dispatchEvent(new Event('input', { bubbles: true }));
+        size.dispatchEvent(new Event('change', { bubbles: true }));
+      }`);
+      assert.equal(await petSize(), 135);
+      assert.equal(await run('JSON.parse(localStorage.getItem("sloth-ui-v1")).size'), 135);
       const loaded = new Promise(resolve => win.webContents.once('did-finish-load', resolve));
       const stopped = new Promise(resolve => win.webContents.once('render-process-gone', resolve));
       const waitForStage = (event, message) =>
@@ -245,6 +309,10 @@ app
       await until(() => run('!!document.querySelector(".care-view canvas")'));
       await until(() => run('!document.querySelector("#pet-ui").hidden'));
       assert.deepEqual(await portraitBounds(), moved);
+      assert.equal(await petSize(), 135);
+      await click('#reset-size');
+      assert.equal(await petSize(), 100);
+      console.log('pet size survives renderer reload and can be reset');
       await run('document.querySelector("#reset-portrait").click()');
       assert.deepEqual(await portraitBounds(), start);
       console.log('portrait position survives renderer reload and can be reset');
@@ -257,6 +325,31 @@ app
       assert.deepEqual(restored.inventory, dressed.inventory);
       assert.equal(restored.stats.coins, dressed.stats.coins + 3000);
       console.log('forced renderer crash recovered the renamed sloth, care and wardrobe');
+      await click('#boutique-tab');
+      await click('.bt-looks summary');
+      await run(`{
+        const form = document.querySelector('.bt-save-form');
+        form.querySelector('input').value = 'Almond at sea';
+        form.requestSubmit();
+      }`);
+      await until(() =>
+        run(
+          '!!document.querySelector(".bt-saved .bt-fast") && !document.querySelector(".bt-wardrobe button").disabled'
+        )
+      );
+      await click('.bt-wardrobe button');
+      await until(async () => (await snapshot()).fur !== restored.fur);
+      const mixed = await snapshot();
+      assert.ok(mixed.equipped.pants && mixed.equipped.shoes);
+      assert.equal(mixed.stats.coins, restored.stats.coins);
+      await until(() => run('!document.querySelector(".bt-wardrobe button").disabled'));
+      await click('[aria-label="Wear Almond at sea"]');
+      await until(async () => (await snapshot()).fur === restored.fur);
+      const worn = await snapshot();
+      assert.deepEqual(worn.equipped, restored.equipped);
+      assert.equal(worn.dye, restored.dye);
+      assert.equal(worn.stats.coins, restored.stats.coins);
+      console.log('named outfit, free randomization and restoring the original clothes and dye verified');
     }
     const hours = Number(process.env.SLOTH_SOAK_HOURS || 0);
     if (hours > 0) {

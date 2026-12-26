@@ -17,7 +17,7 @@
   background:#edf5ef; box-shadow:inset 0 0 0 1px #dce9e2;
 }
 #pet-ui .care-scene .care-view {
-  width:100%; display:block; padding:0; border:0; background:url("assets/glade.svg") center/cover;
+  width:100%; display:block; padding:0; border:0;
   border-radius:16px 16px 0 0; touch-action:none; transform:none;
 }
 .care-view canvas {width:100%; display:block; pointer-events:none;}
@@ -105,12 +105,18 @@
 }
 .recovery-card {border-top:1px solid #dce9e2; margin-top:16px;padding-top:12px;}
 .recovery-card h2 {margin:0 0 8px;font-size:15px;}
-.sloth-name {font-size:18px;font-weight:650;}
+.sloth-name {font-size:18px;font-weight:650;overflow-wrap:anywhere;}
 .certificate-id {overflow-wrap:anywhere;font-size:11px;color:#49675c;}
-.recovery-card form {display:flex;align-items:flex-end;gap:7px;margin:8px 0;}
-.recovery-card form label {flex:1;min-width:0;}
-.recovery-card input {display:block;min-height:38px;box-sizing:border-box;width:100%;border:1px solid #dce9e2;border-radius:7px;padding:6px;font:inherit;}
-#pet-ui .recovery-card button {width:auto;padding:7px 9px;background:#fff;font-size:12px;}
+.recovery-card form {display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:8px 0;scroll-margin-block:8px;}
+.recovery-card input {display:block;min-width:0;min-height:44px;box-sizing:border-box;width:100%;border:1px solid #aac6ba;border-radius:10px;padding:6px 10px;font:inherit;font-size:16px;}
+#pet-ui #dna-panel .recovery-card button {padding:7px 9px;background:#fff;font-size:13px;overflow-wrap:anywhere;}
+.rename-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(90px,100%),1fr));gap:8px;}
+#pet-ui #dna-panel .recovery-card form button {margin:0;}
+#pet-ui #dna-panel .rename-actions [type=submit] {color:white;background:#21654f;}
+#pet-ui #dna-panel .rename-actions [type=submit]:hover {background:#174433;}
+.rename-feedback:empty {display:none;}
+.rename-sloth [aria-invalid] {border-color:#99492b;}
+.rename-sloth:has([aria-invalid]) .rename-feedback {color:#8b482a;}
 .recovery-card details {margin:8px 0;padding:8px;background:#edf6f0;border-radius:8px;}
 .recovery-card summary {cursor:pointer;min-height:30px;align-content:center;}
 .recovery-code canvas {display:block;margin:6px auto;}

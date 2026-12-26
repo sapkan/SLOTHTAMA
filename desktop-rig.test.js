@@ -249,3 +249,59 @@ test('interrupted social reach returns smoothly while all other grips hold', () 
     prior = hand;
   }
 });
+
+test('resizing keeps all four grips on the rail even when the stance crosses a corner', () => {
+  const edges = perimeter(area);
+  const floor = edges[0];
+  const driver = createDesktopRig(() => 0.5);
+  const view = { ...support(floor, floor.length - 30), surfaces: edges };
+  for (let i = 0; i < 240; i++) {
+    const scale = SCALE * (1.1 + 0.4 * Math.sin(Math.PI * dt * i));
+    const pose = driver.step(view, dt, { scale, intent: { activity: 'look' } });
+    assert.equal(verify(pose, edges), 4);
+    assert.ok(Math.abs(gap(pose.point, pose.toWorld({ x: 100, y: 0 })) - 100 * scale) < 1e-6);
+    const head = pose.toWorld(pose.rig.spine[5].position);
+    assert.ok(head.x < area.x + area.width - 36 * scale);
+  }
+});
+
+test('sleep slows and deepens the breath, closes the eyes and keeps paws planted through a dream', () => {
+  const floor = perimeter(area)[0];
+  const view = support(floor, 400);
+  const driver = createDesktopRig(() => 0.5);
+  function sample(activity) {
+    const chest = [];
+    const chin = [];
+    let nose = 0;
+    let inhales = 0;
+    let previous = 0;
+    for (let i = 0; i < 30 / dt; i++) {
+      const pose = driver.step(view, dt, { intent: { activity } });
+      if (i < 4 / dt) continue;
+      const { rig } = pose;
+      if (activity === 'sleep') {
+        assert.equal(rig.view.blink, 1);
+        assert.equal(rig.view.sleepBlend, 1);
+        assert.equal(verify(pose, [floor]), 4);
+      }
+      nose = Math.max(nose, rig.view.noseTwitch);
+      chest.push(rig.spine[3].position.y);
+      chin.push(rig.spine[5].position.y);
+      if (previous < 0 && rig.view.breath >= 0) inhales++;
+      previous = rig.view.breath;
+    }
+    const span = list => Math.max(...list) - Math.min(...list);
+    return { nose, inhales, chest: span(chest), chin: span(chin), clearance: Math.min(...chin) };
+  }
+  const awake = sample('look');
+  const asleep = sample('sleep');
+  assert.ok(awake.nose > 0.9 && awake.chest > 3);
+  assert.ok(asleep.nose === 0 && asleep.chin > 4 && asleep.clearance > 36);
+  assert.ok(asleep.inhales > 0 && asleep.inhales < awake.inhales);
+  assert.ok(asleep.chest > awake.chest);
+  const wake = driver.step(view, dt, { intent: { activity: 'wake' } }).rig.view;
+  assert.ok(wake.sleepBlend < 1 && wake.sleepBlend > 0.98);
+  const reduced = driver.step(view, dt, { reducedMotion: true, intent: { activity: 'look' } }).rig.view;
+  assert.equal(reduced.breath, 0);
+  assert.equal(reduced.noseTwitch, 0);
+});

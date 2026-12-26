@@ -211,6 +211,7 @@
   function frameAt(point, n, sign, size) {
     const d = tangent(n, sign);
     return {
+      scale: size,
       point,
       d,
       n,
@@ -351,6 +352,11 @@
     }
     function oneStep() {
       time += STEP;
+      const targetScale = Number.isFinite(input.scale) && input.scale > 0 ? input.scale : driver.SCALE;
+      const size =
+        current && !input.reducedMotion
+          ? current.scale + (targetScale - current.scale) * (1 - Math.exp(-STEP * 16))
+          : targetScale;
       stepItems?.(STEP);
       const old = route.snapshot();
       const held = !!(grab || pending);
@@ -378,9 +384,9 @@
       });
       if (intent.whistle) onWhistle?.();
       if (held) {
-        route.hold(grab || pending, current ? side(current.d, current.n) : -1);
+        route.hold(grab || pending, current ? side(current.d, current.n) : -1, size / driver.SCALE);
         if (pending) {
-          route.release(pending);
+          route.release(pending, {}, size / driver.SCALE);
           pending = null;
         }
       }
@@ -439,6 +445,7 @@
       }
       swing(swingBody, input.reducedMotion ? 0 : 0.032 * Math.sin(time * 1.12) + swayForce, 5);
       const raw = rig.step(v, STEP, {
+        scale: size,
         intent: command,
         gait,
         cursor,
@@ -473,7 +480,7 @@
         orientation = quat(Math.atan2(axis.y, axis.x) + spin * STEP);
       }
       const n = scale(vector(orientation), polarity);
-      const frame = frameAt(point, n, side(raw.d, raw.n), driver.SCALE);
+      const frame = frameAt(point, n, side(raw.d, raw.n), size);
       const mismatch =
         length(difference(point, raw.point)) >= 0.25 ||
         Math.abs(angleBetween(orientation, target)) >= SUPPORT_ANGLE;
@@ -540,7 +547,7 @@
         blend(previous.point, current.point, alpha),
         scale(vector(q), current.polarity),
         side(current.d, current.n),
-        driver.SCALE
+        previous.scale + (current.scale - previous.scale) * alpha
       );
       const view = { ...current.rig.view };
       for (const key of ['roll', 'bearing', 'elevation', 'hatLag', 'scarfLag', 'furLag']) {

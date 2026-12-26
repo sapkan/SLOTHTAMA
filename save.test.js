@@ -82,6 +82,9 @@ test('v1 saves upgrade on first open and preserve wardrobe and rotation across r
     equipped: {},
     wellness: require('./wellness').normalize(),
     dye: 'Original',
+    fur: 'Natural',
+    room: 'Glade',
+    looks: [],
     settings: require('./behavior').defaultSettings,
     preferences: dna.quirks,
   });

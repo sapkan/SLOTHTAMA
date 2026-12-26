@@ -230,8 +230,76 @@
     ctx.globalAlpha = 1;
   }
 
-  // Bake strand geometry once per anatomical part. Rotating a bone then moves
-  // every strand with its root, without thousands of new paths per frame.
+  const pigments = new Map([
+    ['Honey', '#ffbc4c61'],
+    ['Ash', '#6176897d'],
+    ['Cocoa', '#411f1286'],
+    ['Cinnamon', '#ba4a1f73'],
+  ]);
+
+  // Reuse the same hairs for every shade. Keep only the last coloured
+  // copy with each source, including the face's cached viewing angles.
+  function tinted(source, fur, face = false) {
+    const pigment = pigments.get(fur);
+    if (!pigment) return source.canvas;
+    if (source.fur !== fur) {
+      const { width, height } = source.canvas;
+      const canvas = tile(width, height);
+      const g = canvas.getContext('2d');
+      g.drawImage(source.canvas, 0, 0);
+      g.globalCompositeOperation = 'source-atop';
+      if (face) {
+        // Leave the cream muzzle and eye markings visible under any tint.
+        g.translate(width / 2, height / 2);
+        g.scale(width / 86, height / 86);
+        const crown = g.createRadialGradient(0, 0, 10, 0, 0, 36);
+        crown.addColorStop(0, 'transparent');
+        crown.addColorStop(0.55, pigment.slice(0, 7) + '18');
+        crown.addColorStop(1, pigment);
+        g.fillStyle = crown;
+        g.fillRect(-43, -43, 86, 86);
+      } else {
+        g.fillStyle = pigment;
+        g.fillRect(0, 0, width, height);
+      }
+      source.fur = fur;
+      source.tinted = canvas;
+    }
+    return source.tinted;
+  }
+
+  // Light maps include the soft hair tips. Painting a solid outline over
+  // a moving bone leaves a cut line between the guard hairs and undercoat.
+  function lightMap(texture, coat, end, side) {
+    const { canvas, x, y, width, height, density } = texture;
+    const layer = tile(canvas.width, canvas.height);
+    const ctx = layer.getContext('2d');
+    ctx.drawImage(canvas, 0, 0);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.scale(density, density);
+    ctx.translate(-x, -y);
+    const r = coat.radius;
+    const mid = coat.length * 0.5;
+    const reach = mid + r * 0.76;
+    const shade = ctx.createLinearGradient(mid - reach * end, -r * side, mid + reach * end, r * side);
+    if (side) {
+      shade.addColorStop(0, '#301d18a1');
+      shade.addColorStop(0.32, '#46291117');
+      shade.addColorStop(0.5, '#ffecbe00');
+      shade.addColorStop(0.77, '#ffe3ac31');
+      shade.addColorStop(0.9, '#ffdf9f28');
+      shade.addColorStop(1, '#ffebbb87');
+    } else {
+      shade.addColorStop(0, '#301d1870');
+      shade.addColorStop(0.43, '#40291b00');
+      shade.addColorStop(0.85, '#ffe5bc30');
+      shade.addColorStop(1, '#ffedc97a');
+    }
+    ctx.fillStyle = shade;
+    ctx.fillRect(x, y, width, height);
+    return layer;
+  }
+
   function texture(coat) {
     if (coat.texture) return coat.texture;
     const x = coat.profile[0][0] - 25,
@@ -245,8 +313,35 @@
     ctx.translate(-x, -y);
     undercoat(ctx, coat);
     paintLocks(ctx, coat);
-    coat.texture = { canvas, x, y, width, height };
-    return coat.texture;
+
+    // Feather the overlapping end of each joint. Keep full coverage past
+    // the attachment so even a short, foreshortened bone stays connected.
+    if (coat !== coats.torso) {
+      const feather = ctx.createLinearGradient(coat.profile[0][0] - 3, 0, coat.radius * 0.77, 0);
+      feather.addColorStop(0, '#0000');
+      feather.addColorStop(0.46, coat === coats.lower ? '#000b' : '#0006');
+      feather.addColorStop(1, '#000');
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.fillStyle = feather;
+      ctx.fillRect(x, y, width, height);
+    }
+    const texture = { canvas, x, y, width, height, density };
+    texture.top = lightMap(texture, coat, 0, 1);
+    texture.bottom = lightMap(texture, coat, 0, -1);
+    if (coat !== coats.torso && coat !== coats.nape) {
+      texture.shade = tile(canvas.width, canvas.height);
+      const shade = texture.shade.getContext('2d');
+      shade.drawImage(canvas, 0, 0);
+      shade.globalCompositeOperation = 'source-in';
+      shade.fillStyle = '#2e1d16';
+      shade.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    if (!light) {
+      texture.tip = lightMap(texture, coat, 1, 0);
+      texture.base = lightMap(texture, coat, -1, 0);
+    }
+    coat.texture = texture;
+    return texture;
   }
 
   function segment(ctx, coat, a, b, options, far, thickness = 1) {
@@ -258,48 +353,32 @@
     ctx.translate(a.x, a.y);
     ctx.rotate(Math.atan2(dy, dx));
     ctx.scale(length / coat.length, thickness);
-    const { canvas, x, y, width, height } = texture(coat);
-    ctx.drawImage(canvas, x, y, width, height);
+    const map = texture(coat);
+    const { x, y, width, height } = map;
+    const fibres = tinted(map, options.fur);
+    // Densify the shoulder over a sleeve so its pattern doesn't show
+    // through the soft transition between the arm and chest.
+    if (!far && options.equipped?.outfit && (coat === coats.upper || coat === coats.thigh)) {
+      ctx.drawImage(fibres, x, y, width, height);
+    }
+    ctx.drawImage(fibres, x, y, width, height);
 
-    // Project the same upper-left light onto the rotating local axes.
+    // Project the same upper-left light onto each bone's local axes.
     const { d, n } = options;
     const lx = -0.55 * d.x - 0.835 * d.y,
       ly = -0.55 * n.x - 0.835 * n.y;
     const cross = (ly * dx - lx * dy) / length;
     const along = (lx * dx + ly * dy) / length;
-    const offset = along * coat.length * 0.12;
-    const cx = coat.length * 0.5;
-    const shade = ctx.createLinearGradient(cx - offset, -coat.radius, cx + offset, coat.radius);
-    const shadow = far ? 0.55 : 0.36;
-    const glow = far ? 0.045 : 0.23;
-    shade.addColorStop(0, `rgba(47,32,21,${shadow + 0.13 * cross})`);
-    shade.addColorStop(0.25 + 0.12 * cross, far ? '#3928184a' : '#40291b0b');
-    shade.addColorStop(0.5 + 0.24 * cross, `rgba(255,236,195,${glow})`);
-    shade.addColorStop(0.75 + 0.12 * cross, far ? '#3928184a' : '#40291b0b');
-    shade.addColorStop(1, `rgba(47,32,21,${shadow - 0.13 * cross})`);
-    // Backlit fibres catch warm light on the sunward edge and cooler
-    // reflected sky on the other, even as the rig rotates around a corner.
-    const rim = ctx.createLinearGradient(0, -coat.radius, 0, coat.radius);
-    rim.addColorStop(0, `rgba(255,223,162,${0.12 + Math.max(0, -cross) * 0.48})`);
-    rim.addColorStop(0.21, '#f3cc8400');
-    rim.addColorStop(0.78, '#b6cdcd00');
-    rim.addColorStop(1, `rgba(255,232,182,${0.11 + Math.max(0, cross) * 0.46})`);
-    outline(ctx, coat.profile);
-    ctx.fillStyle = shade;
-    ctx.fill();
-    ctx.fillStyle = rim;
-    ctx.fill();
-    if (!light && coat === coats.torso) {
-      // A broad, moving highlight catches the nap over the rib cage.
-      // Leave the outer silhouette to the individual guard hairs.
-      const u = coat.length * (0.58 + 0.2 * along),
-        v = coat.radius * 0.46 * cross;
-      const sheen = ctx.createRadialGradient(u, v, 0, u, v, coat.radius * 1.44);
-      sheen.addColorStop(0, '#ffeacc34');
-      sheen.addColorStop(0.52, '#f6cc9200');
-      sheen.addColorStop(1, '#351f1345');
-      ctx.fillStyle = sheen;
-      ctx.fill();
+    const opacity = ctx.globalAlpha;
+    ctx.globalAlpha = opacity * Math.abs(cross);
+    ctx.drawImage(cross > 0 ? map.top : map.bottom, x, y, width, height);
+    if (!light) {
+      ctx.globalAlpha = opacity * Math.abs(along);
+      ctx.drawImage(along > 0 ? map.tip : map.base, x, y, width, height);
+    }
+    if (far) {
+      ctx.globalAlpha = opacity * 0.29;
+      ctx.drawImage(map.shade, x, y, width, height);
     }
     ctx.restore();
   }
@@ -316,7 +395,12 @@
     ctx.lineCap = 'round';
     const drift = Math.sin(lag) * 21;
     const backlit = Math.max(0, -0.55 * options.n.x - 0.835 * options.n.y);
-    const colors = ['#44382d87', '#bea98c97', '#8a775db8', `rgba(255,230,185,${0.25 + 0.52 * backlit})`];
+    const colors = [
+      '#44382d70',
+      pigments.get(options.fur) || '#bea98c78',
+      '#8a775d7f',
+      `rgba(255,230,185,${0.19 + 0.37 * backlit})`,
+    ];
     for (let i = 0; i < 18; i++) {
       const x = i * 7 - 9;
       const { centre, radius } = section(coats.torso.profile, x);
@@ -428,13 +512,14 @@
       elbow = limb.hinge.position,
       wrist = limb.end.position;
     if (!limb.far) {
-      const shade = ctx.createRadialGradient(root.x, root.y, 6, root.x, root.y, 31);
-      shade.addColorStop(0, '#29180779');
+      const { d, n } = options;
+      const x = root.x + 6 * (0.55 * d.x + 0.835 * d.y);
+      const y = root.y + 6 * (0.55 * n.x + 0.835 * n.y);
+      const shade = ctx.createRadialGradient(x, y, 3, x, y, 32);
+      shade.addColorStop(0, '#2918075c');
       shade.addColorStop(1, '#321f0d00');
       ctx.fillStyle = shade;
-      ctx.beginPath();
-      ctx.arc(root.x, root.y, 31, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(x - 32, y - 32, 64, 64);
     }
     const tension = (limb.load ?? 0.5) - 0.5;
     const flex = 1 + tension * (limb.fore ? 0.11 : 0.05);
@@ -450,6 +535,10 @@
     ctx.beginPath();
     ctx.ellipse(wrist.x, wrist.y, 7.5, 9, angle, 0, Math.PI * 2);
     ctx.fill();
+    if (pigments.has(options.fur)) {
+      ctx.fillStyle = pigments.get(options.fur);
+      ctx.fill();
+    }
     drawClaws(ctx, limb, limb.fore && !limb.far ? options.flex || 0 : 0);
     // Fine hairs cover the roots of the hooks, blending into the paw.
     ctx.save();
@@ -458,7 +547,7 @@
     for (let i = 0; i < (light ? 16 : 53); i++) {
       const y = ((i * 7.29) % 15) - 7.5;
       const x = 3.7 * Math.cos(y * 0.19) + 1.25 * Math.sin(i * 8);
-      ctx.strokeStyle = ['#977c64a1', '#594534ad', '#c8ae8d85'][i % 3];
+      ctx.strokeStyle = [pigments.get(options.fur) || '#977c64a1', '#594534ad', '#c8ae8d85'][i % 3];
       ctx.lineWidth = 0.65 + (i % 5) * 0.1;
       ctx.beginPath();
       ctx.moveTo(-6, y);
@@ -468,5 +557,5 @@
     ctx.restore();
   }
 
-  globalThis.SlothCoat = { drawLimb, drawBody, tile, light };
+  globalThis.SlothCoat = { drawLimb, drawBody, tile, light, tinted };
 })();

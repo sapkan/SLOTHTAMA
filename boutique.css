@@ -156,7 +156,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
 }
-.sloth-boutique .bt-code-input {
+.sloth-boutique :is(.bt-code-input,.bt-look-name) {
   min-width: 0;
   min-height: 44px;
   padding: 0 10px;
@@ -165,3 +165,52 @@
   font: inherit;
 }
 .sloth-boutique .bt-code-status { margin: 6px 0 8px; }
+
+.bt-wardrobe {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  gap:10px; margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid var(--line);
+}
+.bt-wardrobe h2 {font-size:19px; font-weight:650; line-height:1.2; margin:0; overflow-wrap:anywhere;}
+.bt-wardrobe :is(.look-preview,.bt-colors,.bt-looks,.bt-notice) {grid-column:1/-1;}
+.bt-colors {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr)); gap:10px;}
+.bt-colors label {font-size:12px; font-weight:600;}
+.bt-colors .bt-filter {margin-top:4px; padding:0 6px; font-size:14px; font-weight:500;}
+.bt-looks summary {line-height:44px; cursor:pointer; font-size:14px; font-weight:650;}
+.bt-save-form, .bt-look {display:flex; flex-wrap:wrap; gap:6px;}
+.bt-looks input {flex:1 1 110px;}
+.bt-look {margin-top:6px;}
+.bt-look .bt-fast {flex:1; overflow-wrap:anywhere; text-align:left;}
+.bt-remove {background:transparent; border:none; color:#8a493c;}
+.bt-notice {margin:0; color:#335949; overflow-wrap:anywhere;}
+.bt-notice:empty {display:none;}
+.bt-palette {flex-wrap:wrap;}
+.sloth-boutique .bt-card {min-width:0;}
+.sloth-boutique .bt-preview {grid-template-columns:minmax(0,1fr);}
+
+/* Room scenery stays inside the dock so the desktop stays transparent. */
+#pet-ui {--scenery:url("assets/glade.svg") center/cover;}
+#pet-ui[data-room="Seaside"] {
+  --scenery:
+    radial-gradient(circle at 78% 26%,#fff7d3 0 6%, transparent 6.4%),
+    radial-gradient(ellipse 90% 22% at 30% 101%,#f6deb3 0 94%,transparent 95%),
+    radial-gradient(ellipse 120% 34% at 78% 100%,#7fbdb7 0 95%,#d0ede4 96% 100%,transparent 101%),
+    linear-gradient(#9dd5df,#e7f5e9 55%,#6fa8b9 56%,#9bcac7);
+}
+#pet-ui[data-room="Sunset"] {
+  --scenery:
+    radial-gradient(ellipse 60% 35% at 0 95%,#966550 0 99%,transparent 100%),
+    radial-gradient(ellipse 90% 47% at 100% 110%,#bb7966 0 99%,transparent 100%),
+    radial-gradient(circle at 25% 48%,#fff3c7 0 10%,transparent 10.6%),
+    linear-gradient(#e9a6a1,#ffda98 65%,#db8b69);
+}
+#pet-ui[data-room="Starlight"] {
+  --scenery:
+    radial-gradient(circle at 70% 22%,#36536b 0 6%,transparent 6.4%),
+    radial-gradient(circle at 68% 25%,#fff1bf 0 6%,transparent 6.5%),
+    radial-gradient(ellipse 75% 29% at 13% 101%,#193f4d 0 98%,transparent 100%),
+    radial-gradient(ellipse 62% 42% at 93% 111%,#365b64 0 99%,transparent 100%),
+    radial-gradient(circle at 15% 24%,#fff8d9 1px,transparent 1.6px) 0 0/65px 59px,
+    radial-gradient(circle at 54% 61%,#c7ecec 1px,transparent 1.4px) 0 0/98px 78px,
+    linear-gradient(#203951,#6b8f9a);
+}
+#pet-ui .care-scene .care-view, #pet-ui .look-preview {background:var(--scenery);}

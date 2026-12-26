@@ -185,8 +185,8 @@ test('duplicate purchases are atomic and flipped items round-trip in a v1 save',
   assert.equal(next.placed.length, 1);
 });
 
-test('all seven wardrobe slots can be worn simultaneously and survive a reload', () => {
-  const slots = ['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura', 'outfit'];
+test('all wardrobe slots can be worn simultaneously and survive a reload', () => {
+  const slots = ['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura', 'outfit', 'pants', 'shoes'];
   const catalog = slots.map(slot => ({ id: 'test-' + slot, slot, price: 1 }));
   let save = initialSave(0);
   for (const { id } of catalog) {
@@ -196,7 +196,51 @@ test('all seven wardrobe slots can be worn simultaneously and survive a reload',
   assert.deepEqual(Object.keys(save.equipped), slots);
   assert.deepEqual(normalizeSave(save, 100, catalog), save);
   for (const slot of slots) save = applyAction(save, { type: 'unequip', slot }, catalog);
-  assert.equal(Object.keys(save.inventory).length, 7);
+  assert.equal(Object.keys(save.inventory).length, slots.length);
+});
+
+test('saved looks round-trip and random outfits never spend or duplicate clothes', () => {
+  const catalog = require('./items.json');
+  let save = initialSave(0);
+  save.inventory = { 'garden-cargos': 1, 'trail-boots': 1 };
+  const act = action => {
+    save = applyAction(save, action, catalog);
+  };
+  act({ type: 'equip', itemId: 'garden-cargos' });
+  act({ type: 'equip', itemId: 'trail-boots' });
+  act({ type: 'appearance', room: 'Seaside' });
+  act({ type: 'appearance', fur: 'Honey' });
+  act({ type: 'dye', color: 'Ocean' });
+  act({ type: 'save-look', name: 'Beach walk' });
+  const original = structuredClone(save);
+  for (let i = 0; i < 25; i++) {
+    act({ type: 'randomize' });
+    assert.equal(save.stats.coins, original.stats.coins);
+    for (const item of catalog.filter(item => item.slot)) {
+      const copies = (save.inventory[item.id] || 0) + Number(save.equipped[item.slot] === item.id);
+      assert.ok(copies <= 1);
+      if (item.price) assert.equal(copies, Number(original.equipped[item.slot] === item.id));
+    }
+  }
+  save = normalizeSave(save, 0, catalog);
+  act({ type: 'wear-look', name: 'Beach walk' });
+  assert.deepEqual(save.equipped, original.equipped);
+  assert.equal(save.dye, 'Ocean');
+  assert.equal(save.fur, 'Honey');
+  assert.equal(save.room, 'Seaside');
+  assert.throws(() => act({ type: 'save-look', name: 'Beach walk' }));
+  assert.throws(() => act({ type: 'appearance', room: 'invalid' }));
+  assert.throws(() => act({ type: 'appearance', fur: 'invalid' }));
+  act({ type: 'forget-look', name: 'Beach walk' });
+  assert.deepEqual(save.looks, []);
+  assert.deepEqual(save.equipped, original.equipped);
+  const tampered = normalizeSave(
+    { ...save, looks: [{ name: 'Missing', equipped: { hat: 'crown' } }] },
+    0,
+    catalog
+  );
+  assert.throws(() => applyAction(tampered, { type: 'wear-look', name: 'Missing' }, catalog));
+  assert.deepEqual(tampered.equipped, original.equipped);
 });
 
 test('the free Harbor tee is collected once and all new clothes can swap, dye and reload', () => {

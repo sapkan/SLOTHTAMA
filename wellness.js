@@ -95,6 +95,8 @@
   }
   const api = {
     colors,
+    furs: ['Natural', 'Honey', 'Ash', 'Cocoa', 'Cinnamon'],
+    rooms: ['Glade', 'Seaside', 'Sunset', 'Starlight'],
     tools,
     normalize,
     advance,

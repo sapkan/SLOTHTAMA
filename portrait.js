@@ -43,7 +43,7 @@
     const mask = clamp((8.8 - distance - 3.4 * side) * 0.44) * clamp((1.38 - side) * 3);
     const bridge = Math.exp(-((side * 5) ** 2 + ((y - 1) / 9) ** 2));
     const throat = clamp((y - 10) / 19);
-    const light = 10 - 0.45 * x - 0.76 * y - 0.016 * (x * x + y * y);
+    const light = 9 - 0.016 * (x * x + y * y);
     const tone = noise + light - bridge * 22 - throat * 19;
     const red = mix(140 + 69 * pale, 72, mask) + tone;
     const green = mix(116 + 73 * pale, 53, mask) + tone;
@@ -53,12 +53,13 @@
 
   // Bake the fine undercoat and guard hairs once per viewing angle. The
   // same roots and strand lengths persist through blinks and head motion.
-  function paintCoat(ctx, yaw) {
+  function* paintCoat(ctx, yaw) {
     const random = generator(117);
     const base = ramp(ctx.createRadialGradient(-6, -9, 3, 0, 0, 36), ['#ebd3ac', '#ae9373', '#6e5843']);
     oval(ctx, 0, 0, 36, 32, base);
     ctx.lineCap = 'round';
     for (let i = 0; i < (SlothCoat.light ? 3500 : 7300); i++) {
+      if (i && i % 180 === 0) yield;
       const a = random() * TAU;
       const radius = Math.sqrt(random());
       const x = Math.cos(a) * radius * 36;
@@ -81,29 +82,74 @@
     }
   }
 
-  function undercoat(index) {
+  function portrait(index) {
     if (!portraits.has(index)) {
       const density = SlothCoat.light ? 2 : 3;
       const tile = SlothCoat.tile(86 * density, 86 * density);
       const g = tile.getContext('2d');
       g.setTransform(density, 0, 0, density, 43 * density, 43 * density);
-      paintCoat(g, index / 10);
-      portraits.set(index, tile);
+      portraits.set(index, { canvas: tile, paint: paintCoat(g, index / 10) });
     }
     return portraits.get(index);
   }
 
-  function drawCoat(ctx, yaw) {
-    const angle = yaw * 10;
-    const left = Math.floor(angle);
-    ctx.drawImage(undercoat(left), -43, -43, 86, 86);
-    ctx.save();
-    ctx.globalAlpha = angle - left;
-    ctx.drawImage(undercoat(left + 1), -43, -43, 86, 86);
-    ctx.restore();
+  function undercoat(index, fur) {
+    const face = portrait(index);
+    while (face.paint) {
+      if (face.paint.next().done) face.paint = null;
+    }
+    return SlothCoat.tinted(face, fur, true);
   }
 
-  function eye(ctx, yaw, side, blink, lead, vertical) {
+  // Prepare neighboring angles in small idle slices. Turning can reuse the
+  // work, but the visible frame never draws a half-finished coat.
+  let preparing = false;
+  function prepare(index) {
+    if (preparing || typeof requestIdleCallback !== 'function' || document.hidden) return;
+    if (portraits.get(index)?.paint === null) return;
+    preparing = true;
+    requestIdleCallback(deadline => {
+      preparing = false;
+      if (document.hidden || deadline.timeRemaining() < 2) return;
+      const start = performance.now();
+      const face = portrait(index);
+      while (face.paint && performance.now() - start < 3 && deadline.timeRemaining() > 1) {
+        if (face.paint.next().done) face.paint = null;
+      }
+    });
+  }
+
+  // Shade only the painted hair, including the wispy outer fringe. The
+  // portrait, wardrobe and pet reuse this scratch surface in draw order.
+  let litFace;
+  function drawCoat(ctx, yaw, fur, sunX, sunY) {
+    const density = SlothCoat.light ? 2 : 3;
+    litFace ??= SlothCoat.tile(86 * density, 86 * density);
+    const g = litFace.getContext('2d');
+    g.save();
+    g.setTransform(density, 0, 0, density, 43 * density, 43 * density);
+    g.clearRect(-43, -43, 86, 86);
+    const angle = yaw * 10;
+    const left = Math.floor(angle);
+    prepare(left - 1);
+    prepare(left + 2);
+    g.drawImage(undercoat(left, fur), -43, -43, 86, 86);
+    g.globalAlpha = angle - left;
+    g.drawImage(undercoat(left + 1, fur), -43, -43, 86, 86);
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-atop';
+    const sunlight = g.createLinearGradient(-35 * sunX, -35 * sunY, 35 * sunX, 35 * sunY);
+    sunlight.addColorStop(0, '#3d241c87');
+    sunlight.addColorStop(0.45, '#f4daab00');
+    sunlight.addColorStop(0.86, '#ffe2a94a');
+    sunlight.addColorStop(1, '#fff6ce96');
+    g.fillStyle = sunlight;
+    g.fillRect(-43, -43, 86, 86);
+    g.restore();
+    ctx.drawImage(litFace, -43, -43, 86, 86);
+  }
+
+  function eye(ctx, yaw, side, blink, lead, vertical, sunX, sunY) {
     const longitude = yaw + side * 0.375;
     const visible = clamp((1.53 - Math.abs(longitude)) * 3.5);
     if (!visible) return;
@@ -119,6 +165,10 @@
     ctx.lineWidth = 0.84;
     ctx.strokeStyle = '#30221b';
     const open = 1 - blink;
+    if (blink > 0) {
+      oval(ctx, 0, 0, 5, blink * 3.35, 'rgba(155,117,83,' + blink * 0.68 + ')');
+      ctx.lineWidth += blink * 0.8;
+    }
     if (open > 0.03) {
       ctx.save();
       ctx.scale(1, open);
@@ -132,15 +182,17 @@
       oval(ctx, 0, -0.2, 3.55, 3.12, iris);
       ctx.translate(lead * 0.72, vertical * 0.55);
       oval(ctx, 0.12, -0.47, 2.79, 2.76, '#110e0b');
-      oval(ctx, -0.8, -1.4, 1.82, 0.73, '#adc7cc50', -0.2);
-      oval(ctx, -1.3 - lead * 0.39, -1.5, 0.74, 0.66, '#fffbee');
-      oval(ctx, 0.5 - lead * 0.39, -1.75, 0.26, 0.24, '#f6faffca');
-      oval(ctx, 1.2, 1.56, 0.67, 0.32, '#cf925e77');
+      const glintX = sunX * 1.78 - lead * 0.39;
+      const glintY = sunY * 1.54 - 0.38;
+      oval(ctx, glintX, glintY, 1.76, 0.72, '#adc7cc50', -0.2);
+      oval(ctx, glintX, glintY, 0.75, 0.65, '#fffbee');
+      oval(ctx, glintX - 1.6 * sunY, glintY + sunX, 0.26, 0.24, '#f6faffca');
+      oval(ctx, -sunX * 2, -sunY * 1.75, 0.67, 0.32, '#cf925e77');
       ctx.restore();
     }
     ctx.beginPath();
     ctx.moveTo(-4, 0.1);
-    ctx.quadraticCurveTo(0, mix(2.1, -6.3, open), 4.4, 0.28);
+    ctx.quadraticCurveTo(0, mix(3.1, -6.3, open), 4.4, 0.28);
     ctx.stroke();
     ctx.restore();
   }
@@ -205,11 +257,9 @@
       oval(ctx, s * 3.8, 1, 2.15, 1.01, '#1b1511', -s * 0.57);
       oval(ctx, s * 2.6, 2, 0.68, 0.26, '#0f0b09ba', -s * 0.85);
     }
-    oval(ctx, -2, -2.4, 2.1, 0.56, '#c0b2a37d', -0.24);
-    oval(ctx, -3.1, -2.62, 0.82, 0.29, '#f7f2df9e', -0.3);
   });
 
-  function muzzle(ctx, yaw, yawn, chew, lick, sniff, smile) {
+  function muzzle(ctx, yaw, yawn, chew, lick, sniff, smile, sunX, sunY) {
     ctx.save();
     ctx.translate(project(yaw, 4) + Math.sin(yaw) * 3.3, 5);
     ctx.scale(0.58 + 0.42 * Math.cos(yaw), 1);
@@ -230,6 +280,8 @@
     ctx.translate(sniff * Math.sin(yaw) * 0.7, -sniff * 1.25);
     ctx.scale(1 + sniff * 0.065, 1 + sniff * 0.035);
     nose(ctx);
+    oval(ctx, sunX * 3.5, sunY * 2.4 - 0.45, 1.87, 0.54, '#c0b2a37d', sunX * 0.36);
+    oval(ctx, sunX * 4.2, sunY * 2.6 - 0.45, 0.72, 0.26, '#f7f2df9e', sunX * 0.4);
     ctx.restore();
   }
 
@@ -345,12 +397,12 @@
     ctx.scale(side, 1);
     ctx.rotate(-lift * 0.29);
     for (let i = 0; i < 21; i++) {
-      const x = i * 0.22,
-        y = 0.39 * i;
+      const x = i * 0.22 + Math.cos(i * 3.54),
+        y = 0.39 * i + Math.sin(i * 8.12);
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.quadraticCurveTo(x + 3, y - 3, x + 5 + Math.sin(i * 4.5), y - 4);
-      ctx.strokeStyle = ['#86705c7d', '#b29e868c', '#eee2cf70'][i % 3];
+      ctx.quadraticCurveTo(x + 3, y - 2, x + 5 + Math.sin(i * 4.5), y - 4 + Math.cos(i * 0.72) * 2);
+      ctx.strokeStyle = ['#614d4154', '#b29e8646', '#eee2cf40'][i % 3];
       ctx.lineWidth = 0.65;
       ctx.stroke();
     }
@@ -423,7 +475,7 @@
     const roll = face.angle;
     const bearing = clamp(face.bearing, -limit, limit);
     const elevation = clamp(face.elevation, -1, 1);
-    const closed = clamp(Math.max(blink, curl, yawn * 0.95));
+    const closed = clamp(Math.max(blink, curl, rig.view.sleepBlend ?? 0, yawn * 0.95));
     const motion = reducedMotion ? 0 : 1 - curl;
     const { accent, eyeY = 0 } = rig.view;
     const twitch = (accent?.flick || 0) * motion;
@@ -431,35 +483,41 @@
     const sniff =
       activity === 'sniff'
         ? gesture * (0.55 - 0.45 * Math.cos(progress * TAU * 3))
-        : Math.max(0.28 * twitch, accent?.sniff || 0);
+        : Math.max(0.28 * twitch, accent?.sniff || 0, (rig.view.noseTwitch || 0) * motion);
     const lick = activity === 'lick' ? Math.sin(progress * TAU) ** 2 : 0;
     ctx.save();
     ctx.translate(head.x, head.y);
     // Change from the reflected rig basis to the shared head frame.
     ctx.transform(d.x, n.x, d.y, n.y, 0, 0);
     ctx.rotate(roll);
-    const shade = ramp(ctx.createRadialGradient(0, 0, 20, 0, 0, 39), ['#3024186f', '#30241845', '#30241800']);
-    oval(ctx, -(d.x * Math.cos(roll) + d.y * Math.sin(roll)) * 7, 3, 38, 35, shade);
-    drawCoat(ctx, bearing);
     const sunX = -0.55 * Math.cos(roll) - 0.835 * Math.sin(roll);
     const sunY = 0.55 * Math.sin(roll) - 0.835 * Math.cos(roll);
-    const sunlight = ctx.createLinearGradient(-32 * sunX, -32 * sunY, 32 * sunX, 32 * sunY);
-    sunlight.addColorStop(0, '#3d241c59');
-    sunlight.addColorStop(0.45, '#f4daab00');
-    sunlight.addColorStop(0.86, '#ffe2a92e');
-    sunlight.addColorStop(1, '#fff6ce83');
-    oval(ctx, 0, 0, 36, 32, sunlight);
+    const shade = ramp(ctx.createRadialGradient(0, 0, 16, 0, 0, 36), ['#30241887', '#30241850', '#30241800']);
+    ctx.save();
+    const neck = rig.spine[4].position;
+    const dx = neck.x - head.x,
+      dy = neck.y - head.y;
+    const x = d.x * dx + n.x * dy,
+      y = d.y * dx + n.y * dy;
+    ctx.translate(
+      (x * Math.cos(roll) + y * Math.sin(roll)) * 0.67 - sunX * 3,
+      (y * Math.cos(roll) - x * Math.sin(roll)) * 0.67 - sunY * 3
+    );
+    ctx.fillStyle = shade;
+    ctx.fillRect(-43, -43, 86, 86);
+    ctx.restore();
+    drawCoat(ctx, bearing, options.fur, sunX, sunY);
     temple(ctx, -1, twitch);
     temple(ctx, 1, twitch * 0.54);
     ctx.save();
     ctx.translate(0, elevation * 3);
-    eye(ctx, bearing, -1, closed, eyeLead, eyeY);
-    eye(ctx, bearing, 1, closed, eyeLead, eyeY);
+    eye(ctx, bearing, -1, closed, eyeLead, eyeY, sunX, sunY);
+    eye(ctx, bearing, 1, closed, eyeLead, eyeY, sunX, sunY);
     ctx.translate(0, elevation * 4);
     const visible = clamp((1.77 - Math.abs(bearing)) / 0.37);
     if (visible > 0) {
       ctx.globalAlpha *= visible;
-      muzzle(ctx, bearing, yawn, chew, lick, sniff, accent?.smile || 0);
+      muzzle(ctx, bearing, yawn, chew, lick, sniff, accent?.smile || 0, sunX, sunY);
     }
     ctx.restore();
     if (equipped?.hat === 'felt-hat') hat(ctx, bearing, hatLag);

@@ -5,6 +5,8 @@
   const categories = {
     'All items': null,
     Outfits: ['outfit'],
+    Pants: ['pants'],
+    Shoes: ['shoes'],
     Headwear: ['hat'],
     Neckwear: ['scarf'],
     Eyewear: ['eyes'],
@@ -14,7 +16,7 @@
     'My collection': null,
   };
 
-  const { colors } = typeof module === 'object' ? require('./wellness') : SlothWellness;
+  const { colors, furs, rooms } = typeof module === 'object' ? require('./wellness') : SlothWellness;
   function create({ root, items, dispatch, preview }) {
     function element(tag, name, text = '') {
       const node = root.ownerDocument.createElement(tag);
@@ -38,6 +40,91 @@
     const grid = element('div', 'bt-grid');
     header.append(count, coins);
     root.classList.add('sloth-boutique');
+    const dressing = element('section', 'bt-wardrobe');
+    const title = element('h2', '', 'Wardrobe');
+    const random = element('button', 'bt-fast', 'Randomize');
+    random.title = 'Mix free and collected clothes without spending coins';
+    const display = element('canvas', 'look-preview');
+    display.width = 680;
+    display.height = 320;
+    display.setAttribute('aria-label', 'Live outfit preview');
+    const options = element('div', 'bt-colors');
+    const notice = element('p', 'bt-notice');
+    notice.setAttribute('role', 'status');
+    function choice(label, key, values) {
+      const field = element('label', '', label);
+      const select = element('select', 'bt-filter');
+      select.setAttribute('aria-label', label);
+      for (const value of values) select.append(element('option', '', value));
+      select.addEventListener('change', () => changeLook({ type: 'appearance', [key]: select.value }));
+      field.append(select);
+      options.append(field);
+      return select;
+    }
+    const fur = choice('Fur color', 'fur', furs);
+    const room = choice('Background', 'room', rooms);
+    const looks = element('details', 'bt-looks');
+    const summary = element('summary', '', 'Saved outfits');
+    const form = element('form', 'bt-save-form');
+    const name = element('input', 'bt-look-name');
+    name.setAttribute('aria-label', 'Outfit name');
+    name.placeholder = 'Name this outfit';
+    name.required = true;
+    name.maxLength = 32;
+    const submit = element('button', 'bt-fast', 'Save outfit');
+    submit.type = 'submit';
+    form.append(name, submit);
+    const saved = element('div', 'bt-saved');
+    looks.append(summary, form, saved);
+    dressing.append(title, random, display, options, looks, notice);
+    random.addEventListener('click', () => changeLook({ type: 'randomize' }, 'New look · no coins spent'));
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (await changeLook({ type: 'save-look', name: name.value }, 'Outfit saved.')) name.value = '';
+    });
+    let renderedLooks;
+    function showLooks() {
+      const list = save.looks || [];
+      const key = JSON.stringify(list.map(look => look.name));
+      if (key === renderedLooks) return;
+      renderedLooks = key;
+      summary.textContent = list.length ? 'Saved outfits (' + list.length + ')' : 'Save an outfit';
+      saved.replaceChildren();
+      for (const look of list) {
+        const row = element('div', 'bt-look');
+        const wear = element('button', 'bt-fast', look.name);
+        wear.setAttribute('aria-label', 'Wear ' + look.name);
+        wear.addEventListener('click', () =>
+          changeLook({ type: 'wear-look', name: look.name }, 'Wearing ' + look.name)
+        );
+        const remove = element('button', 'bt-remove', 'Delete');
+        remove.setAttribute('aria-label', 'Delete saved outfit ' + look.name);
+        remove.addEventListener('click', () => {
+          if (window.confirm('Delete “' + look.name + '” from saved outfits? You keep every piece.')) {
+            void changeLook({ type: 'forget-look', name: look.name }, 'Outfit deleted.');
+          }
+        });
+        row.append(wear, remove);
+        saved.append(row);
+      }
+    }
+    async function changeLook(action, success = '') {
+      if (pending || !save) return false;
+      pending = true;
+      clear();
+      try {
+        const result = await dispatch(action);
+        if (result?.save) save = result.save;
+        notice.textContent = result?.ok ? success : result?.error || 'Could not save this outfit.';
+        return !!result?.ok;
+      } catch {
+        notice.textContent = 'Could not save. Please try again.';
+        return false;
+      } finally {
+        pending = false;
+        render();
+      }
+    }
     const shortcuts = element('div', 'bt-shortcuts');
     const cloth = element('button', 'bt-fast', 'Outfits');
     const ownedTab = element('button', 'bt-fast', 'Owned');
@@ -96,7 +183,7 @@
         redeem.disabled = false;
       }
     });
-    root.append(header, shortcuts, codeBox, fabric, status, grid);
+    root.append(dressing, header, shortcuts, codeBox, fabric, status, grid);
 
     const cards = items
       .filter(item => item.slot)
@@ -114,6 +201,7 @@
         show.addEventListener('click', () => {
           if (pending) return;
           selected = selected === item ? null : item;
+          notice.textContent = selected ? 'Equip this piece to save it in an outfit.' : '';
           preview(selected);
           render();
         });
@@ -134,6 +222,12 @@
 
     function render(message) {
       if (!save) return;
+      fur.value = save.fur || furs[0];
+      room.value = save.room || rooms[0];
+      random.disabled = fur.disabled = room.disabled = pending;
+      submit.disabled = pending || !!selected;
+      submit.title = selected ? 'Equip the previewed item before saving' : 'Save the current outfit';
+      showLooks();
       const slots = categories[filter.value];
       let collected = 0;
       cloth.setAttribute('aria-pressed', String(filter.value === 'Outfits'));
@@ -190,6 +284,7 @@
     function clear(message) {
       if (selected) preview(null);
       selected = null;
+      notice.textContent = '';
       render(typeof message === 'string' ? message : '');
     }
 
@@ -222,7 +317,7 @@
       if (selected && worn(selected)) clear();
       else render();
     }
-    return { update, clear };
+    return { update, clear, display };
   }
 
   globalThis.SlothBoutique = { create };

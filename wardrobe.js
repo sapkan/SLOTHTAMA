@@ -6,6 +6,7 @@
   // the collar sits behind the front arm and the existing neck layers.
   const fabric = {
     harbor: '#345877',
+    'fern-shirt': '#f2dfb7',
     clover: '#699675',
     cloud: '#9882ba',
     alpine: '#b84d34',
@@ -190,7 +191,33 @@
       sparkle(c, -23, -23, 5);
       sparkle(c, 9, 24, 6);
     }
-    const textile = { harbor, clover, cloud: clouds, alpine, sunflower, koi };
+    function fern(c, ink) {
+      shape(c, 'M0 15Q-3 -6 3 -17', ink, 1.9);
+      for (let row = 0; row < 4; row++) {
+        for (const side of [-1, 1]) {
+          c.save();
+          c.translate(-0.6 + row * 0.45, 11 - row * 6);
+          c.scale(side * (1 - row * 0.12), 1);
+          shape(c, 'M0 0Q2 -8 12 -8Q10 -1 0 0', ink);
+          c.restore();
+        }
+      }
+    }
+    function fernShirt(c) {
+      for (let col = -2; col <= 2; col++) {
+        for (const y of [-40, 0, 40]) {
+          c.save();
+          c.translate(col * 28 - 5, y + (col % 2) * 11);
+          c.rotate(0.45 * Math.cos(col * 3));
+          fern(c, col % 2 ? '#355d4f' : '#64866b');
+          c.restore();
+        }
+      }
+      piping(c, '#244b3a', '#ffdfa1');
+      shape(c, 'M20 -36Q16 -2 23 40', '#3d735b', 9);
+      for (const y of [-22, -4, 14, 32]) stud(c, 19 + y * y * 0.003, y);
+    }
+    const textile = { harbor, clover, cloud: clouds, alpine, sunflower, koi, 'fern-shirt': fernShirt };
     function garment(c, id, color, reverse) {
       c.save();
       c.clip(clip);
@@ -348,6 +375,59 @@
     }
     return {
       ...pattern,
+      'tide-cap': [
+        88,
+        50,
+        c => {
+          oval(c, 0, 12, 36, 7, '#633c2b6b');
+          shape(
+            c,
+            'M-33 10C-31 -30 28 -30 32 10Q0 19 -33 10',
+            ramp(c, 33, ['#782f2a', '#dd5840', '#ad3527', '#712827'])
+          );
+          shape(c, 'M-21 7Q-21 -14 -3 -19M18 7Q17 -14 1 -19', '#7d29266b', 1.8);
+          oval(c, -1, -19, 4, 2.6, '#ad392f');
+          shape(c, 'M-12 0Q-6 -8 0 -2T12 -3M-12 5Q-6 -3 0 3T12 2', '#fff2ce', 2.3);
+          shape(
+            c,
+            'M-29 11Q-7 4 31 9Q56 17 26 20Q-4 14 -29 11',
+            ramp(c, 37, ['#ad7347', '#f7e3bc', '#ffe9bc'])
+          );
+          stitch(c, 'M-20 11Q5 9 35 16', '#b76639');
+        },
+      ],
+      'fern-wrap': [
+        70,
+        52,
+        c => {
+          shape(
+            c,
+            'M-29 -12Q3 -21 30 -11L4 24Q-18 10 -29 -12',
+            ramp(c, 30, ['#153f35', '#4f9774', '#245345'])
+          );
+          stitch(c, 'M-25 -10L3 20L23 -9', '#eece89');
+          c.save();
+          c.scale(0.74, 0.74);
+          c.translate(1, 3);
+          c.rotate(0.25);
+          fern(c, '#fff0c4');
+          c.restore();
+          shape(c, 'M-29 -14Q-4 -7 28 -14', '#206048', 9);
+          shape(c, 'M-29 -17Q-4 -10 28 -17', '#91c38b', 2);
+        },
+      ],
+      porthole: [
+        70,
+        50,
+        c => {
+          shape(c, 'M-28 -12Q-2 1 28 -12', ramp(c, 30, ['#101932', '#334477', '#1e2640']), 12);
+          shape(c, 'M-28 -8Q-2 5 28 -8', ramp(c, 30, gold), 2);
+          oval(c, 0, 0, 4, 5, '#deae56', 2);
+          oval(c, 0, 11, 12, 12, ramp(c, 12, gold));
+          jewel(c, 0, 11, 8.5);
+          sparkle(c, -7, 4, 5);
+        },
+      ],
       'watch-cap': [
         82,
         54,
@@ -481,7 +561,7 @@
           oval(c, 0, 0, 7, 9, ramp(c, 7, ['#953241', '#eda998', '#84273b']));
         },
       ],
-      goggles: [62, 34, (c, yaw) => glasses(c, yaw, true)],
+      goggles: [62, 34, (c, yaw) => glasses(c, yaw, 'pilot')],
       lantern: [
         54,
         65,

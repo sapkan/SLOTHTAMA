@@ -9,9 +9,13 @@
       <h2>Adoption Certificate</h2>
       <div class="sloth-name"></div>
       <div class="certificate-id"></div>
-      <form class="rename-sloth">
-        <label>Name <input aria-label="Sloth name" maxlength="36" required></label>
-        <button>Rename</button>
+      <form class="rename-sloth" novalidate>
+        <label>Name <input aria-label="Sloth name" aria-describedby="rename-feedback" maxlength="36" required></label>
+        <div class="rename-actions">
+          <button type="submit">Rename</button>
+          <button type="button">Cancel</button>
+        </div>
+        <span id="rename-feedback" class="rename-feedback" role="status"></span>
       </form>
       <details class="recovery-code">
         <summary>Show Recovery Code</summary>
@@ -30,6 +34,9 @@
     root.append(card);
     const find = selector => card.querySelector(selector);
     const form = find('.rename-sloth');
+    const input = form.querySelector('input');
+    const feedback = find('.rename-feedback');
+    const cancel = form.querySelector('button[type=button]');
     const code = find('.recovery-code');
     const info = find('.recovery-feedback');
     const restore = find('.restore-code');
@@ -37,12 +44,12 @@
       state,
       busy = false,
       certificateFor;
-    const run = async task => {
+    const run = async (task, message = info) => {
       if (busy) return;
       busy = true;
       try {
         const result = await task();
-        info.textContent =
+        message.textContent =
           result?.error ||
           (result?.exported
             ? 'Backup downloaded.'
@@ -55,15 +62,43 @@
           localStorage.setItem('sloth-backup-at', String(Date.now()));
           update(save, state);
         }
+        return result;
       } catch {
-        info.textContent = 'Could not complete this step. Try again.';
+        message.textContent = 'Could not complete this step. Try again.';
       } finally {
         busy = false;
       }
     };
-    form.onsubmit = event => {
+    function resetName() {
+      input.value = save.dna.name;
+      input.removeAttribute('aria-invalid');
+      feedback.textContent = '';
+    }
+    cancel.onclick = resetName;
+    input.oninput = () => {
+      input.removeAttribute('aria-invalid');
+      feedback.textContent = '';
+    };
+    function revealEditor() {
+      if (form.contains(document.activeElement)) form.scrollIntoView({ block: 'nearest' });
+    }
+    input.addEventListener('focus', revealEditor);
+    form.onsubmit = async event => {
       event.preventDefault();
-      void run(() => dispatch({ type: 'rename', name: form.querySelector('input').value }));
+      if (busy) return;
+      const name = input.value.trim();
+      if (!name || name.length > input.maxLength) {
+        input.setAttribute('aria-invalid', 'true');
+        feedback.textContent = 'Choose a name from 1 to 36 characters.';
+        input.focus();
+        revealEditor();
+        return;
+      }
+      input.readOnly = cancel.disabled = true;
+      const result = await run(() => dispatch({ type: 'rename', name }), feedback);
+      if (result?.ok) input.value = result.save?.dna.name ?? name;
+      input.readOnly = cancel.disabled = false;
+      revealEditor();
     };
     restore.onsubmit = event => {
       event.preventDefault();
@@ -107,6 +142,7 @@
     let archiveKey;
     function update(next, status) {
       if (!next) return;
+      const nameChanged = save?.dna.slothId !== next.dna.slothId || save?.dna.name !== next.dna.name;
       save = next;
       state = status;
       const safe = Boolean(status?.readOnly);
@@ -115,8 +151,7 @@
       find('.certificate-id').textContent = safe
         ? 'Choose a backup or enter a Recovery Code.'
         : 'Sloth ID ' + next.dna.slothId;
-      const input = form.querySelector('input');
-      if (input !== document.activeElement) input.value = next.dna.name;
+      if (nameChanged || safe) resetName();
       const sanctuary = find('.sanctuary'),
         list = find('.sanctuary-list');
       const archive = Array.isArray(next.sanctuary) ? next.sanctuary : [];

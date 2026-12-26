@@ -92,6 +92,12 @@
       <section id="shop-panel" role="tabpanel" hidden></section>
       <section id="settings-panel" role="tabpanel" aria-labelledby="settings-tab" hidden>
         <p id="platform-notice" hidden></p>
+        <div class="size-settings">
+          <label for="pet-size">Sloth size <output id="size-value" for="pet-size">100%</output></label>
+          <button type="button" id="reset-size" aria-label="Reset sloth size">Reset</button>
+          <canvas class="look-preview" id="size-preview" width="680" height="290" aria-label="Live size preview"></canvas>
+          <input id="pet-size" type="range" min="70" max="150" value="100" step="5">
+        </div>
         <strong>Controls</strong>
         <div class="sloth-preferences" id="ui-settings">
           <label>Portrait highlight radius <input id="radius" type="number" min="100" max="220" step="5"></label>

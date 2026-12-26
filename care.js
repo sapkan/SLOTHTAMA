@@ -175,36 +175,62 @@
       if (selected) use();
       else controls.querySelector('button').click();
     };
-    function paint(rig, options) {
-      if (root.hidden || performance.now() - lastDraw < 55) return;
+    function paint(rig, options, canvas = closeup, zoom = 1) {
+      if (performance.now() - lastDraw < 40) return;
       lastDraw = performance.now();
-      const c = closeup.getContext('2d');
+      const c = canvas.getContext('2d');
       c.resetTransform();
-      c.clearRect(0, 0, closeup.width, closeup.height);
-      const [hips, , , chest, , head] = rig.spine.map(j => j.position);
-      // Present the side of the animal, including its actual hooked
-      // wrists and any angled perch, in a fixed little forest clearing.
-      const hanging = options.kind === 'branch' || options.kind === 'ceiling';
-      const free = ['fall', 'held'].includes(options.state);
-      const below = hanging && !free;
-      const sign = options.d.x < 0 ? -1 : 1;
-      const d = { x: sign, y: 0 },
-        n = { x: 0, y: below ? 1 : -1 };
-      const center = (hips.x + head.x) / 2;
-      const scale = below ? 1.27 : 1.55;
-      c.save();
-      c.translate(340, below ? 22 : 211);
-      c.scale(sign * scale, n.y * scale);
-      c.translate(-center, 0);
-      if (below) {
-        c.fillStyle = '#785c3e';
-        c.fillRect(-320, -11, 700, 16);
-        c.fillStyle = '#a48453';
-        c.fillRect(-320, -11, 700, 6);
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      // Fit the live pose, including headwear and reaching limbs, without
+      // advancing the rig a second time or changing its orientation.
+      const { d, n, equipped } = options;
+      let left = Infinity,
+        top = Infinity,
+        right = -Infinity,
+        bottom = -Infinity;
+      function include({ position }, radius) {
+        const x = d.x * position.x + n.x * position.y;
+        const y = d.y * position.x + n.y * position.y;
+        left = Math.min(left, x - radius);
+        right = Math.max(right, x + radius);
+        top = Math.min(top, y - radius);
+        bottom = Math.max(bottom, y + radius);
       }
-      if (!below && (options.kind === 'wall' || free)) c.translate(0, 43 - (hips.y + chest.y) / 2);
-      SlothArt.draw(c, rig, { ...options, debug: false, d, n });
+      for (const bone of rig.spine) include(bone, 55);
+      if (equipped?.hat || equipped?.aura === 'halo')
+        include(rig.spine[5], equipped.hat === 'witch' ? 108 : 78);
+      for (const limb of rig.limbs) {
+        include(limb.hinge, 26);
+        include(limb.end, limb.fore && equipped?.held ? 60 : 28);
+      }
+      const scale = zoom * Math.min(2.15, canvas.width / (right - left), canvas.height / (bottom - top));
+      const x = (canvas.width - (left + right) * scale) / 2;
+      const y = (canvas.height - (top + bottom) * scale) / 2;
+      c.save();
+      c.transform(d.x * scale, d.y * scale, n.x * scale, n.y * scale, x, y);
+      if (
+        ['branch', 'ceiling', 'wall'].includes(options.kind) &&
+        !['fall', 'held', 'turn'].includes(options.state)
+      ) {
+        c.fillStyle = '#785c3e';
+        c.fillRect(-700, -11, 1400, 16);
+        c.fillStyle = '#a48453';
+        c.fillRect(-700, -11, 1400, 6);
+      }
+      SlothArt.draw(c, rig, { ...options, debug: false });
       c.restore();
+      const head = rig.spine[5].position;
+      SlothBrain.sleepLetters(
+        c,
+        {
+          x: x + scale * (d.x * head.x + n.x * head.y),
+          y: y + scale * (d.y * head.x + n.y * head.y),
+        },
+        scale,
+        rig.view,
+        options,
+        { x: 0, y: 0, width: canvas.width, height: canvas.height }
+      );
     }
     for (const [type, label, seconds, path] of actions) {
       const button = document.createElement('button');

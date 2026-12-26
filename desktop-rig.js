@@ -129,16 +129,17 @@
   // Start rounding an inside corner before the muzzle reaches the edge.
   // The patrol point still follows the rails. This moves only the
   // skeleton origin and basis, leaving each grip fixed in world space.
-  function cornerPose(view, route, position, point, profile, d, n) {
+  function cornerPose(view, route, position, point, profile, d, n, scale) {
     let anticipation;
     if (view.corner != null) {
       const t = view.corner;
       anticipation = 1 - 2 * t * t * (3 - 2 * t);
     } else {
+      const clearance = 156 * scale;
       anticipation =
         view.direction *
-        (smooth(clamp(1 - (view.edge.length - position) / 74, 0, 1)) -
-          smooth(clamp(1 - position / 74, 0, 1)));
+        (smooth(clamp(1 - (view.edge.length - position) / clearance, 0, 1)) -
+          smooth(clamp(1 - position / clearance, 0, 1)));
     }
     if (!anticipation && view.corner == null) return { point, d, n };
     const angle = (anticipation * Math.PI) / 6;
@@ -150,10 +151,10 @@
     const depth = dorsal.y <= 0 ? lerp(85, 43, -dorsal.y) : lerp(85, 109, dorsal.y);
     for (const axis of ['x', 'y']) {
       const limits = route.map(edge => edge.start[axis]);
-      const hip = (-55 * profile * forward[axis] + depth * dorsal[axis]) * SCALE;
-      const head = (94 * profile * forward[axis] + depth * dorsal[axis]) * SCALE;
-      const min = Math.min(hip - 43 * SCALE, head - 41 * SCALE);
-      const max = Math.max(hip + 43 * SCALE, head + 41 * SCALE);
+      const hip = (-55 * profile * forward[axis] + depth * dorsal[axis]) * scale;
+      const head = (94 * profile * forward[axis] + depth * dorsal[axis]) * scale;
+      const min = Math.min(hip - 43 * scale, head - 41 * scale);
+      const max = Math.max(hip + 43 * scale, head + 41 * scale);
       origin[axis] = clamp(origin[axis], Math.min(...limits) - min, Math.max(...limits) - max);
     }
     return { point: origin, d: forward, n: dorsal };
@@ -170,6 +171,7 @@
     let previousTravel;
     let lastSpeed = 0;
     let lastAnchor;
+    let lastScale;
     let clock = 0;
     let restTime = 0;
     let previousState;
@@ -193,7 +195,7 @@
     function step(
       view,
       dt,
-      { cursor, sway = 0, pleased = false, reducedMotion = false, stats, intent, gait } = {}
+      { cursor, sway = 0, pleased = false, reducedMotion = false, stats, intent, gait, scale = SCALE } = {}
     ) {
       clock += dt;
       const { edge, state, direction } = view;
@@ -241,7 +243,7 @@
       const position = attached ? active.length * clamp(view.distance / edge.length, 0, 1) : 0;
       let point = attached ? active.point(position) : view.point;
       if (attached && !windowRoute && edge.kind !== 'branch' && route.length === 4) {
-        ({ point, d, n } = cornerPose(view, route, position, point, profile, d, n));
+        ({ point, d, n } = cornerPose(view, route, position, point, profile, d, n, scale));
         suspension = n.y > 0 ? lerp(0.63, 1, n.y) : lerp(0.63, 0, -n.y);
       }
       const key =
@@ -262,19 +264,19 @@
         lastGait = undefined;
       }
       lastAnchor = point;
-      const local = v => ({ x: (v.x * d.x + v.y * d.y) / SCALE, y: (v.x * n.x + v.y * n.y) / SCALE });
+      const local = v => ({ x: (v.x * d.x + v.y * d.y) / scale, y: (v.x * n.x + v.y * n.y) / scale });
       const toLocal = v => local({ x: v.x - point.x, y: v.y - point.y });
       const toWorld = v => ({
-        x: point.x + SCALE * (v.x * d.x + v.y * n.x),
-        y: point.y + SCALE * (v.x * d.y + v.y * n.y),
+        x: point.x + scale * (v.x * d.x + v.y * n.x),
+        y: point.y + scale * (v.x * d.y + v.y * n.y),
       });
       function resolve(ref) {
         const surface = route.find(candidate => candidate.id === ref.id);
         return {
           point: toLocal(surface.point(ref.s)),
           normal: local({
-            x: surface.n.x * SCALE,
-            y: surface.n.y * SCALE,
+            x: surface.n.x * scale,
+            y: surface.n.y * scale,
           }),
         };
       }
@@ -282,9 +284,9 @@
         // Gather the feet at outside corners, where the grips are on
         // opposite sides of a convex angle. Reach out again after the pivot.
         const cornerDistance = Math.min(position, active.length - position);
-        const gather = windowRoute ? 0.53 + 0.47 * smooth(clamp(cornerDistance / 68, 0, 1)) : 1;
+        const gather = windowRoute ? 0.53 + 0.47 * smooth(clamp(cornerDistance / (142 * scale), 0, 1)) : 1;
         const spread = (limb.offset + (limb.fore ? 13 * (1 - suspension) : 0)) * projection;
-        return along(route, activeIndex, position + spread * SCALE * gather + lead);
+        return along(route, activeIndex, position + spread * scale * gather + lead);
       }
       function wrist(contact) {
         const { point, normal } = contact;
@@ -292,6 +294,26 @@
       }
 
       if (attached && acquired) contacts = rig.limbs.map(limb => restGrip(limb));
+      else if (attached && scale !== lastScale) {
+        // Resize the stance along the actual rail, including a foot across
+        // a corner. Preserve the current stride phase and any lifted paw.
+        const offsets = new Map();
+        let length = 0;
+        for (const surface of route) {
+          offsets.set(surface.id, length);
+          length += surface.length;
+        }
+        const center = offsets.get(active.id) + position;
+        const closed = samePoint(route[0].start, route.at(-1).end);
+        function resizeGrip(ref) {
+          let gap = offsets.get(ref.id) + ref.s - center;
+          if (closed && Math.abs(gap) > length / 2) gap -= Math.sign(gap) * length;
+          return along(route, activeIndex, position + (gap * scale) / lastScale);
+        }
+        contacts = contacts.map(resizeGrip);
+        if (reach) reach.next = resizeGrip(reach.next);
+      }
+      lastScale = scale;
       const target = intent?.target || cursor;
       const tracking = target && Number.isFinite(target.x) && Number.isFinite(target.y);
       if (tracking) aim = aim ? blend(aim, target, 1 - Math.exp(-dt * 3)) : { ...target };
@@ -335,7 +357,7 @@
           if (state === 'travel' && grip.id === goal.id && (goal.s - grip.s) * direction <= 0) continue;
           const current = resolve(grip);
           const rest = resolve(goal);
-          if (distance(current.point, rest.point) * SCALE <= (state === 'turn' ? 3 : 7)) continue;
+          if (distance(current.point, rest.point) * scale <= (state === 'turn' ? 3 : 7)) continue;
           const next = state === 'turn' ? goal : restGrip(rig.limbs[index], 13 * direction);
           const duration = state === 'turn' ? 0.32 : clamp(4.3 / Math.max(1, lastSpeed), 0.025, 1.15);
           reach = { index, next, age: 0, duration };

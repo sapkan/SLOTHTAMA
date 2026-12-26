@@ -4,6 +4,7 @@
   const ui = $('pet-ui');
   const panel = $('pet-panel');
   const launcher = $('pet-launcher');
+  const scene = document.querySelector('body > canvas');
   const stage = $('placement-stage');
   const editButton = $('pet-edit');
   const editBanner = $('edit-banner');
@@ -110,6 +111,7 @@
     always: false,
     reduced: false,
     alerts: false,
+    size: 100,
   };
   const hint = $('first-hint');
   let care, boutique, preview;
@@ -119,6 +121,7 @@
   try {
     Object.assign(prefs, JSON.parse(localStorage.getItem(storageKey)));
   } catch {}
+  if (!Number.isFinite(prefs.size) || prefs.size < 70 || prefs.size > 150) prefs.size = 100;
   let deadline,
     hintTimer,
     command,
@@ -133,17 +136,24 @@
   let portraitDrag;
   let draggedPortrait = false;
   const clampUnit = value => Math.min(1, Math.max(0, value));
-  function paintBubble() {
+  let portraitFur;
+  function paintBubble(fur = 'Natural') {
+    if (fur === portraitFur) return;
+    portraitFur = fur;
     const ctx = $('portrait').getContext('2d');
+    ctx.resetTransform();
+    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.setTransform(1.72, 0, 0, 1.72, 72, 73);
     const rig = {
       spine: Array.from({ length: 6 }, () => ({ position: { x: 0, y: 0 } })),
       view: { yaw: -0.09, pitch: 0, blink: 0, yawn: 0, curl: 0, roll: -0.1 },
     };
     ctx.scale(1, -1);
-    SlothPortrait.draw(ctx, rig, { d: { x: 1, y: 0 }, n: { x: 0, y: -1 }, reducedMotion: true });
+    SlothPortrait.draw(ctx, rig, { d: { x: 1, y: 0 }, n: { x: 0, y: -1 }, reducedMotion: true, fur });
   }
   function applySettings() {
+    $('pet-size').value = prefs.size;
+    $('size-value').textContent = prefs.size + '%';
     ui.style.setProperty('--fade', prefs.fadeMs + 'ms');
     ui.classList.toggle('reduced', prefs.reduced || systemMotion.matches);
     $('pin').setAttribute('aria-pressed', String(prefs.pinned));
@@ -221,8 +231,7 @@
 
   function layoutUi() {
     const area = layout?.area;
-    ui.hidden = !layout?.active;
-    stage.hidden = !layout?.active;
+    ui.hidden = stage.hidden = scene.hidden = !layout?.active;
     if (!area) return;
     if (layout.active && showHint) {
       showHint = false;
@@ -231,17 +240,34 @@
       localStorage.setItem('sloth-hint-v1', 'seen');
       hintTimer = setTimeout(dismissHint, 5500);
     }
-    for (const [key, value] of Object.entries(area)) {
-      document.documentElement.style.setProperty(`--work-${key}`, `${value}px`);
-    }
     positionPortrait();
   }
 
+  // On-screen keyboards can shrink or pan the visual viewport without
+  // changing Electron's work area. Keep the editor inside the visible part.
+  function visibleWorkArea() {
+    const area = layout.area;
+    const viewport = window.visualViewport;
+    if (!viewport) return area;
+    const x = Math.max(area.x, viewport.offsetLeft);
+    const y = Math.max(area.y, viewport.offsetTop);
+    return {
+      x,
+      y,
+      width: Math.max(0, Math.min(area.x + area.width, viewport.offsetLeft + viewport.width) - x),
+      height: Math.max(0, Math.min(area.y + area.height, viewport.offsetTop + viewport.height) - y),
+    };
+  }
+
   function positionPortrait() {
+    if (!layout?.active) return;
+    const area = visibleWorkArea();
+    for (const [key, value] of Object.entries(area)) {
+      document.documentElement.style.setProperty(`--work-${key}`, `${value}px`);
+    }
     const { x, y } = prefs.portraitPosition || {};
-    const area = layout?.area;
     ui.classList.toggle('portrait-moved', Number.isFinite(x) && Number.isFinite(y));
-    if (!area || !layout.active || !ui.classList.contains('portrait-moved')) return;
+    if (!ui.classList.contains('portrait-moved')) return;
     const size = launcher.offsetWidth;
     const left = area.x + clampUnit(x) * Math.max(0, area.width - size);
     const top = area.y + clampUnit(y) * Math.max(0, area.height - launcher.offsetHeight);
@@ -257,7 +283,7 @@
   }
 
   function movePortrait(left, top) {
-    const area = layout.area;
+    const area = visibleWorkArea();
     prefs.portraitPosition = {
       x: clampUnit((left - area.x) / Math.max(1, area.width - launcher.offsetWidth)),
       y: clampUnit((top - area.y) / Math.max(1, area.height - launcher.offsetHeight)),
@@ -446,6 +472,8 @@
 
   function syncState() {
     if (save) {
+      ui.dataset.room = save.room || 'Glade';
+      paintBubble(save.fur);
       const savedNotes = save.notes ?? localStorage.getItem('sloth-notes') ?? '';
       if (!pendingNotes && $('notes') !== document.activeElement) $('notes').value = savedNotes;
       recovery?.update(save, saveStatus);
@@ -592,6 +620,7 @@
   if (typeof petHost.hide === 'function') {
     $('desktop-visibility').hidden = false;
     $('hide-slothy').addEventListener('click', async () => {
+      ui.hidden = stage.hidden = scene.hidden = true;
       await saveNotes();
       petHost.hide();
     });
@@ -698,6 +727,18 @@
     },
     true
   );
+  $('pet-size').addEventListener('input', event => {
+    prefs.size = event.target.valueAsNumber;
+    $('size-value').textContent = prefs.size + '%';
+  });
+  $('pet-size').addEventListener('focus', () => {
+    $('pet-size').closest('.size-settings').scrollIntoView({ block: 'nearest' });
+  });
+  $('pet-size').addEventListener('change', applySettings);
+  $('reset-size').addEventListener('click', () => {
+    prefs.size = 100;
+    applySettings();
+  });
   for (const control of $('ui-settings').querySelectorAll('input')) {
     control.addEventListener('change', () => {
       const key = control.id;
@@ -822,6 +863,14 @@
   window.addEventListener('focusin', queueRegions);
   window.addEventListener('focusout', queueRegions);
   window.addEventListener('resize', queueRegions);
+  function fitDock() {
+    positionPortrait();
+    const editor = document.activeElement?.closest('.rename-sloth');
+    if (editor) editor.scrollIntoView({ block: 'nearest' });
+    queueRegions();
+  }
+  window.visualViewport?.addEventListener('resize', fitDock);
+  window.visualViewport?.addEventListener('scroll', fitDock);
   window.addEventListener('orientationchange', queueRegions);
   document.documentElement.addEventListener('pointerleave', event => {
     // Crossing an X11 input-shape edge also emits pointerleave. Only
@@ -915,7 +964,6 @@
   mirror.width = 300;
   mirror.height = 144;
   mirror.setAttribute('aria-hidden', 'true');
-  const scene = document.querySelector('body > canvas');
   function fitPreview() {
     if (!preview || !slothRect || !layout?.active) return;
     const selected = panel.querySelector('.bt-preview[aria-pressed=true]');
@@ -1023,8 +1071,12 @@
           queueRegions();
         },
         getFeedback: () => care.feedback,
+        getSize: () => prefs.size / 100,
         onRender(rig, options) {
-          if (activeTab === 'care' && panel.classList.contains('open')) care.paint(rig, options);
+          if (!panel.classList.contains('open')) return;
+          if (activeTab === 'care') care.paint(rig, options);
+          if (activeTab === 'boutique') care.paint(rig, options, boutique.display);
+          if (activeTab === 'settings') care.paint(rig, options, $('size-preview'), prefs.size / 150);
         },
         onPet: hand => dispatch({ type: 'pet' }, hand),
         stepItems: dt => shop.stepItems(dt),

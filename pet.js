@@ -36,6 +36,36 @@
     pause: 'Resting',
   };
 
+  function sleepLetters(ctx, head, scale, view, options, area) {
+    if (!view.sleepBlend || options.reducedMotion) return null;
+    const side = head.x + 98 * scale < area.x + area.width ? 1 : -1;
+    // In a short preview let the letters drift across the sky, clear of the lower edge.
+    const above = head.y - area.y;
+    const below = area.height - above;
+    const up = above >= Math.min(94 * scale, below) ? -1 : 1;
+    const travel = Math.min(54, Math.max(0, (up < 0 ? above : below) / scale - 43));
+    const x = head.x + 60 * scale * side;
+    const y = head.y + 25 * scale * up;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 4 * scale;
+    ctx.strokeStyle = '#fff9e8';
+    ctx.fillStyle = '#385358';
+    for (let i = 0; i < 2; i++) {
+      const phase = (options.time / 6.8 + i / 2) % 1;
+      const px = x + (20 * phase + 5 * Math.sin(TAU * phase)) * side * scale;
+      const py = y + travel * phase * scale * up;
+      ctx.globalAlpha = view.sleepBlend * 0.78 * Math.sin(Math.PI * phase) ** 2;
+      ctx.font = '600 ' + (19 + 13 * phase) * scale + 'px system-ui';
+      ctx.strokeText('z', px, py);
+      ctx.fillText('z', px, py);
+    }
+    ctx.restore();
+    return { x: x - 42 * scale, y: y - 76 * scale, width: 84 * scale, height: 152 * scale };
+  }
+
   function createBrain({
     canvas,
     setRect,
@@ -43,6 +73,7 @@
     onPet,
     getPlacedSurfaces,
     getSave = () => ({}),
+    getSize = () => 1,
     onActivity,
     onIntent,
     onRender,
@@ -125,7 +156,7 @@
     }
 
     function boundsFor(animation, area) {
-      const { rig, toWorld } = animation;
+      const { rig, toWorld, scale } = animation;
       const bones = rig.spine.concat(rig.limbs.flatMap(limb => [limb.shoulder, limb.hinge, limb.end]));
       const points = bones.map(bone => toWorld(bone.position));
       // The halo and tall hats can extend past the padded skeleton.
@@ -134,10 +165,10 @@
       if (gear.hat === 'witch' || gear.aura === 'halo') {
         const p = toWorld(rig.spine[5].position);
         const { angle } = SlothPhysics.faceFrame(rig.view, animation.d, animation.n);
-        const reach = (gear.hat === 'witch' ? 53 : 24) * SCALE;
+        const reach = (gear.hat === 'witch' ? 53 : 24) * scale;
         points.push({ x: p.x + Math.sin(angle) * reach, y: p.y - Math.cos(angle) * reach });
       }
-      const pad = debug ? 38 : Math.ceil(67 * SCALE);
+      const pad = Math.ceil((debug ? 80 : 67) * scale);
       const left = Math.max(area.x, Math.floor(Math.min(...points.map(p => p.x)) - pad));
       const top = Math.max(area.y, Math.floor(Math.min(...points.map(p => p.y)) - pad));
       const right = Math.min(area.x + area.width, Math.ceil(Math.max(...points.map(p => p.x)) + pad));
@@ -261,9 +292,9 @@
         ctx.fillStyle = bark;
         ctx.fillRect(start.x, start.y, 6, end.y - start.y);
       }
-      const { point, d, n, rig } = animation;
+      const { point, d, n, rig, scale } = animation;
       ctx.translate(point.x, point.y);
-      ctx.transform(d.x * SCALE, d.y * SCALE, n.x * SCALE, n.y * SCALE, 0, 0);
+      ctx.transform(d.x * scale, d.y * scale, n.x * scale, n.y * scale, 0, 0);
       const save = getSave();
       const options = {
         debug,
@@ -275,18 +306,22 @@
         kind: view.edge?.kind,
         reducedMotion: reduceMotion?.() || motionPreference?.matches,
         equipped: save.equipped,
+        fur: save.fur,
         wellness: save.wellness,
         dye: save.dye,
         feedback: getFeedback?.(),
       };
       SlothArt.draw(ctx, rig, options);
-      onRender?.(rig, options);
       ctx.restore();
+      const head = animation.toWorld(rig.spine[5].position);
+      const letters = sleepLetters(ctx, head, scale, rig.view, options, area);
+      onRender?.(rig, options);
 
       const sprite = boundsFor(animation, area);
       spriteRect = sprite;
       const debugRegions = debug ? drawDebug(view, area) : [];
       if (vine) debugRegions.push(vine);
+      if (letters) debugRegions.push(letters);
       dirty = [sprite, ...debugRegions];
       const key = JSON.stringify(dirty);
       if (key !== dirtyKey) {
@@ -305,7 +340,11 @@
       }
       const seconds = (now - previous) / 1000;
       previous = now;
+      const area = layout.patrol || layout.area;
+      const shortEdge = Math.min(area.width, area.height);
+      const base = SCALE * Math.min(1.25, Math.max(0.85, Math.sqrt(shortEdge / 900)));
       animation = world.advance(seconds, {
+        scale: Math.min(base * getSize(), shortEdge / 320),
         cursor,
         obstacles,
         save: getSave(),
@@ -347,7 +386,7 @@
       const cost = performance.now() - now;
       renderCost += 0.08 * (cost - renderCost);
       const interval = settled
-        ? 160
+        ? 80
         : renderCost > 11 || motionPreference?.matches || reduceMotion?.()
           ? FRAME_MS
           : FRAME_MS / 2;
@@ -388,7 +427,11 @@
       cursor = pointer;
       const hand = animation.rig.limbs.some(limb => {
         const p = animation.toWorld(limb.end.position);
-        return limb.fore && !limb.planted && Math.hypot(pointer.x - p.x, pointer.y - p.y) < 17;
+        return (
+          limb.fore &&
+          !limb.planted &&
+          Math.hypot(pointer.x - p.x, pointer.y - p.y) < Math.max(14, 35 * animation.scale)
+        );
       });
       held = { id: event.pointerId, start: pointer, pointer, dragging: false, hand };
       canvas.setPointerCapture(event.pointerId);
@@ -460,5 +503,5 @@
     };
   }
 
-  globalThis.SlothBrain = { createBrain };
+  globalThis.SlothBrain = { createBrain, sleepLetters };
 })();

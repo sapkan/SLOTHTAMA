@@ -435,15 +435,15 @@
 
     // The pointer touches the back. The route tracks the point beneath
     // the paws, so a floor pickup and return share one upright frame.
-    function underPaws(anchor) {
-      const margin = Math.min(64, area.width / 2);
+    function underPaws(anchor, size) {
+      const margin = Math.min(72 * size, area.width / 2);
       return {
         x: clamp(anchor.x, area.x + margin, area.x + area.width - margin),
-        y: clamp(anchor.y + 46, area.y + Math.min(58, area.height), area.y + area.height),
+        y: clamp(anchor.y + 46 * size, area.y + Math.min(68 * size, area.height), area.y + area.height),
       };
     }
     let handSide;
-    function hold(anchor, side) {
+    function hold(anchor, side, size = 1) {
       if (state !== 'held') {
         handSide = side && Math.abs(d.x) > 0.1 ? -Math.sign(d.x) : side;
         heldMode = mode === 'WINDOW' && target ? 'WINDOW' : 'DESKTOP';
@@ -452,13 +452,13 @@
       trip = turn = body = reversal = gesture = undefined;
       sleepAfterRest = false;
       state = 'held';
-      point = underPaws(anchor);
+      point = underPaws(anchor, size);
       n = S.UP;
       d = handSide === 1 ? S.LEFT : S.RIGHT;
     }
 
-    function release(anchor, velocity = {}) {
-      point = underPaws(anchor);
+    function release(anchor, velocity = {}, size = 1) {
+      point = underPaws(anchor, size);
       const window = heldMode === 'WINDOW' && smoothed;
       const route = [...(window ? arch(smoothed) : []), ...branches, ...edges.slice(1)];
       const grip = F.nearestGrip(route, anchor, GRAB_DISTANCE);

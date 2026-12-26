@@ -99,6 +99,13 @@
     let eyeLead = 0;
     let chew = 0;
     let breathing = 0;
+    let sleepTime = 0;
+    let sleepBlend = 0;
+    let twitchAt;
+    let twitchLimb;
+    let twitch = 0;
+    let noseAt = 5 + random() * 8;
+    let noseTwitch = 0;
     let tuckStrength = 1;
     let fidget = 0;
     let bodyX = 0;
@@ -122,12 +129,44 @@
     let suspension = 0;
     let initialized = false;
 
+    function breathe(dt, reducedMotion, traits) {
+      const asleep = activity === 'sleep';
+      sleepTime = asleep ? sleepTime + dt : 0;
+      sleepBlend = clamp(sleepBlend + (asleep ? dt : -dt) / 1.5, 0, 1);
+
+      // Keep one continuous phase through a nap. The chest leads the
+      // belly and chin, and each inhale is a little shorter than the sigh.
+      const tempo = mix(1.14 - (traits?.calmness ?? 0.5) * 0.17, 0.65, sleepBlend);
+      breathing += dt * tempo * (1 + 0.085 * Math.sin(clock * 0.31) + 0.06 * Math.sin(clock * 0.17));
+      const wave = Math.sin(breathing + 0.17 * Math.sin(breathing));
+      breath = reducedMotion ? 0 : clamp(wave * mix(0.78, 1, sleepBlend) - (accent?.bob || 0) * 0.1, -1, 1);
+
+      if (clock > noseAt + 1.6) noseAt = clock + 9 + random() * 14;
+      noseTwitch =
+        reducedMotion || clock <= noseAt || curl > 0.5
+          ? 0
+          : Math.sin(((clock - noseAt) / 1.6) * Math.PI) ** 2;
+      if (!asleep) {
+        twitchAt = undefined;
+        twitch *= Math.exp(-dt * 6);
+        return;
+      }
+      if (twitchAt === undefined || sleepTime > twitchAt + 1.8) {
+        twitchAt = sleepTime + (twitchAt === undefined ? 14 : 22) + random() * 20;
+        twitchLimb = limbs[random() < 0.5 ? 2 : 3];
+      }
+      twitch =
+        reducedMotion || sleepTime < twitchAt ? 0 : Math.sin(((sleepTime - twitchAt) / 1.8) * Math.PI) ** 2;
+    }
+
     function updateSpine(dt, depth, sway, reducedMotion) {
       const movement = reducedMotion ? 0 : 1 - curl * 0.92;
-      const restX = movement * Math.sin(clock * 0.63) * 1.3 + sway + fidget;
+      const drift = 2.8 * Math.sin(clock * 0.54) + 1.6 * Math.sin(clock * 0.27 + 1.8);
+      const restX = movement * drift + sway + fidget;
       bodyVX = clamp(bodyVX + clamp((restX - bodyX) * 18 - bodyVX * 7.5, -225, 225) * dt, -54, 54);
       bodyX += bodyVX * dt;
-      const restY = depth + movement * (impact * 1.6 + Math.sin(clock * 0.65) * 0.9);
+      const inhale = breath * mix(1.8, 3.1, sleepBlend);
+      const restY = depth + movement * (impact * 1.6 + Math.sin(clock * 0.65) * 0.9) + inhale * 0.42;
       bodyVY = clamp(bodyVY + clamp((restY - bodyY) * 17 - bodyVY * 7.8, -440, 440) * dt, -96, 96);
       bodyY += bodyVY * dt;
       // In suspension the hind legs keep the hips nearer the branch.
@@ -140,11 +179,11 @@
       const arch = (1 - suspension) * 10 * curl;
       const guides = [
         [0, 0],
-        [32, 3 + sag * 0.7 + arch + slope * 9],
-        [65, 4 + sag + arch + slope * 17],
-        [97, 2 + sag * 0.4 + slope * 24],
-        [122 - 4 * curl, 5 - 8 * suspension + slope * 24 + pitch * 12 - 13 * curl],
-        [149 - 13 * curl, 9 - 15 * suspension + slope * 21 + pitch * 24 - 23 * curl],
+        [32, 3 + sag * 0.7 + arch + slope * 9 + inhale * 0.52],
+        [65, 4 + sag + arch + slope * 17 + inhale],
+        [97, 2 + sag * 0.4 + slope * 24 + inhale * 1.2],
+        [122 - 4 * curl, 5 - 8 * suspension + slope * 24 + pitch * 12 - 13 * curl + inhale * 0.86],
+        [149 - 13 * curl, 9 - 15 * suspension + slope * 21 + pitch * 24 - 23 * curl + inhale * 0.6],
       ];
       if (!initialized) {
         for (const [i, p] of particles.entries()) {
@@ -194,7 +233,7 @@
         const tuck = (i / 5) ** 2 * curl * tuckStrength * 0.64;
         spine[i].position = {
           x: p.x * profile * (1 - tuck),
-          y: p.y + curl * (i === 5 ? 14 - 14 * suspension : 0),
+          y: p.y + (i === 5 ? 23 * curl * (1 - suspension) : 0),
         };
         if (i) spine[i].rotation = Math.atan2(p.y - particles[i - 1].y, p.x - particles[i - 1].x);
       }
@@ -269,6 +308,11 @@
         const offset = limb.fore ? (limb.far ? 24 : 18) : limb.far ? -9 : -13;
         joint.x = root.x + offset;
         joint.y = mix(root.y, end.y, 0.63);
+      }
+      // Flex in the projected bend plane, leaving the hooked paw fixed.
+      if (limb === twitchLimb) {
+        joint.x += limb.side * 4 * twitch;
+        joint.y += 3.5 * twitch;
       }
       const flexion = Math.acos(
         clamp((reach * reach - upper * upper - lower * lower) / (2 * upper * lower), -1, 1)
@@ -353,8 +397,7 @@
       }
       if (landed) impact = 1;
       impact *= Math.exp(-dt * 5);
-      breathing += dt * mix(1.08, 0.57, curl);
-      breath = reducedMotion ? 0 : Math.sin(breathing) * (1 - 0.67 * curl) - (accent?.bob || 0) * 0.14;
+      breathe(dt, reducedMotion, traits);
       updateSpine(dt, depth, sway, reducedMotion);
       solveLimbs(dt);
       const head = spine[5].position;
@@ -387,8 +430,10 @@
       );
       yaw = clamp(yaw + yawVelocity * dt, -135 * RAD, 135 * RAD);
       const nod = activity === 'nod' ? -0.29 * Math.sin(progress * Math.PI * 2) ** 2 : 0;
+      const bob = sleepBlend * Math.sin(breathing - 0.44) * 0.098;
+      const lift = activity === 'wake' ? 0.21 * envelope : activity === 'happy' ? 0.14 * envelope : 0;
       const desiredPitch = clamp(
-        (reducedMotion ? 0 : 0.48 * pitchGoal) +
+        (reducedMotion ? 0 : 0.48 * pitchGoal * (1 - curl) + bob + lift) +
           0.14 * yawn -
           0.22 * curl +
           nod +
@@ -433,6 +478,8 @@
       get view() {
         return {
           breath,
+          sleepBlend,
+          noseTwitch,
           blink,
           yaw: yaw * profile,
           pitch,

@@ -106,7 +106,7 @@
   }
 
   // Match the spherical projection used by the face's two eyes.
-  function glasses(c, yaw, pilot = false) {
+  function glasses(c, yaw, style = 'round') {
     const centers = [-1, 1].map(side => {
       const a = yaw + side * 0.375;
       return { x: Math.sin(a) * 35.72, rx: Math.sqrt(Math.max(0.08, Math.cos(a))), a };
@@ -124,15 +124,173 @@
       c.globalAlpha *= Math.min(1, Math.max(0, (1.63 - Math.abs(a)) * 4));
       c.translate(x, 0);
       c.scale(rx, 1);
-      if (pilot) {
-        oval(c, 0, 0, 11, 10, ramp(c, 10, ['#39828c', '#1b363e', '#528e96'], true));
-        shape(c, 'M-8 -2L-4 -6M-7 1L-1 -5', '#cee9d583', 2.5);
-      } else oval(c, 0, 0, 10, 9, '#afded436');
-      oval(c, 0, 0, 10, 9, '#482913', 3.35);
-      oval(c, 0, -0.5, 10, 9, ramp(c, 12, gold), 1.45);
-      shape(c, 'M-7 -3 Q-5 -7 -2 -7', '#fffdeaa6', 1.7);
+      if (style === 'kelp' || style === 'cranberry') {
+        const kelp = style === 'kelp';
+        c.scale(a > yaw ? 1 : -1, 1);
+        const lens = kelp
+          ? 'M-10 -4Q-10 -8 -5 -8H6Q11 -8 11 -4V4Q11 8 6 8H-5Q-10 8 -10 4Z'
+          : 'M-10 -3Q-8 -8 1 -8L12 -11Q12 9 0 9Q-10 9 -10 -3Z';
+        shape(c, lens, kelp ? '#a4f6e426' : '#c22f4c52');
+        shape(c, lens, kelp ? '#123e36' : '#6f1b2f', 3.7);
+        shape(c, lens, kelp ? '#418b76' : '#ce3e57', 1.9);
+        shape(c, 'M-7 -4Q-4 -6 0 -6', '#ffffedb6', 1.5);
+        oval(c, 10, -5, 1.3, 1.3, '#ffd88c');
+      } else {
+        if (style === 'pilot') {
+          oval(c, 0, 0, 11, 10, ramp(c, 10, ['#39828c', '#1b363e', '#528e96'], true));
+          shape(c, 'M-8 -2L-4 -6M-7 1L-1 -5', '#cee9d583', 2.5);
+        } else oval(c, 0, 0, 10, 9, '#afded436');
+        oval(c, 0, 0, 10, 9, '#482913', 3.35);
+        oval(c, 0, -0.5, 10, 9, ramp(c, 12, gold), 1.45);
+        shape(c, 'M-7 -3 Q-5 -7 -2 -7', '#fffdeaa6', 1.7);
+      }
       c.restore();
     }
+  }
+
+  // Each palette runs across the thigh, from the shaded seam to the
+  // fold catching the light. The waistband shares it with both legs.
+  const trousers = {
+    'dock-shorts': ['#193453', '#48729f', '#31567f', '#192f48'],
+    'garden-cargos': ['#304028', '#879767', '#697447', '#38452b'],
+    'plum-quilt': ['#512b48', '#b57796', '#985d84', '#552c4a'],
+    'comet-silk': ['#172042', '#394e85', '#27345e', '#171b39'],
+  };
+  function trouserLeg(c, id) {
+    const cut = 'M-22 39Q-27 27 -25 -2C-24 -31 25 -31 25 -1L21 39Q0 45 -22 39Z';
+    shape(c, cut, ramp(c, 25, trousers[id]));
+    const cuff = 'M-21 36Q0 42 20 36';
+    if (id === 'garden-cargos') {
+      shape(c, 'M-17 -3H15L14 21Q3 29 -15 22Z', '#3e5133');
+      shape(c, 'M-15 2H14V19Q5 25 -14 20Z', '#899660');
+      shape(c, 'M-17 -4H16V4L1 11L-17 5Z', '#afba78');
+      oval(c, 1, 5, 3, 3, '#9a6c2e');
+      oval(c, 0, 4, 1.8, 1.8, '#ffdf8f');
+      shape(c, 'M-19 -9V1', '#d09c4a', 4);
+      shape(c, cuff, '#445733', 7);
+    } else if (id === 'plum-quilt') {
+      c.save();
+      c.clip(paths.get(cut));
+      for (const sign of [-1, 1]) {
+        c.save();
+        c.scale(sign, 1);
+        for (let y = -60; y < 56; y += 13) {
+          c.save();
+          c.translate(0, y);
+          shape(c, 'M-28 -26L28 26', '#55314b8c', 3);
+          shape(c, 'M-28 -25L28 27', '#ffdbd966', 1.4);
+          c.restore();
+        }
+        c.restore();
+      }
+      c.restore();
+      shape(c, cuff, '#ebacc1', 9);
+      c.setLineDash([1, 3]);
+      shape(c, cuff, '#934b72', 7);
+      c.setLineDash([]);
+    } else if (id === 'comet-silk') {
+      shape(c, 'M-19 31Q-3 7 11 1M-13 33Q0 14 12 6', ramp(c, 23, gold), 2.3);
+      sparkle(c, 11, 1, 11);
+      sparkle(c, -9, -7, 5);
+      sparkle(c, 12, 24, 4);
+      shape(c, cuff, ramp(c, 23, gold), 6);
+    } else {
+      shape(c, 'M-12 -5H13L10 15L0 20L-12 14Z', '#305176');
+      c.setLineDash([2, 2]);
+      shape(c, 'M-12 -5H13L10 15L0 20L-12 14Z', '#ebc489', 1.4);
+      c.setLineDash([]);
+      shape(c, 'M-10 4L0 9L12 3', '#efbe75', 2);
+      shape(c, cuff, '#8eaac4', 10);
+      shape(c, cuff, '#dbdcce', 1.6);
+    }
+  }
+
+  function pantsIcon(c, id) {
+    c.save();
+    c.beginPath();
+    c.rect(-42, -20, 84, 55);
+    c.clip();
+    for (const sign of [-1, 1]) {
+      c.save();
+      c.translate(sign * 15, -9);
+      c.rotate(-sign * 0.13);
+      c.scale(0.74, 0.94);
+      trouserLeg(c, id);
+      c.restore();
+    }
+    c.restore();
+    shape(c, 'M-31 -20Q0 -15 31 -20', ramp(c, 32, trousers[id]), 15);
+    shape(c, 'M-31 -23Q0 -18 31 -23', '#ffffff46', 1.4);
+    shape(c, 'M-20 -23L-20 -13M20 -23L20 -13', '#12101e55', 4.3);
+    oval(c, 0, -17, 3, 3, '#ffd88c');
+  }
+
+  const footwear = {
+    'deck-shoes': ['#923124', '#f07452', '#b53d2b'],
+    'trail-boots': ['#784222', '#d49a50', '#864724'],
+    'puddle-boots': ['#14605c', '#73d4b7', '#1d8877'],
+    starlit: ['#1d1934', '#53598e', '#292345'],
+  };
+  function shoe(c, id) {
+    const hiking = id === 'trail-boots';
+    const rubber = id === 'puddle-boots';
+    const silk = id === 'starlit';
+    const leather = ramp(c, 14, footwear[id]);
+    const collar = rubber ? -16 : hiking ? -12 : -8;
+    c.fillStyle = leather;
+    c.beginPath();
+    c.roundRect(-12, collar, 21, -collar + 2, 3);
+    c.fill();
+    shape(c, 'M-12 -6Q-15 0 -11 7Q3 10 17 6Q20 -2 10 -4L8 -6Z', leather);
+    c.fillStyle = silk ? '#ddbd70' : hiking ? '#3e3025' : '#fff0cf';
+    c.beginPath();
+    c.roundRect(-13, collar - 1, 23, 4, 2);
+    c.fill();
+    if (silk) {
+      shape(c, 'M-5 -6L8 3', ramp(c, 10, gold), 5);
+      jewel(c, 2, 0, 3.4);
+    } else if (rubber) {
+      shape(c, 'M-11 -9H8', '#f7c651', 3);
+      shape(c, 'M9 -2Q15 -2 15 2', '#9feacc', 2.5);
+    } else {
+      shape(c, 'M-3 -4L9 2M-3 2L9 -4', hiking ? '#4b3129' : '#fff6df', 2.3);
+      if (hiking) shape(c, 'M9 -3Q17 -3 17 5H10Z', '#5a3828');
+    }
+    const sole = 'M-11 6Q7 9 17 5';
+    shape(c, sole, hiking ? '#352d26' : rubber ? '#ffca60' : silk ? '#dfb554' : '#fff0d2', 4);
+    if (hiking) {
+      c.setLineDash([3, 3]);
+      shape(c, sole, '#876348', 2.5);
+      c.setLineDash([]);
+    }
+  }
+
+  function dressLimb(c, limb, { equipped = {} }) {
+    if (limb.fore || !(equipped.pants || equipped.shoes)) return;
+    c.save();
+    c.lineCap = c.lineJoin = 'round';
+    if (limb.far) c.globalAlpha *= 0.86;
+    if (Object.hasOwn(trousers, equipped.pants)) {
+      const hip = limb.shoulder.position;
+      const knee = limb.hinge.position;
+      const dx = knee.x - hip.x,
+        dy = knee.y - hip.y;
+      c.save();
+      c.translate(hip.x, hip.y);
+      c.rotate(Math.atan2(dy, dx) + Math.PI / 2);
+      c.scale(1, -Math.min(1.18, Math.max(0.42, Math.hypot(dx, dy) / 54)));
+      trouserLeg(c, equipped.pants);
+      c.restore();
+    }
+    if (Object.hasOwn(footwear, equipped.shoes)) {
+      // The soles follow the planted paw normal. The claw tips keep a
+      // clear gap beyond the sole, even on a rotated perch or at a corner.
+      c.translate(limb.end.position.x, limb.end.position.y);
+      c.rotate(limb.handAngle + Math.PI / 2);
+      c.scale(1, -1);
+      shoe(c, equipped.shoes);
+    }
+    c.restore();
   }
 
   function coffee(c) {
@@ -209,6 +367,8 @@
 
   const styles = {
     ...globalThis.SlothWardrobe?.styles({ shape, oval, ramp, sparkle, jewel, gold, glasses }),
+    kelp: [58, 30, (c, yaw) => glasses(c, yaw, 'kelp')],
+    cranberry: [58, 30, (c, yaw) => glasses(c, yaw, 'cranberry')],
     'felt-hat': [
       74,
       36,
@@ -240,6 +400,16 @@
     halo: [67, 35, halo],
     aurora: [237, 145, aurora],
   };
+  for (const id of Object.keys(trousers)) styles[id] = [84, 66, c => pantsIcon(c, id)];
+  for (const id of Object.keys(footwear))
+    styles[id] = [
+      42,
+      38,
+      c => {
+        c.translate(-2, 3);
+        shoe(c, id);
+      },
+    ];
 
   function shapeAt(c, x, y) {
     c.save();
@@ -291,12 +461,27 @@
       if (equipped.outfit) {
         SlothWardrobe.fit(c, rig, () => paintItem(c, equipped.outfit, options));
       }
-      if (equipped.scarf === 'ribbon') {
+      if (Object.hasOwn(trousers, equipped.pants)) {
         c.save();
-        c.translate(shoulder.x - 5, shoulder.y + 1);
-        c.scale(1, -1);
-        c.rotate(-0.15);
-        paintItem(c, 'ribbon');
+        c.translate(hips.x, hips.y);
+        c.scale(0.65 + 0.35 * profile, 1 + (rig.view.breath || 0) * 0.018);
+        const seat = 'M18 40C-44 39 -47 -30 16 -33Q30 -5 18 40Z';
+        shape(c, seat, ramp(c, 40, trousers[equipped.pants], true));
+        shape(c, 'M17 39Q28 0 15 -32', '#2616076b', 8);
+        shape(c, 'M18 38Q28 0 16 -31', '#faf2c891', 2.1);
+        c.restore();
+      }
+      return;
+    }
+    if (layer === 'collar') {
+      if (['ribbon', 'fern-wrap', 'porthole'].includes(equipped.scarf)) {
+        const neck = rig.spine[4].position;
+        c.save();
+        c.translate(shoulder.x * 0.8 + neck.x * 0.2, shoulder.y * 0.8 + neck.y * 0.2);
+        const tilt = Math.atan2(neck.y - shoulder.y, Math.max(16, neck.x - shoulder.x));
+        c.rotate(tilt * 0.68 + (rig.view.scarfLag || 0));
+        c.scale(0.85, -0.89);
+        paintItem(c, equipped.scarf);
         c.restore();
       }
       return;
@@ -344,6 +529,7 @@
           tiara: -35,
           'watch-cap': -38,
           boater: -41,
+          'tide-cap': -38,
         };
         c.translate(0, offset[equipped.hat] || 0);
       }
@@ -356,7 +542,7 @@
         0,
         equipped.hat === 'witch'
           ? -88
-          : ['tiara', 'crown', 'acorn', 'watch-cap', 'boater'].includes(equipped.hat)
+          : ['tiara', 'crown', 'acorn', 'watch-cap', 'boater', 'tide-cap'].includes(equipped.hat)
             ? -62
             : -47
       );
@@ -376,5 +562,5 @@
     }
   }
 
-  globalThis.SlothAccessories = { configure, icon, draw };
+  globalThis.SlothAccessories = { configure, icon, draw, dressLimb };
 })();

@@ -187,15 +187,23 @@ test('boutique previews freely, keeps furniture separate and equips purchased it
 test('cosmetics cover each slot and meet the price bands', () => {
   const bands = { Common: [120, 180], Rare: [450, 750], Epic: [2500, 5000], Mythic: [2500, Infinity] };
   const catalog = items.filter(item => item.slot);
+  for (const slot of ['hat', 'scarf', 'eyes', 'outfit', 'pants', 'shoes']) {
+    const choices = catalog.filter(item => item.slot === slot);
+    assert.ok(choices.length >= 4, slot);
+    assert.ok(
+      choices.some(item => item.price === 0),
+      slot
+    );
+  }
   assert.deepEqual(
     new Set(catalog.map(item => item.slot)),
-    new Set(['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura', 'outfit'])
+    new Set(['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura', 'outfit', 'pants', 'shoes'])
   );
   assert.deepEqual(new Set(catalog.map(item => item.rarity)), new Set(Object.keys(bands)));
   for (const item of catalog) {
-    if (item.id === 'harbor') {
-      assert.equal(item.price, 0);
-      assert.equal(item.slot, 'outfit');
+    if (['harbor', 'tide-cap', 'fern-wrap', 'kelp', 'dock-shorts', 'deck-shoes'].includes(item.id)) {
+      assert.equal(item.price, 0, item.id);
+      assert.equal(item.rarity, 'Common');
       continue;
     }
     const [low, high] = bands[item.rarity];

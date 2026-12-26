@@ -6,7 +6,7 @@
   const economy = require('./economy');
   const wellness = require('./wellness');
   const HOUR_MS = 3600000;
-  const WEARABLE_SLOTS = ['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura', 'outfit'];
+  const WEARABLE_SLOTS = ['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura', 'outfit', 'pants', 'shoes'];
 
   function validSetting(key, value) {
     if (key === 'personality') return typeof value === 'string' && Object.hasOwn(presets, value);
@@ -23,6 +23,9 @@
       economy: economy.ledger(raw?.economy),
       wellness: wellness.normalize(raw?.wellness, raw?.updatedAt),
       dye: 'Original',
+      fur: 'Natural',
+      room: 'Glade',
+      looks: [],
       stats: {
         energy: config.START_ENERGY,
         hunger: config.START_HUNGER,
@@ -97,9 +100,36 @@
         ([itemId, quantity]) => (catalog.has(itemId) || unavailable(itemId)) && count(quantity) > 0
       )
     );
-    for (const slot of WEARABLE_SLOTS) {
-      const itemId = raw.equipped?.[slot];
-      if (catalog.get(itemId)?.slot === slot || unavailable(itemId)) save.equipped[slot] = itemId;
+    function outfit(source) {
+      const equipped = {};
+      for (const slot of WEARABLE_SLOTS) {
+        const itemId = source?.[slot];
+        if (catalog.get(itemId)?.slot === slot || unavailable(itemId)) equipped[slot] = itemId;
+      }
+      return equipped;
+    }
+    save.equipped = outfit(raw.equipped);
+    if (wellness.furs.includes(raw.fur)) save.fur = raw.fur;
+    if (wellness.rooms.includes(raw.room)) save.room = raw.room;
+    if (Array.isArray(raw.looks)) {
+      for (const look of raw.looks.slice(0, 12)) {
+        if (
+          typeof look?.name !== 'string' ||
+          !look.name.trim() ||
+          look.name.length > 32 ||
+          save.looks.some(saved => saved.name === look.name)
+        )
+          continue;
+        save.looks.push({
+          name: look.name,
+          equipped: outfit(look.equipped),
+          dye: wellness.colors.some(c => c.name === look.dye && c.unlock <= save.wellness.bond)
+            ? look.dye
+            : 'Original',
+          fur: wellness.furs.includes(look.fur) ? look.fur : 'Natural',
+          room: wellness.rooms.includes(look.room) ? look.room : 'Glade',
+        });
+      }
     }
 
     const ids = new Set();
@@ -190,9 +220,75 @@
     economy.care(next);
   }
 
+  // Exchange the entire outfit on the transaction copy. No slot can
+  // bypass ownership, even when a backup contains an unavailable look.
+  function wear(next, equipped, items) {
+    const catalog = knownItems(items);
+    for (const slot of WEARABLE_SLOTS) {
+      const id = equipped[slot];
+      const previous = next.equipped[slot];
+      if (previous === id) continue;
+      if (previous) addInventory(next.inventory, previous);
+      if (id) {
+        const item = catalog.get(id);
+        if (item?.slot !== slot) throw Error('This outfit needs a piece that is unavailable.');
+        if (item.price !== 0 || next.inventory[id]) takeInventory(next.inventory, id);
+        next.equipped[slot] = id;
+      } else delete next.equipped[slot];
+    }
+  }
+
+  function randomize(next, items) {
+    const pick = choices => choices[Math.floor(Math.random() * choices.length)];
+    const outfit = { ...next.equipped };
+    for (const slot of ['outfit', 'pants', 'shoes', 'hat', 'eyes', 'scarf', 'held']) {
+      const choices = items.filter(
+        item =>
+          item.slot === slot &&
+          (item.price === 0 || next.inventory[item.id] || next.equipped[slot] === item.id)
+      );
+      if (['hat', 'eyes', 'scarf', 'held'].includes(slot)) choices.push(null);
+      outfit[slot] = pick(choices)?.id;
+    }
+    wear(next, outfit, items);
+    next.fur = pick(wellness.furs.filter(fur => fur !== next.fur));
+    next.dye = pick(wellness.colors.filter(c => c.unlock <= next.wellness.bond)).name;
+  }
+
   function applyAction(save, action, items, makeId, options) {
     const next = copySave(save);
     switch (action?.type) {
+      case 'randomize':
+        randomize(next, items);
+        return next;
+      case 'appearance':
+        if (wellness.furs.includes(action.fur)) next.fur = action.fur;
+        else if (wellness.rooms.includes(action.room)) next.room = action.room;
+        else throw Error('Choose a fur color or background.');
+        return next;
+      case 'save-look': {
+        const name = typeof action.name === 'string' ? action.name.trim() : '';
+        if (!name || name.length > 32) throw Error('Choose an outfit name up to 32 characters.');
+        if (next.looks.some(look => look.name === name)) throw Error('That outfit name is already taken.');
+        if (next.looks.length >= 12) throw Error('Remove a saved outfit to make room for another.');
+        const { equipped, dye, fur, room } = next;
+        next.looks = [...next.looks, { name, equipped: { ...equipped }, dye, fur, room }];
+        return next;
+      }
+      case 'wear-look':
+      case 'forget-look': {
+        const look = next.looks.find(entry => entry.name === action.name);
+        if (!look) throw Error('Choose a saved outfit.');
+        if (action.type === 'forget-look') {
+          next.looks = next.looks.filter(entry => entry !== look);
+          return next;
+        }
+        wear(next, look.equipped, items);
+        next.dye = look.dye;
+        next.fur = look.fur;
+        next.room = look.room;
+        return next;
+      }
       case 'redeem-code':
         if (typeof action.code !== 'string' || action.code.trim() !== 'dobbychompx2')
           throw new Error('That code didn’t match. Check it and try again.');

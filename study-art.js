@@ -85,27 +85,43 @@
     ctx.restore();
   }
 
+  function drawLimbs(ctx, rig, options, far) {
+    for (const limb of rig.limbs) {
+      if (limb.far !== far) continue;
+      SlothCoat.drawLimb(ctx, limb, options);
+      globalThis.SlothAccessories?.dressLimb?.(ctx, limb, options);
+    }
+  }
+
   function draw(ctx, rig, options) {
     ctx.save();
     ctx.imageSmoothingQuality = 'high';
     if (['floor', 'window-top'].includes(options.kind) && !['turn', 'held', 'fall'].includes(options.state)) {
-      const shadow = ctx.createRadialGradient(0, 0, 10, 0, 0, 100);
-      shadow.addColorStop(0, '#34251c66');
-      shadow.addColorStop(1, '#34251c00');
+      const hip = rig.spine[0].position;
+      const chest = rig.spine[3].position;
+      const span = Math.max(74, chest.x - hip.x);
+      const height = Math.max(0, (hip.y + chest.y) / 2 - 44);
       ctx.save();
-      ctx.scale(1, 0.11);
+      ctx.translate((hip.x + chest.x) / 2 + 3, 0);
+      ctx.scale((span + 100) / 200, 0.1 + height * 0.001);
+      ctx.globalAlpha *= 1 / (1 + height * 0.035);
+      const shadow = ctx.createRadialGradient(0, 0, 8, 0, 0, 100);
+      shadow.addColorStop(0, '#35241a9c');
+      shadow.addColorStop(0.5, '#38281d60');
+      shadow.addColorStop(1, '#34251c00');
       ctx.fillStyle = shadow;
-      ctx.fillRect(-100, 0, 200, 100);
+      ctx.fillRect(-100, -26, 200, 126);
       ctx.restore();
     }
     globalThis.SlothAccessories?.draw(ctx, rig, options, 'back');
     options = { ...options, flex: rig.view.accent?.flex };
-    for (const limb of rig.limbs) if (limb.far) SlothCoat.drawLimb(ctx, limb, options);
+    drawLimbs(ctx, rig, options, true);
     SlothCoat.drawBody(ctx, rig, options);
     globalThis.SlothAccessories?.draw(ctx, rig, options, 'coat');
-    SlothPortrait.scarf(ctx, rig, options);
     snuggle(ctx, rig, options);
-    for (const limb of rig.limbs) if (!limb.far) SlothCoat.drawLimb(ctx, limb, options);
+    drawLimbs(ctx, rig, options, false);
+    SlothPortrait.scarf(ctx, rig, options);
+    globalThis.SlothAccessories?.draw(ctx, rig, options, 'collar');
     SlothPortrait.draw(ctx, rig, options);
     globalThis.SlothAccessories?.draw(ctx, rig, options, 'front');
     globalThis.SlothTending?.paint(ctx, rig, options);

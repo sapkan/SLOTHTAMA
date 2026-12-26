@@ -76,6 +76,61 @@
     "slot": "outfit"
   },
   {
+    "id": "tide-cap",
+    "name": "Tide cap",
+    "description": "A soft red sailing cap with an embroidered wave and a cream bill.",
+    "rarity": "Common",
+    "price": 0,
+    "width": 80,
+    "height": 46,
+    "appearance": "tide-cap",
+    "slot": "hat"
+  },
+  {
+    "id": "dock-shorts",
+    "name": "Dock shorts",
+    "description": "Washed indigo denim with rolled cuffs and contrasting saddle stitch.",
+    "rarity": "Common",
+    "price": 0,
+    "width": 80,
+    "height": 66,
+    "appearance": "dock-shorts",
+    "slot": "pants"
+  },
+  {
+    "id": "deck-shoes",
+    "name": "Deck shoes",
+    "description": "Coral canvas with crossed ivory laces and a gum sole.",
+    "rarity": "Common",
+    "price": 0,
+    "width": 38,
+    "height": 30,
+    "appearance": "deck-shoes",
+    "slot": "shoes"
+  },
+  {
+    "id": "kelp",
+    "name": "Kelp frames",
+    "description": "Sea-green rectangular frames with clear lenses and tiny copper hinges.",
+    "rarity": "Common",
+    "price": 0,
+    "width": 58,
+    "height": 30,
+    "appearance": "kelp",
+    "slot": "eyes"
+  },
+  {
+    "id": "fern-wrap",
+    "name": "Fern kerchief",
+    "description": "A folded leaf-green cotton square with a cream hand-printed fern.",
+    "rarity": "Common",
+    "price": 0,
+    "width": 64,
+    "height": 48,
+    "appearance": "fern-wrap",
+    "slot": "scarf"
+  },
+  {
     "id": "leaf-bow",
     "name": "Leaf bow",
     "description": "A folded pair of fresh leaves.",
@@ -426,5 +481,104 @@
     "height": 44,
     "appearance": "tiara",
     "slot": "hat"
+  },
+  {
+    "id": "garden-cargos",
+    "name": "Garden cargos",
+    "description": "Olive twill with roomy flap pockets, brass snaps and a loop for tools.",
+    "rarity": "Common",
+    "price": 135,
+    "width": 80,
+    "height": 66,
+    "appearance": "garden-cargos",
+    "slot": "pants"
+  },
+  {
+    "id": "trail-boots",
+    "name": "Trail boots",
+    "description": "Honey leather hiking boots with padded collars, hiking laces and chunky treads.",
+    "rarity": "Common",
+    "price": 145,
+    "width": 38,
+    "height": 34,
+    "appearance": "trail-boots",
+    "slot": "shoes"
+  },
+  {
+    "id": "fern-shirt",
+    "name": "Fern shirt",
+    "description": "Oat linen printed with fern fronds and finished with a green collar.",
+    "rarity": "Common",
+    "price": 155,
+    "width": 134,
+    "height": 93,
+    "appearance": "fern-shirt",
+    "slot": "outfit"
+  },
+  {
+    "id": "puddle-boots",
+    "name": "Puddle boots",
+    "description": "Mint rubber wellies with a striped cuff and a sunny yellow sole.",
+    "rarity": "Rare",
+    "price": 490,
+    "width": 38,
+    "height": 36,
+    "appearance": "puddle-boots",
+    "slot": "shoes"
+  },
+  {
+    "id": "plum-quilt",
+    "name": "Plum pants",
+    "description": "Soft plum quilting with rose ribbing and tiny cross stitches.",
+    "rarity": "Rare",
+    "price": 520,
+    "width": 80,
+    "height": 66,
+    "appearance": "plum-quilt",
+    "slot": "pants"
+  },
+  {
+    "id": "porthole",
+    "name": "Porthole pendant",
+    "description": "A midnight velvet choker with a turquoise cabochon set in brass.",
+    "rarity": "Rare",
+    "price": 550,
+    "width": 64,
+    "height": 48,
+    "appearance": "porthole",
+    "slot": "scarf"
+  },
+  {
+    "id": "cranberry",
+    "name": "Cranberry frames",
+    "description": "Translucent rose lenses with upswept red rims and gold studs.",
+    "rarity": "Rare",
+    "price": 590,
+    "width": 58,
+    "height": 30,
+    "appearance": "cranberry",
+    "slot": "eyes"
+  },
+  {
+    "id": "comet-silk",
+    "name": "Comet pants",
+    "description": "Midnight silk with gold piping, scattered stars and a shooting star on each leg.",
+    "rarity": "Epic",
+    "price": 2700,
+    "width": 80,
+    "height": 66,
+    "appearance": "comet-silk",
+    "slot": "pants"
+  },
+  {
+    "id": "starlit",
+    "name": "Starlit slippers",
+    "description": "Midnight suede slippers with golden straps and a jeweled clasp.",
+    "rarity": "Epic",
+    "price": 2800,
+    "width": 38,
+    "height": 32,
+    "appearance": "starlit",
+    "slot": "shoes"
   }
 ]
