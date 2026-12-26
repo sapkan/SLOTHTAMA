@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { validate, latest, platforms } = require('./site-downloads.cjs');
+const { validate, latest, platforms, downloadOffers } = require('./site-downloads.cjs');
 const project = path.resolve(__dirname, '..');
 const source = path.join(project, 'site');
 const target = path.resolve(process.argv[2] || path.join(project, 'dist', 'site'));
@@ -16,13 +16,18 @@ const html = text =>
     ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]
   );
 function card(key, platform, asset, version) {
+  const assetVersion = asset?.version || version;
+  const older = asset && assetVersion !== version;
   const control = asset
-    ? `<a class="button primary" data-download="${key}" href="${html(asset.url)}">Download for ${platform.label}</a>`
+    ? `<a class="button primary" data-download="${key}" href="${html(asset.url)}">Download for ${platform.label}${older ? ' (older beta)' : ''}</a>`
     : '<button class="button" type="button" disabled>Download unavailable</button>';
   const metadata = asset
-    ? `<dl><dt>Version</dt><dd>${html(version)}</dd><dt>Size</dt><dd>${Math.ceil(asset.bytes / 1_000_000)} MB</dd><dt>Released</dt><dd>${new Date(asset.date).toISOString().slice(0, 10)}</dd><dt>SHA-256</dt><dd><code>${asset.sha256}</code></dd></dl>`
+    ? `<dl><dt>Version</dt><dd>${html(assetVersion)}</dd><dt>Size</dt><dd>${Math.ceil(asset.bytes / 1_000_000)} MB</dd><dt>Released</dt><dd>${new Date(asset.date).toISOString().slice(0, 10)}</dd><dt>SHA-256</dt><dd><code>${asset.sha256}</code></dd></dl>`
     : '';
-  return `<li><h3>${platform.label}</h3><p>${platform.format}</p>${control}${metadata}</li>`;
+  const note = older
+    ? `<p>This is an earlier build. Version ${html(version)} is not yet available for Mac.</p>`
+    : '';
+  return `<li><h3>${platform.label}</h3><p>${platform.format}</p>${control}${note}${metadata}</li>`;
 }
 function page(title, body, code, base) {
   return `<!DOCTYPE html>
@@ -79,7 +84,7 @@ async function run() {
   }
   const restricted = process.env.SLOTHY_PRIVATE_SITE === 'true';
   const downloads = Object.fromEntries(
-    Object.entries(manifest.downloads).map(([key, asset]) => [
+    Object.entries(downloadOffers(manifest)).map(([key, asset]) => [
       key,
       downloadBase && asset ? { ...asset, url: new URL(asset.name, downloadBase).href } : null,
     ])

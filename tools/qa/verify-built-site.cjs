@@ -5,6 +5,7 @@ const { createServer } = require('node:http');
 const { createReadStream, readdirSync, readFileSync, statSync } = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { downloadOffers } = require('../site-downloads.cjs');
 
 const repo = path.resolve(__dirname, '../..');
 const root = path.join(repo, 'dist/site');
@@ -93,10 +94,18 @@ async function verify() {
     await page.goto(origin + '/');
     const manifest = JSON.parse(readFileSync(path.join(repo, 'site/downloads.json'), 'utf8'));
     const expected = process.env.SLOTHY_DOWNLOAD_BASE_URL
-      ? Object.values(manifest.downloads).filter(Boolean).length
+      ? Object.values(downloadOffers(manifest)).filter(Boolean).length
       : 0;
     assert.equal(await page.locator('[data-download]').count(), expected);
     assert.equal(await page.locator('.platforms button:disabled').count(), 3 - expected);
+    if (process.env.SLOTHY_DOWNLOAD_BASE_URL && !manifest.downloads.macos && manifest.macosFallback) {
+      const fallback = page.locator('[data-download="macos"]');
+      assert.match(await fallback.textContent(), /older beta/);
+      assert.equal(
+        await fallback.getAttribute('href'),
+        new URL(manifest.macosFallback.name, process.env.SLOTHY_DOWNLOAD_BASE_URL).href
+      );
+    }
     await page.locator('#load-demo').click();
     const demo = page.frameLocator('iframe');
     await demo.locator('#preview-loading').waitFor({ state: 'hidden', timeout: 60000 });

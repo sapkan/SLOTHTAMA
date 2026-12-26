@@ -20,6 +20,10 @@ on:
       verified_run:
         description: Optional run ID to reuse successful packages built by a push of the same tag
         type: string
+      mac_only:
+        description: Build the missing universal Mac installer on an Intel macOS runner
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -56,6 +60,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           REQUESTED_TAG: ${{ inputs.release_tag }}
           VERIFIED_RUN: ${{ inputs.verified_run }}
+          MAC_ONLY: ${{ inputs.mac_only }}
           MANUAL_BETA: ${{ inputs.publish_beta }}
           TEST_CHANNEL: ${{ inputs.channel }}
           SLOTH_SIGN_TAGS: ${{ vars.SLOTH_SIGN_TAGS }}
@@ -64,6 +69,9 @@ jobs:
           version=$(node -p 'require("./package.json").version')
           source=$(git rev-parse HEAD)
           tag=$REQUESTED_TAG
+          if [[ "$MAC_ONLY" == true ]]; then
+            [[ -n "$tag" && -z "$VERIFIED_RUN" && "$MANUAL_BETA" != true ]]
+          fi
           if [[ -n "$VERIFIED_RUN" ]]; then
             [[ "$VERIFIED_RUN" =~ ^[0-9]+$ && -n "$tag" && "$MANUAL_BETA" != true ]]
           fi
@@ -128,13 +136,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-latest
-            platform: linux
-          - os: windows-latest
-            platform: win
-          - os: macos-latest
-            platform: mac
+        include: ${{ fromJSON(inputs.mac_only && '[{"os":"macos-15-intel","platform":"mac"}]' || '[{"os":"ubuntu-latest","platform":"linux"},{"os":"windows-latest","platform":"win"},{"os":"macos-latest","platform":"mac"}]') }}
     runs-on: ${{ matrix.os }}
     continue-on-error: ${{ matrix.platform == 'mac' }}
     timeout-minutes: 45

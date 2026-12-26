@@ -56,7 +56,20 @@ function validate(manifest) {
     )
       throw Error('Invalid GitHub asset URL for ' + key + '.');
   }
+  const fallback = manifest.macosFallback;
+  if (fallback != null) {
+    if (typeof fallback.version !== 'string' || fallback.version === manifest.version)
+      throw Error('The Mac fallback needs its own release version.');
+    validate({ version: fallback.version, downloads: { macos: fallback } });
+  }
   return manifest;
+}
+function downloadOffers(manifest) {
+  return {
+    windows: manifest.downloads.windows ?? null,
+    macos: manifest.downloads.macos ?? manifest.macosFallback ?? null,
+    linux: manifest.downloads.linux ?? null,
+  };
 }
 async function latest(fetcher = fetch) {
   try {
@@ -180,4 +193,4 @@ if (require.main === module) {
     process.exitCode = 1;
   });
 }
-module.exports = { validate, latest, verifyAsset, platforms, releases, repo };
+module.exports = { validate, latest, verifyAsset, platforms, releases, repo, downloadOffers };

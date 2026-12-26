@@ -22,5 +22,14 @@
       "sha256": "19d7a4d5e1825eed0bdb2edb245b6fbf5019a1d9362f6b8bde5112f40c1433a4",
       "status": "unsigned-beta"
     }
+  },
+  "macosFallback": {
+    "version": "1.0.0-beta.1",
+    "name": "Slothy-1.0.0-beta.1-mac-universal.dmg",
+    "url": "https://github.com/sapkan/SLOTHTAMA/releases/download/v1.0.0-beta.1/Slothy-1.0.0-beta.1-mac-universal.dmg",
+    "bytes": 229662437,
+    "date": "2026-12-20T18:53:02Z",
+    "sha256": "8cbddef08515816deec8b2ed3445ceab80830d5c0cc0280379d3579720c401c7",
+    "status": "unsigned-beta"
   }
 }

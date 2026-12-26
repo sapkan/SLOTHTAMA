@@ -72,8 +72,13 @@ async function main() {
     if (assets.length < 100) break;
   }
   const repository = await get('');
-  const output = JSON.stringify(metadata(release, repository.private, version), null, 2) + '\n';
   const destination = path.join(project, 'site/downloads.json');
+  const manifest = metadata(release, repository.private, version);
+  if (!manifest.downloads.macos && fs.existsSync(destination)) {
+    const { macosFallback } = JSON.parse(fs.readFileSync(destination, 'utf8'));
+    if (macosFallback) manifest.macosFallback = macosFallback;
+  }
+  const output = JSON.stringify(validate(manifest), null, 2) + '\n';
   // Validation and all network calls finish before replacing the old manifest.
   const temporary = destination + '.tmp-' + process.pid;
   try {

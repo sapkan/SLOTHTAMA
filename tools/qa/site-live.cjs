@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const playwright = require('playwright');
-const { validate, verifyAsset } = require('../site-downloads.cjs');
+const { validate, verifyAsset, downloadOffers } = require('../site-downloads.cjs');
 
 const userAgents = {
   windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
@@ -22,7 +22,7 @@ async function run() {
   const manifest = validate(JSON.parse(fs.readFileSync(path.join(__dirname, '../../site/downloads.json'))));
   const release = {
     downloads: Object.fromEntries(
-      Object.entries(manifest.downloads).map(([platform, asset]) => [
+      Object.entries(downloadOffers(manifest)).map(([platform, asset]) => [
         platform,
         downloadBase && asset ? { ...asset, url: new URL(asset.name, downloadBase).href } : null,
       ])
