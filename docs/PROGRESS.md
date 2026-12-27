@@ -1,6 +1,6 @@
 # Slothy 3D
 
-Stage 1 only. The owner's decision is pending. No deployment.
+The owner approved the stage 1 proportions and requested fur and a VM preview. Stage 2 is ready for coat review in the app. No deployment. Keep 2D as the default and wait before stage 3.
 
 [Brief](SLOTH_SPEC.md) · [Model and reproduction steps](../art/slothy/README.md)
 
@@ -20,15 +20,26 @@ Stage 1 only. The owner's decision is pending. No deployment.
 - Regression checks passed on Linux. `npm test` passed 161/161, `npm run lint` checked 90 files, `npm run test:site` exercised four widths and six fixture downloads in Chromium, and `npm run verify:site` checked 59 files and 51 local URLs. Electron 45.8.1 ran the 2D desktop smoke test on isolated X11 data, including the deliberate renderer crash, save recovery, name, inventory, clothing, dyes, size and hide/restore. X11 window discovery was unavailable on the first dummy display.
 - With Blender paused, the isolated second smoke test also passed. The existing 2D renderer logged 129 frames, median interval equivalent to 30.49 fps, and a 46.6 ms 95th-percentile interval. The simultaneous site test and offline rendering had reduced the first result to 9.13 fps. These figures describe the software-rendered Linux VM only.
 
+- Stage 2 exports an editable Blender coat and a 2.12 MiB combined runtime mesh and groom. The runtime mesh keeps 39,433 vertices and 78,778 triangles. All twelve claws clear the branch by 0.0498–0.0660 mm during the hanging pose. The groom uses 56,000 guides with shorter hair at the eyes, snout and paws, following a mid-belly part.
+- Added a native 3D preview through the app tray, Settings and `--slothy-3d`. Reviewed the full sloth and face close-up in Electron. Shortened and thinned the face hairs, softened the wrist transition and reduced rim light after the first review.
+
 ## Failed or pending
 
 - First seated sculpt rejected after image review. The braced shoulders, mirrored elbows and flared knees hid the hind grips and made the posture too rigid. A few ambiguous grid cells caused pinched mesh edges. Reworked the field sampling and changed to a suspended study with staggered contacts.
 - Original chat images unavailable as files. Preserved the later clothing sheet, clearly labeled. Optional Blender MCP page returned 403.
 - Early suspended studies had a dark underside, regular ridges and a grazing intersection on a hook. Changed the fill light, replaced the repeating relief and increased the curve sampling and clearance. Rechecked the exported geometry.
-- Runtime 3D performance, battery draw, pausing, animation and garment checks have not been measured or approved. The 2D renderer remains active.
+- Representative GPU performance and battery draw need hardware testing. Animation and clothes await their own stages. The 2D renderer remains active.
 
 ## Next
 
-- Wait for the owner to approve the silhouette and face or request changes to stage 1.
-- Stage 2, only after approval, is a furred, textured real-time preview inside the app. Preserve the 2D renderer. Test transparency, visible and hidden frame time, CPU and energy on representative hardware. Record screenshots and document unavailable states.
+- Review the fur in the VM before starting the rig. Test frame time and energy on representative hardware.
 - Wait again before stage 3 rigging and animation. The hanging review pose is not the bind pose. Lock the rig before measuring for stage 4. Get separate approvals before the three trial garments and before extending their fit to the rest of the catalog.
+
+## Stage 2 verification
+
+- `npm test` passed 161/161 on the rerun. The first run crossed the reporting
+  test's wall-clock rate-limit boundary. That standalone suite also passed.
+- `npm run lint`, `npm run test:site` and `npm run verify:site` passed.
+- The isolated Electron X11 smoke test verified the existing 2D care, wardrobe,
+  name, backup, tray, size and crash recovery. Shared VM review uses software
+  WebGL and takes longer to render than a GPU-backed desktop.

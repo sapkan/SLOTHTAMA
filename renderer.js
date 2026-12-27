@@ -617,6 +617,13 @@
     if (keyboard) requestControls('focus');
   });
   $('pet-close').addEventListener('click', closePanel);
+  if (typeof petHost.open3D === 'function') {
+    $('preview-settings').hidden = false;
+    $('open-3d').onclick = async () => {
+      await saveNotes();
+      petHost.open3D();
+    };
+  }
   if (typeof petHost.hide === 'function') {
     $('desktop-visibility').hidden = false;
     $('hide-slothy').addEventListener('click', async () => {

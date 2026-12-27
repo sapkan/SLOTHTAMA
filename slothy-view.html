@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'">
+  <title>Slothy! 3D preview</title>
+  <link rel="stylesheet" href="slothy-view.css">
+  <script type="module" src="slothy-view.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Slothy! <span>3D preview</span></h1>
+    <div class="window-controls">
+      <button id="desktop" type="button" aria-pressed="false" title="Toggle transparent desktop view">Desktop view</button>
+      <button id="minimize" class="window-icon" type="button" aria-label="Minimize preview" title="Minimize">−</button>
+      <button id="close" class="window-icon" type="button" aria-label="Close preview" title="Close">×</button>
+    </div>
+  </header>
+  <main>
+    <canvas id="sloth" tabindex="0" aria-label="Three-toed sloth hanging from a branch" aria-describedby="orbit-help"></canvas>
+    <p id="status" role="status">Loading Slothy’s coat…</p>
+    <p id="orbit-help">Drag to turn · Arrow keys also work</p>
+  </main>
+  <footer>
+    <div class="angles" role="group" aria-label="Camera views">
+      <button type="button" data-view="front" aria-pressed="false">Front</button>
+      <button type="button" data-view="quarter" aria-pressed="true">¾ view</button>
+      <button type="button" data-view="side" aria-pressed="false">Side</button>
+      <button type="button" data-view="back" aria-pressed="false">Back</button>
+      <button type="button" data-view="face" aria-pressed="false">Face</button>
+    </div>
+    <div class="size">
+      <label for="size">Size</label>
+      <input id="size" type="range" min="70" max="150" step="1" value="130">
+      <output id="size-value" for="size">130%</output>
+      <button id="reset" type="button">Reset</button>
+    </div>
+  </footer>
+</body>
+</html>

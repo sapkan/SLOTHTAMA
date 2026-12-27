@@ -16,6 +16,7 @@ files:
   - '*.css'
   - index.html
   - report-window.html
+  - slothy-view.html
   - items.json
   - tray.png
   - tray@2x.png

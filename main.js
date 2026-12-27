@@ -35,6 +35,7 @@ const wayland =
 const overlays = new Map();
 let activeDisplay;
 let hidden = false;
+let preview;
 let tray;
 let quitting = false;
 let store;
@@ -207,8 +208,16 @@ function toggleDebug(key, enabled) {
   updateTrayMenu();
 }
 
+// An explicit tray choice overrides the visibility saved when the preview opened.
+function dismissPreview() {
+  const previous = preview;
+  preview = undefined;
+  previous?.destroy();
+}
+
 function showPet() {
   if (quitting) return;
+  dismissPreview();
   hidden = false;
   for (const overlay of overlays.values()) {
     if (overlay.ready && !overlay.win.isVisible()) overlay.win.showInactive();
@@ -217,6 +226,7 @@ function showPet() {
 }
 
 function hidePet() {
+  dismissPreview();
   flushSave();
   hidden = true;
   for (const overlay of overlays.values()) {
@@ -224,6 +234,93 @@ function hidePet() {
     sendLayout(overlay);
     overlay.win.hide();
   }
+}
+
+function previewBounds(area, width, height) {
+  width = Math.min(width, Math.max(350, area.width - 32), area.width);
+  height = Math.min(height, Math.max(360, area.height - 32), area.height);
+  return {
+    x: area.x + Math.round((area.width - width) / 2),
+    y: area.y + Math.round((area.height - height) / 2),
+    width,
+    height,
+  };
+}
+
+function openPreview() {
+  if (quitting) return;
+  if (preview) {
+    if (preview.isMinimized()) preview.restore();
+    preview.show();
+    return;
+  }
+  const display = overlays.get(activeDisplay)?.display ?? screen.getPrimaryDisplay();
+  const bounds = previewBounds(display.workArea, 1000, 780);
+  const opaque = process.argv.includes('--slothy-3d-opaque');
+  const win = new BrowserWindow({
+    ...bounds,
+    title: '3D preview · Slothy!',
+    show: true,
+    frame: false,
+    movable: true,
+    resizable: true,
+    autoHideMenuBar: true,
+    transparent: !opaque,
+    backgroundColor: opaque ? '#faf6ec' : '#00000000',
+    hasShadow: opaque,
+    minWidth: Math.min(350, bounds.width),
+    minHeight: Math.min(360, bounds.height),
+    maximizable: false,
+    fullscreenable: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'slothy-view-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  const restorePet = !hidden;
+  hidePet();
+  preview = win;
+  win.once('closed', () => {
+    if (preview !== win) return;
+    preview = undefined;
+    if (restorePet) showPet();
+  });
+  const page = win.webContents;
+  page.on('will-frame-navigate', event => event.preventDefault());
+  page.setWindowOpenHandler(() => ({ action: 'deny' }));
+  let studioBounds;
+  page.ipc.on('slothy-view:command', (event, command, value) => {
+    if (preview !== win || !event.senderFrame || event.senderFrame !== page.mainFrame) return;
+    if (command === 'close') win.close();
+    if (command === 'minimize') win.minimize();
+    if (command === 'desktop' && !opaque && typeof value === 'boolean' && value !== Boolean(studioBounds)) {
+      if (value) {
+        studioBounds = win.getBounds();
+        win.setBounds(previewBounds(screen.getDisplayMatching(studioBounds).workArea, 460, 410));
+      } else {
+        win.setBounds(studioBounds);
+        studioBounds = undefined;
+      }
+      win.setAlwaysOnTop(value);
+    }
+  });
+  for (const event of ['show', 'hide', 'minimize', 'restore']) {
+    win.on(event, () => {
+      if (!page.isDestroyed()) page.send('slothy-view:visible', event === 'show' || event === 'restore');
+    });
+  }
+  const failed = error => {
+    if (quitting || win.isDestroyed()) return;
+    recordError(error);
+    win.destroy();
+    dialog.showErrorBox(APP_NAME, 'Could not open the 3D preview. You can still use the 2D sloth.');
+  };
+  page.on('render-process-gone', () => failed('3D preview renderer stopped.'));
+  win
+    .loadFile(path.join(__dirname, 'slothy-view.html'), { query: opaque ? { opaque: '1' } : {} })
+    .catch(failed);
 }
 
 function openTab(tab) {
@@ -481,6 +578,9 @@ function reloadContent(checkpoint, { fallback = false } = {}) {
 }
 
 function registerIpc() {
+  ipcMain.on('pet:open-3d', event => {
+    if (activeOverlay(event)) openPreview();
+  });
   ipcMain.on('pet:hide', event => {
     if (activeOverlay(event)) hidePet();
   });
@@ -677,6 +777,7 @@ function updateTrayMenu() {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Show sloth', click: showPet },
+      { label: '3D preview', click: openPreview },
       { label: 'Stats', click: () => openTab('stats') },
       { label: 'Shop', click: () => openTab('shop') },
       {
@@ -739,8 +840,8 @@ function updateTrayMenu() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', showPet);
-  app.on('activate', showPet);
+  app.on('second-instance', (_event, args) => (args.includes('--slothy-3d') ? openPreview() : showPet()));
+  app.on('activate', () => (preview ? openPreview() : showPet()));
   app.on('window-all-closed', () => {
     // The tray remains available when a display's overlay is removed.
   });
@@ -892,6 +993,7 @@ if (!app.requestSingleInstanceLock()) {
       tray.setToolTip(APP_NAME);
       tray.on('click', showPet);
       syncDisplays();
+      if (process.argv.includes('--slothy-3d')) openPreview();
       for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) {
         screen.on(event, syncDisplays);
       }

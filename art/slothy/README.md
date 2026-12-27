@@ -62,3 +62,26 @@ belong to subsequent approved stages.
 [All four grips from above](review/overhead.png)
 
 ![Slothy hanging beneath the review branch, seen from a three-quarter angle](review/three-quarter.png)
+
+## Stage 2 coat preview
+
+Open **3D preview** in Slothy's tray menu or Settings. To launch straight into
+the preview, run `npm start -- --slothy-3d`. Drag the model or use the arrow
+keys while its canvas has focus. Use **Face** to inspect the fur around the
+eyes and muzzle. **Desktop view** switches to a compact transparent window.
+Closing the preview restores the normal pet when it was visible before.
+
+Rebuild both runtime assets with Blender 5.3.x from the repository root.
+
+```sh
+blender -b art/slothy/Slothy-study.blend --python-exit-code 1 -P tools/slothy3d/runtime.py
+blender -b --factory-startup --python-exit-code 1 -P tools/slothy3d/groom.py
+```
+
+The second command also writes the editable `Slothy-coat.blend`. Blender is
+only needed to edit or export the art. The preview reads the bundled mesh
+and groom data and creates its own WebGL texture atlas. It renders when the
+view changes and stops drawing when hidden. The preview shows one hanging pose.
+
+On a compositor that cannot present a transparent WebGL window, add
+`--slothy-3d-opaque` to open the studio in an opaque window.
