@@ -30,3 +30,7 @@ The version lives in `package.json` and its lockfile. `site/downloads.json` must
 match the version. Publish installers to GitHub Releases. Generate the download
 manifest with `npm run release:metadata -- --tag vVERSION`, then commit it to
 trigger the website deployment. Keep credentials in environment or CI secrets.
+
+## Slothy 3D
+
+Before any sloth, clothing or animation work, read docs/SLOTH_SPEC.md and docs/PROGRESS.md. Sub-agents too. Nothing visual is done until you've looked at screenshots of it.
