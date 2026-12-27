@@ -8,6 +8,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 const failures = [];
 const project = process.env.PET_PROJECT || path.resolve(__dirname, '../../..');
 app.setAppPath(project);
+process.argv.push('--slothy-2d');
 app.on('browser-window-created', (_event, win) => {
   win.webContents.on('console-message', event => {
     if (event.level === 'error') failures.push(event.message);

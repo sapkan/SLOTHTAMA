@@ -1,6 +1,6 @@
 # Slothy 3D
 
-The owner approved the stage 1 proportions and requested fur and a VM preview. Stage 2 is ready for coat review in the app. No deployment. Keep 2D as the default and wait before stage 3.
+The owner approved the stage 1 proportions and requested fur and a VM preview. Stage 2 is ready for coat review in the app. The owner requested 3D at startup. The 2D pet is available from the tray. Stage 3 still requires approval.
 
 [Brief](SLOTH_SPEC.md) · [Model and reproduction steps](../art/slothy/README.md)
 

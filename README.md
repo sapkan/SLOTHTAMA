@@ -20,13 +20,13 @@ node packaging/native.cjs
 npm start
 ```
 
-The native helper prepares optional window discovery on Windows x64. The first run can download Electron. The tray menu has **Show sloth**, **Sloth lives on:**, **Launch at login**, and **Quit**. With an overlay focused, Ctrl+W (Command+W on macOS) hides the overlays. Launching a second instance restores them. When running from source, disable **Launch at login** before moving or deleting the app folder.
+The native helper prepares optional window discovery on Windows x64. The first run can download Electron. Slothy opens in the [3D coat preview](art/slothy/README.md#stage-2-coat-preview). In the tray, **Show sloth** reopens it and **Show 2D pet** opens the animated desktop companion. Run `npm start -- --slothy-2d` to start directly in the animated mode. When running from source, disable **Launch at login** before moving or deleting the app folder.
 
 ## Try the controls
 
-Click or tap the little portrait at the upper left to open the dock. Sound starts off. Use the speaker to turn on UI taps and quiet snores. Baby whistles also require the setting in Stats. Pin keeps the dock open. The **•••** menu includes Notes, Stats, Items, Build and Settings. Hovering keeps the dock closed. The default hide radius is 190 px, with 900 ms grace and a 200 ms fade. Touch times out after eight seconds. Settings includes reduced motion, pinned and always-visible controls.
+Choose **Show 2D pet** from the tray to use the animated pet controls. Click or tap the little portrait at the upper left to open the dock. Sound starts off. Use the speaker to turn on UI taps and quiet snores. Baby whistles also require the setting in Stats. Pin keeps the dock open. The **•••** menu includes Notes, Stats, Items, Build and Settings. Hovering keeps the dock closed. The default hide radius is 190 px, with 900 ms grace and a 200 ms fade. Touch times out after eight seconds. Settings includes reduced motion, pinned and always-visible controls.
 
-Choose **Hide Slothy** in the dock to hide the pet, portrait, and controls together. Slothy! stays running in the system tray. Choose **Show sloth** from the tray menu to bring it back.
+Choose **Hide Slothy** in the dock to hide the pet, portrait, and controls together. Slothy! stays running in the system tray. Choose **Show 2D pet** from the tray menu to bring it back.
 
 Drag the portrait anywhere within the display’s work area, or focus it and use the arrow keys. The app remembers the position and opens the dock beside the portrait. To return it to the upper left, open **••• → Settings → Reset portrait position**.
 
@@ -41,7 +41,7 @@ Use **••• → Settings → Sloth size** to try sizes from 70% to 150%. The
 - **DNA** shows ten traits, generation, age and rarity. Traits come from a saved random seed and guide the choice of existing gestures. Rarity measures how unusual the combined trait extremes are. Adopting a new sloth costs 3,000 coins and requires two confirmations. The previous sloth moves to the Sanctuary and can be restored there.
 - Choose **Edit** or press **E** when focused. Use **Items** to buy furniture and **Build** to change placed items. Confirm saves fractional screen positions, Cancel discards changes and Done exits. Undo and Redo are available while editing. **Escape** closes an unpinned dock.
 
-The sloth is an illustrated Canvas 2D rig with a small pale face, dark eye stripes, long forelimbs, shaded fur and three hooked claws per foot. It crawls with its belly low, turns through a front-facing pose and moves one limb at a time. During rests it looks around, blinks, yawns, scratches, stretches or curls up to sleep. Pet it to wake it. Reduced motion limits decorative idles and reactions.
+The animated desktop pet uses an illustrated Canvas 2D rig with a small pale face, dark eye stripes, long forelimbs, shaded fur and three hooked claws per foot. It crawls with its belly low, turns through a front-facing pose and moves one limb at a time. During rests it looks around, blinks, yawns, scratches, stretches or curls up to sleep. Pet it to wake it. Reduced motion limits decorative idles and reactions.
 
 
 - Drag the sloth near an oak branch to let it grip the branch. Drag it near a wall or the ceiling and release to grab the edge. An open-air release settles on the floor. When hanging, the sloth can stretch or scratch during a pause. Tap for a slow dance, tap twice for a victory wiggle or touch a reaching paw for a high-five. Sleep and reduced motion take precedence.

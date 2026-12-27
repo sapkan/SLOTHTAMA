@@ -65,11 +65,12 @@ belong to subsequent approved stages.
 
 ## Stage 2 coat preview
 
-Open **3D preview** in Slothy's tray menu or Settings. To launch straight into
-the preview, run `npm start -- --slothy-3d`. Drag the model or use the arrow
-keys while its canvas has focus. Use **Face** to inspect the fur around the
-eyes and muzzle. **Desktop view** switches to a compact transparent window.
-Closing the preview restores the normal pet when it was visible before.
+Run `npm start` to open the 3D preview. Drag the model or use the arrow keys
+while its canvas has focus. Use **Face** to inspect the fur around the eyes
+and muzzle. **Desktop view** switches to a compact transparent window.
+Close the startup preview to return to the tray. Choose **Show sloth**
+to reopen it. To use the existing animated pet and its care and outfit
+controls, choose **Show 2D pet** or run `npm start -- --slothy-2d`.
 
 Rebuild both runtime assets with Blender 5.3.x from the repository root.
 

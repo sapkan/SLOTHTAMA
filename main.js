@@ -34,7 +34,8 @@ const wayland =
   isLinux && (process.env.XDG_SESSION_TYPE === 'wayland' || Boolean(process.env.WAYLAND_DISPLAY));
 const overlays = new Map();
 let activeDisplay;
-let hidden = false;
+const startIn2D = process.argv.includes('--slothy-2d');
+let hidden = !startIn2D;
 let preview;
 let tray;
 let quitting = false;
@@ -321,6 +322,12 @@ function openPreview() {
   win
     .loadFile(path.join(__dirname, 'slothy-view.html'), { query: opaque ? { opaque: '1' } : {} })
     .catch(failed);
+}
+
+function showDefaultPet() {
+  if (!tray || quitting) return;
+  if (startIn2D) showPet();
+  else openPreview();
 }
 
 function openTab(tab) {
@@ -776,8 +783,8 @@ function loadClips() {
 function updateTrayMenu() {
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: 'Show sloth', click: showPet },
-      { label: '3D preview', click: openPreview },
+      { label: 'Show sloth', click: showDefaultPet },
+      startIn2D ? { label: '3D preview', click: openPreview } : { label: 'Show 2D pet', click: showPet },
       { label: 'Stats', click: () => openTab('stats') },
       { label: 'Shop', click: () => openTab('shop') },
       {
@@ -790,7 +797,12 @@ function updateTrayMenu() {
             if (activeDisplay !== display.id) windows = [];
             activeDisplay = display.id;
             syncDisplays();
-            showPet();
+            if (preview) {
+              const { width, height } = preview.getBounds();
+              preview.setBounds(previewBounds(display.workArea, width, height));
+            } else {
+              showDefaultPet();
+            }
           },
         })),
       },
@@ -840,8 +852,13 @@ function updateTrayMenu() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', (_event, args) => (args.includes('--slothy-3d') ? openPreview() : showPet()));
-  app.on('activate', () => (preview ? openPreview() : showPet()));
+  app.on('second-instance', (_event, args) => {
+    if (!tray || quitting) return;
+    if (args.includes('--slothy-2d')) showPet();
+    else if (args.includes('--slothy-3d')) openPreview();
+    else showDefaultPet();
+  });
+  app.on('activate', showDefaultPet);
   app.on('window-all-closed', () => {
     // The tray remains available when a display's overlay is removed.
   });
@@ -991,9 +1008,9 @@ if (!app.requestSingleInstanceLock()) {
 
       tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'tray.png')));
       tray.setToolTip(APP_NAME);
-      tray.on('click', showPet);
+      tray.on('click', showDefaultPet);
       syncDisplays();
-      if (process.argv.includes('--slothy-3d')) openPreview();
+      showDefaultPet();
       for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) {
         screen.on(event, syncDisplays);
       }
