@@ -613,9 +613,6 @@
     if (shop?.isEditing()) return closePanel();
     requestControls('toggle');
   });
-  launcher.addEventListener('focus', () => {
-    if (keyboard) requestControls('focus');
-  });
   $('pet-close').addEventListener('click', closePanel);
   if (typeof petHost.open3D === 'function') {
     $('preview-settings').hidden = false;

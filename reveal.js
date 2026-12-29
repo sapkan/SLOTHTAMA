@@ -107,10 +107,10 @@
         touchUntil = now + defaults.TOUCH_IDLE_MS;
       }
 
-      // Only an explicit action or active keyboard/edit session opens the dock.
-      // Pointer movement over other applications cannot capture their tabs.
+      // Focus and edit state can keep an open dock available, but a retained
+      // input focus must not reopen it when the overlay regains OS focus.
       if (!visible) {
-        if (!explicit && !engaged) {
+        if (!explicit) {
           if (state === 'HIDDEN') deadline = Infinity;
           return snapshot();
         }

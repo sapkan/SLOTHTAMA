@@ -92,6 +92,18 @@ test('Tab focus, Enter and Escape allow explicit dismissal under the pointer', (
   assert.equal(at(2600).shown, false);
 });
 
+test('returning OS focus with the pointer over the portrait cannot reopen a dismissed dock', () => {
+  const { at } = path();
+  assert.equal(at(0, { command: 'toggle' }).shown, true);
+  assert.equal(at(220, { focused: true }).state, 'VISIBLE');
+  assert.equal(at(300, { focused: true, blurred: true }).state, 'GRACE');
+  assert.equal(at(1200, { focused: true, blurred: true }).state, 'HIDING');
+  assert.equal(at(1300, { focused: true }).shown, false);
+  assert.equal(at(1400, { focused: true }).state, 'HIDDEN');
+  assert.equal(at(2800, { focused: true }).state, 'HIDDEN');
+  assert.equal(at(2810, { focused: true, command: 'toggle' }).shown, true);
+});
+
 test('explicit close releases the dock even while pinned, always visible or locked', () => {
   for (const preference of ['pinned', 'always', 'editing', 'dragging', 'dialog']) {
     const { machine, at } = path();
