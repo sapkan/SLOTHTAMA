@@ -457,16 +457,22 @@
       d = handSide === 1 ? S.LEFT : S.RIGHT;
     }
 
-    function release(anchor, velocity = {}, size = 1) {
+    function release(anchor, velocity = {}, size = 1, obstacles) {
       point = underPaws(anchor, size);
-      const window = heldMode === 'WINDOW' && smoothed;
-      const route = [...(window ? arch(smoothed) : []), ...branches, ...edges.slice(1)];
+      const selected = obstacles && S.selectTarget(obstacles, display);
+      const window = obstacles ? (eligible(selected) ? selected : null) : heldMode === 'WINDOW' && smoothed;
+      const route = [...(window ? arch(window) : []), ...branches, ...edges.slice(1)];
       const grip = F.nearestGrip(route, anchor, GRAB_DISTANCE);
       if (grip) {
         const s = grip.surface.project(anchor);
         const branch = grip.surface.kind === 'branch';
         mode = window && grip.surface.id.startsWith('window-') ? 'WINDOW' : 'DESKTOP';
         if (mode === 'DESKTOP') pendingTarget = target = smoothed = null;
+        else {
+          target = { ...window };
+          smoothed = { ...window };
+          pendingTarget = null;
+        }
         if (branch) {
           pendingTarget = target = smoothed = null;
           restCount = 0;

@@ -386,7 +386,7 @@
       if (held) {
         route.hold(grab || pending, current ? side(current.d, current.n) : -1, size / driver.SCALE);
         if (pending) {
-          route.release(pending, {}, size / driver.SCALE);
+          route.release(pending, {}, size / driver.SCALE, input.obstacles || []);
           pending = null;
         }
       }

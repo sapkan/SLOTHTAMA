@@ -143,3 +143,24 @@ test('moving the window changes the anchor gradually', () => {
   assert.equal(after.mode, 'WINDOW');
   assert.ok(Math.abs(after.point.x - before.point.x) < 55);
 });
+
+test('an explicit window drop can take the foreground frame from a floor pickup', () => {
+  for (const [at, edge] of [
+    [{ x: window.x + 110, y: window.y - 16 }, 'window-top'],
+    [{ x: window.x - 10, y: window.y + 125 }, 'window-left'],
+    [{ x: window.x + window.width + 12, y: window.y + 125 }, 'window-right'],
+  ]) {
+    const patrol = createPatrol({ area, display });
+    patrol.hold(at, -1);
+    patrol.release(at, {}, 1, [window]);
+    const view = patrol.snapshot();
+    assert.equal(view.mode, 'WINDOW');
+    assert.equal(view.edge.id, edge);
+    assert.equal(view.obstacle.id, window.id);
+  }
+  const patrol = createPatrol({ area, display });
+  const at = { x: 340, y: 200 };
+  patrol.hold(at, -1);
+  patrol.release(at, {}, 1, [{ ...window, minimized: true }]);
+  assert.equal(patrol.snapshot().state, 'fall');
+});
