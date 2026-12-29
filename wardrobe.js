@@ -34,6 +34,72 @@
     c.restore();
   }
 
+  // Each row is a cross section of a fabric panel in joint space.
+  // The same outline clips the cloth, shading and seams.
+  let textile;
+  function fabricPattern(ctx) {
+    if (!textile) {
+      textile = SlothCoat.tile(36, 36);
+      const threads = textile.getContext('2d');
+      for (let y = 0; y < 36; y += 2) {
+        for (let x = y % 3; x < 36; x += 3) {
+          threads.fillStyle = (x + y) % 4 < 2 ? '#fff4da1d' : '#29221618';
+          threads.fillRect(x, y, 1.6, 0.9);
+        }
+      }
+    }
+    return ctx.createPattern(textile, 'repeat');
+  }
+
+  function panel(ctx, outline, paint, fabric = true) {
+    const path = new Path2D(outline);
+    ctx.save();
+    ctx.clip(path);
+    paint();
+    if (fabric) {
+      ctx.fillStyle = fabricPattern(ctx);
+      ctx.fill(path);
+    }
+    ctx.restore();
+  }
+
+  function shaded(ctx, x, y, dx, dy, colors) {
+    const gradient = ctx.createLinearGradient(x - dx, y - dy, x + dx, y + dy);
+    for (const [index, color] of colors.entries()) {
+      gradient.addColorStop(index / (colors.length - 1), color);
+    }
+    return gradient;
+  }
+
+  function seam(ctx, path, width, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke(new Path2D(path));
+  }
+
+  function harborSleeve(ctx, limb, dye) {
+    const root = limb.shoulder.position;
+    const elbow = limb.hinge.position;
+    const length = Math.hypot(elbow.x - root.x, elbow.y - root.y);
+    if (length < 4) return;
+    const cuff = Math.min(29, length * 0.76);
+    const cloth = SlothWellness.colors.find(color => color.name === dye && dye !== 'Original');
+    ctx.save();
+    ctx.translate(root.x, root.y);
+    ctx.rotate(Math.atan2(elbow.y - root.y, elbow.x - root.x));
+    const outline = `M-10 -15Q${cuff * 0.4} -18 ${cuff} -11Q${cuff + 4} 0 ${cuff} 12Q6 17 -10 14Z`;
+    panel(ctx, outline, () => {
+      ctx.fillStyle = cloth?.value ?? fabric.harbor;
+      ctx.fillRect(-12, -20, cuff + 20, 40);
+      for (let x = -6; x < cuff - 5; x += 14) seam(ctx, `M${x - 2} -18Q${x + 3} 0 ${x - 3} 18`, 5, '#e7d9b9');
+      ctx.fillStyle = shaded(ctx, 0, 0, 0, 17, ['#442f2c77', '#362c252c', '#fff6d916', '#211c2a7a']);
+      ctx.fillRect(-12, -20, cuff + 20, 40);
+      seam(ctx, `M${cuff - 3} -12Q${cuff + 1} 0 ${cuff - 3} 13`, 3, '#263b4a');
+      seam(ctx, `M${cuff - 5} -12Q${cuff - 1} 0 ${cuff - 5} 13`, 0.9, '#eadcc998');
+    });
+    ctx.restore();
+  }
+
   function styles({ shape, oval, ramp, sparkle, jewel, gold, glasses }) {
     const edge = 'M-57 -36Q-16 -62 47 -39C65 -33 68 -14 61 11Q58 28 46 34Q-7 50 -54 33Q-70 -4 -57 -36Z';
     const clip = new Path2D(edge);
@@ -76,11 +142,17 @@
         c.restore();
       }
       piping(c, '#ad4835', '#ffe8b1');
-      oval(c, -8, -3, 20, 20, '#281c1960');
-      oval(c, -8, -5, 19, 19, '#ffe6ae');
-      oval(c, -8, -5, 16, 16, '#244863');
-      oval(c, -8, -12, 3, 3, '#fff0c7', 2);
-      shape(c, 'M-8 -9V5M-13 -6H-3M-18 -2Q-8 12 2 -2M-18 2V-2H-14M-2 -2H2V2', '#fff0c7', 2.4);
+      c.save();
+      c.translate(-8, -5);
+      c.rotate(-0.12);
+      c.scale(0.64, 0.64);
+      oval(c, 0, 0, 17, 17, '#294660');
+      c.setLineDash([1.5, 2]);
+      oval(c, 0, 0, 15, 15, '#e7d9b9', 1.6);
+      c.setLineDash([]);
+      oval(c, 0, -7, 3, 3, '#fff0c7', 2);
+      shape(c, 'M0 -4V10M-5 -1H5M-10 3Q0 17 10 3M-10 7V3H-6M6 3H10V7', '#fff0c7', 2.1);
+      c.restore();
     }
     function clover(c) {
       c.fillStyle = '#fff5db73';
@@ -594,5 +666,5 @@
       ],
     };
   }
-  globalThis.SlothWardrobe = { fit, styles };
+  globalThis.SlothWardrobe = { fit, styles, harborSleeve };
 })();

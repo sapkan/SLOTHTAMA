@@ -265,8 +265,17 @@
     }
   }
 
-  function dressLimb(c, limb, { equipped = {} }) {
-    if (limb.fore || !(equipped.pants || equipped.shoes)) return;
+  function dressLimb(c, limb, { equipped = {}, dye }) {
+    if (limb.fore) {
+      if (equipped.outfit !== 'harbor') return;
+      c.save();
+      c.lineCap = c.lineJoin = 'round';
+      if (limb.far) c.globalAlpha *= 0.86;
+      SlothWardrobe.harborSleeve(c, limb, dye);
+      c.restore();
+      return;
+    }
+    if (!(equipped.pants || equipped.shoes)) return;
     c.save();
     c.lineCap = c.lineJoin = 'round';
     if (limb.far) c.globalAlpha *= 0.86;
