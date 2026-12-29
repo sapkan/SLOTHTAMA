@@ -88,6 +88,7 @@
     const motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     let nextHud = 0;
     let animation, spriteRect, cursor;
+    let releasedOffset;
     let layout, world, frameTimer, previous, held;
     let obstacles = [];
     let debug = false;
@@ -112,6 +113,7 @@
       frameTimer = undefined;
       layout = next;
       cancelHold();
+      releasedOffset = undefined;
       animation = undefined;
       spriteRect = undefined;
       dirty = [];
@@ -293,7 +295,23 @@
         ctx.fillRect(start.x, start.y, 6, end.y - start.y);
       }
       const { point, d, n, rig, scale } = animation;
-      ctx.translate(point.x, point.y);
+      // The carrier retains its physical anchor and grip rules. During a 2D
+      // pickup, keep the torso at the same offset the user actually grabbed.
+      const now = performance.now();
+      let offset;
+      if (held?.dragging && held.offset) {
+        const torso = animation.toWorld(rig.spine[2].position);
+        offset = {
+          x: held.pointer.x + held.offset.x - torso.x,
+          y: held.pointer.y + held.offset.y - torso.y,
+        };
+        releasedOffset = { ...offset, at: now };
+      } else if (releasedOffset) {
+        const fade = Math.max(0, 1 - (now - releasedOffset.at) / 180);
+        offset = { x: releasedOffset.x * fade, y: releasedOffset.y * fade };
+        if (!fade) releasedOffset = undefined;
+      }
+      ctx.translate(point.x + (offset?.x ?? 0), point.y + (offset?.y ?? 0));
       ctx.transform(d.x * scale, d.y * scale, n.x * scale, n.y * scale, 0, 0);
       const save = getSave();
       const options = {
@@ -313,11 +331,20 @@
       };
       SlothArt.draw(ctx, rig, options);
       ctx.restore();
-      const head = animation.toWorld(rig.spine[5].position);
+      const picture = offset
+        ? {
+            ...animation,
+            toWorld(p) {
+              const point = animation.toWorld(p);
+              return { x: point.x + offset.x, y: point.y + offset.y };
+            },
+          }
+        : animation;
+      const head = picture.toWorld(rig.spine[5].position);
       const letters = sleepLetters(ctx, head, scale, rig.view, options, area);
       onRender?.(rig, options);
 
-      const sprite = boundsFor(animation, area);
+      const sprite = boundsFor(picture, area);
       spriteRect = sprite;
       const debugRegions = debug ? drawDebug(view, area) : [];
       if (vine) debugRegions.push(vine);
@@ -433,7 +460,15 @@
           Math.hypot(pointer.x - p.x, pointer.y - p.y) < Math.max(14, 35 * animation.scale)
         );
       });
-      held = { id: event.pointerId, start: pointer, pointer, dragging: false, hand };
+      const torso = animation.toWorld(animation.rig.spine[2].position);
+      held = {
+        id: event.pointerId,
+        start: pointer,
+        pointer,
+        dragging: false,
+        hand,
+        offset: { x: torso.x - pointer.x, y: torso.y - pointer.y },
+      };
       canvas.setPointerCapture(event.pointerId);
       setCapture(true);
     }
@@ -450,6 +485,7 @@
       if (!held) return;
       const grab = held;
       held = null;
+      if (grab.offset && releasedOffset) releasedOffset.at = performance.now();
       if (grab.dragging) world.release(grab.pointer);
       if (canvas.hasPointerCapture(grab.id)) canvas.releasePointerCapture(grab.id);
       setCapture(false);
