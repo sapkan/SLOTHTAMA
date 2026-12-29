@@ -8,7 +8,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 const failures = [];
 const project = process.env.PET_PROJECT || path.resolve(__dirname, '../../..');
 app.setAppPath(project);
-process.argv.push('--slothy-2d');
+const check3D = !process.argv.includes('--slothy-2d');
 app.on('browser-window-created', (_event, win) => {
   win.webContents.on('console-message', event => {
     if (event.level === 'error') failures.push(event.message);
@@ -59,6 +59,10 @@ app
     const win = await until(() => BrowserWindow.getAllWindows().find(w => w.isVisible()));
     const run = code => win.webContents.executeJavaScript(code);
     await until(() => run('!!document.querySelector(".care-view canvas")'));
+    if (check3D) {
+      await until(() => run('window.SlothyPlayable?.isReady() && !!SlothyPlayable.grab({x:0,y:0})'), 45000);
+      console.log('default desktop launch rendered the interactive 3D pet');
+    }
     console.log('startup_ms', Math.round(performance.now() - started));
     await run(`{
       const box=document.querySelector('#pet-launcher').getBoundingClientRect();
@@ -99,6 +103,10 @@ app
       await run('document.querySelector("#pet-launcher").click()');
       await until(() => run('document.querySelector("#pet-panel").classList.contains("open")'));
       const click = selector => run('document.querySelector(' + JSON.stringify(selector) + ').click()');
+      // Synthetic clicks leave the native pointer in another window.
+      // Pin the dock for this multi-step session, then test hiding separately.
+      await click('#pin');
+      await until(() => run('document.querySelector("#pet-panel").classList.contains("open")'));
       const snapshot = () => run('petHost.getData().then(data=>data.save)');
       const initial = await snapshot();
       assert.equal(initial.wellness.moment, 'brush');
@@ -190,6 +198,7 @@ app
         const form = panel.querySelector('.rename-sloth');
         const previous = panel.style.cssText;
         try {
+          if (!panel.classList.contains('open')) return false;
           panel.style.width = '242px';
           panel.style.maxHeight = '180px';
           form.scrollIntoView({block: 'center'});
@@ -236,15 +245,17 @@ app
         await run('document.querySelector("#hide-slothy").getBoundingClientRect().height >= 44'),
         true
       );
+      await click('#pin');
       await click('#hide-slothy');
-      await until(() => BrowserWindow.getAllWindows().every(window => !window.isVisible()));
-      await until(() => run('!document.querySelector("#pet-launcher").getClientRects().length'));
-      trayMenu.items.find(item => item.label === 'Show sloth').click();
-      await until(() => win.isVisible());
-      await until(() => run('!document.querySelector("#pet-ui").hidden'));
-      await until(() => run('document.querySelector("#pet-launcher").getClientRects().length'));
+      await until(() =>
+        run('document.querySelector("#pet-launcher").getAttribute("aria-label")==="Show Slothy"')
+      );
+      assert.ok(win.isVisible());
+      assert.equal(await run('document.querySelector("body > canvas").hidden'), true);
+      await click('#pet-launcher');
+      await until(() => run('!document.querySelector("body > canvas").hidden'));
       assert.equal((await snapshot()).dna.name, 'Almond');
-      console.log('Hide Slothy hides the overlay and the tray restores the same pet');
+      console.log('Hide Slothy keeps the portrait available to restore the same pet');
       await run('window.cursorUpdates=0; petHost.onCursor(()=>window.cursorUpdates++); void 0;');
       await delay(120);
       const updates = await run('window.cursorUpdates');
