@@ -43,3 +43,17 @@ The owner approved the stage 1 proportions and requested fur and a VM preview. S
 - The isolated Electron X11 smoke test verified the existing 2D care, wardrobe,
   name, backup, tray, size and crash recovery. Shared VM review uses software
   WebGL and takes longer to render than a GPU-backed desktop.
+
+## 2D release-candidate repair
+
+- Done: Startup uses the 2D companion. Returning OS focus no longer reopens a
+  closed dock. The 2D torso retains its original visual offset while held,
+  and a direct release can catch a window edge in either desktop art mode.
+  The Harbor tee has joint-aligned short sleeves, matte cloth shading, and
+  a smaller stitched badge. Outfit IDs and save schema are unchanged.
+- Verified: Native Linux clicks and drag at 100%, 125%, and 150% forced
+  display scale. In the shared desktop, the pet caught a real window ledge
+  and landed after close or minimize. The window was also moved and resized.
+- Next: Verify Windows and macOS native window behavior, mixed-DPI monitors,
+  covered edges, fullscreen games and Wayland. The 3D rig and additional
+  wardrobe fitting still need review. The Linux build is a local test build.
