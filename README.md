@@ -20,7 +20,7 @@ node packaging/native.cjs
 npm start
 ```
 
-The native helper prepares optional window discovery on Windows x64. The first run can download Electron. Slothy opens in the [3D coat preview](art/slothy/README.md#stage-2-coat-preview). In the tray, **Show sloth** reopens it and **Show 2D pet** opens the animated desktop companion. Run `npm start -- --slothy-2d` to start directly in the animated mode. When running from source, disable **Launch at login** before moving or deleting the app folder.
+The native helper prepares optional window discovery on Windows x64. The first run can download Electron. Slothy opens with the original 2D art. Use **3D preview** in the tray to inspect the experimental 3D coat. When running from source, disable **Launch at login** before moving or deleting the app folder.
 
 ## Try the controls
 

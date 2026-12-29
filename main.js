@@ -34,7 +34,7 @@ const wayland =
   isLinux && (process.env.XDG_SESSION_TYPE === 'wayland' || Boolean(process.env.WAYLAND_DISPLAY));
 const overlays = new Map();
 let activeDisplay;
-const startIn2D = process.argv.includes('--slothy-2d');
+const startIn2D = !process.argv.includes('--slothy-3d') || process.argv.includes('--slothy-2d');
 let hidden = !startIn2D;
 let preview;
 let tray;
