@@ -188,11 +188,13 @@
     const focused =
       panel.contains(document.activeElement) &&
       (keyboard || document.activeElement.matches('input,textarea,select,[contenteditable=true]'));
+    const renaming = panel.contains(document.activeElement?.closest('.rename-sloth'));
     const state = reveal.update(now, {
       ...prefs,
       command,
       touch,
-      blurred,
+      // Keep a focused name editor through transient X11 overlay blur.
+      blurred: blurred && !renaming,
       editing,
       focused,
       dialog: !!dialog(),

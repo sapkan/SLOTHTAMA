@@ -120,7 +120,7 @@ body > canvas { display: block; z-index: 1; touch-action: none; }
   #pet-panel { transform: none; }
   #pet-ui * { animation: none !important; }
 }
-.panel-header { display: flex; align-items: center; gap: 2px; padding: 9px 11px 8px; }
+.panel-header { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 9px 11px 8px; }
 .panel-header svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-linejoin: round; stroke-linecap: round; stroke-width: 1.8; }
 #pet-ui .panel-header button { display: flex; align-items: center; justify-content: center; background: transparent; border: 0; border-radius: 12px; color: var(--green); font-weight: 650; font-size: 18px; }
 #pet-ui #pet-edit { background: var(--green); color: #fff; gap: 8px; flex: 1; font-size: 15px; }
