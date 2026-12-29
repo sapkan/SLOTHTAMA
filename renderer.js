@@ -10,6 +10,15 @@
   const editBanner = $('edit-banner');
   const controls = $('placement-controls');
   const tabs = ['care', 'boutique', 'dna', 'home', 'stats', 'items', 'build', 'settings'];
+  const desktopDock = typeof petHost.open3D === 'function';
+  const extraTab = tab => tabs.indexOf(tab) >= (desktopDock ? 4 : 3);
+  if (desktopDock) {
+    document.documentElement.classList.add('desktop-dock');
+    tabs.splice(3, 0, tabs.pop());
+    $('settings-tab').classList.remove('extra');
+    $('more').before($('settings-tab'));
+    $('more').textContent = 'More';
+  }
   const fake = $('debug-window');
 
   let brain;
@@ -193,7 +202,8 @@
       ...prefs,
       command,
       touch,
-      // Keep a focused name editor through transient X11 overlay blur.
+      // X11 can temporarily blur the shaped overlay while the name editor
+      // is focused. Keep its controls available until editing ends.
       blurred: blurred && !renaming,
       editing,
       focused,
@@ -233,7 +243,12 @@
 
   function layoutUi() {
     const area = layout?.area;
-    ui.hidden = stage.hidden = scene.hidden = !layout?.active;
+    stage.hidden = scene.hidden = !layout?.active;
+    ui.hidden = !layout?.active && !layout?.restorePortrait;
+    launcher.setAttribute('aria-label', layout?.restorePortrait ? 'Show Slothy' : 'Sloth controls');
+    launcher.title = layout?.restorePortrait
+      ? 'Show Slothy'
+      : 'Click to open. Drag or use the arrow keys to move.';
     if (!area) return;
     if (layout.active && showHint) {
       showHint = false;
@@ -370,6 +385,29 @@
     if (!refreshQueued) return;
     refreshQueued = false;
     clearTimeout(fallback);
+    if (layout?.restorePortrait) {
+      const rect = visibleRect(launcher);
+      if (!rect) return;
+      if (petHost.linux) {
+        const shape = JSON.stringify([rect]);
+        if (shape !== lastShape) {
+          lastShape = shape;
+          petHost.shape([rect]);
+        }
+      } else {
+        const inside =
+          !!pointer &&
+          pointer.x >= rect.x &&
+          pointer.x < rect.x + rect.width &&
+          pointer.y >= rect.y &&
+          pointer.y < rect.y + rect.height;
+        if (inside !== interactive) {
+          interactive = inside;
+          petHost.interactive(inside);
+        }
+      }
+      return;
+    }
     if (!layout?.active) return;
     brain?.track(pointer);
     const editing = Boolean(layout?.active && shop?.isEditing());
@@ -446,7 +484,7 @@
     if (saveStatus?.readOnly) tab = 'dna';
     if (tab === 'shop') tab = 'boutique';
     if (tab !== 'boutique') boutique?.clear();
-    more(tabs.indexOf(tab) >= 3);
+    more(extraTab(tab));
     panel.scrollTop = 0;
     if (!tabs.includes(tab)) return;
     activeTab = tab;
@@ -488,7 +526,14 @@
   }
 
   function syncLayout(next) {
-    if (!next.active) care?.cancel();
+    if (!next.active) {
+      care?.cancel();
+      closePanel();
+      panel.classList.remove('open');
+      panel.inert = true;
+      panel.setAttribute('aria-hidden', 'true');
+      launcher.setAttribute('aria-expanded', 'false');
+    }
     const changed = JSON.stringify(next) !== JSON.stringify(layout);
     layout = next;
     layoutUi();
@@ -605,18 +650,52 @@
     movePortrait(x + delta[0], y + delta[1]);
     applySettings();
   });
+  if (petHost.playtest3D) {
+    document.documentElement.classList.add('playtest-3d');
+    const testControls = $('playtest-controls');
+    testControls.hidden = false;
+    const states = $('playtest-state');
+    for (const name of ['sleep', 'reach', ...Object.keys(SlothBehavior.duration)]) {
+      states.add(new Option(name.replace(/([A-Z])/g, ' $1').toLowerCase(), name));
+    }
+    testControls.addEventListener('click', async event => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const { action, signal, minutes, crawl } = button.dataset;
+      if (crawl) {
+        const edge = brain?.snapshot()?.edge;
+        if (!['floor', 'window-top'].includes(edge?.kind)) {
+          $('playtest-feedback').textContent = 'Place Slothy on the floor or a window top first.';
+          return;
+        }
+        const from = edge.point(0);
+        const to = edge.point(edge.length);
+        const towardLeft = crawl === 'left';
+        brain.signal('playtest-crawl', from.x < to.x === towardLeft ? from : to);
+        $('playtest-feedback').textContent = towardLeft ? 'Crawling left.' : 'Crawling right.';
+      } else if (minutes) {
+        const advanced = await petHost.playtestTime(Number(minutes));
+        $('playtest-feedback').textContent = advanced ? 'Save time advanced.' : 'Could not advance time.';
+      } else if (action) {
+        const result = await dispatch({ type: action });
+        $('playtest-feedback').textContent = result.ok ? 'Action completed.' : result.error;
+      } else if (signal) brain?.signal(signal, signal === 'playtest-state' ? states.value : undefined);
+    });
+  }
+
   $('reset-portrait').addEventListener('click', () => {
     delete prefs.portraitPosition;
     positionPortrait();
     applySettings();
   });
   launcher.addEventListener('click', event => {
+    if (layout?.restorePortrait) return petHost.show();
     if (event.detail && draggedPortrait) return;
     if (shop?.isEditing()) return closePanel();
     requestControls('toggle');
   });
   $('pet-close').addEventListener('click', closePanel);
-  if (typeof petHost.open3D === 'function') {
+  if (!petHost.playtest3D && desktopDock) {
     $('preview-settings').hidden = false;
     $('open-3d').onclick = async () => {
       await saveNotes();
@@ -626,7 +705,6 @@
   if (typeof petHost.hide === 'function') {
     $('desktop-visibility').hidden = false;
     $('hide-slothy').addEventListener('click', async () => {
-      ui.hidden = stage.hidden = scene.hidden = true;
       await saveNotes();
       petHost.hide();
     });
@@ -687,7 +765,7 @@
     $('more').setAttribute('aria-expanded', String(open));
   }
   $('more').onclick = () => {
-    if (panel.classList.contains('expanded') && tabs.indexOf(activeTab) > 2) setTab('care');
+    if (panel.classList.contains('expanded') && extraTab(activeTab)) setTab('care');
     else more(!panel.classList.contains('expanded'));
   };
   function audioState() {
@@ -764,7 +842,11 @@
     event.preventDefault();
     const i = tabs.indexOf(activeTab) + (event.key === 'ArrowRight' ? 1 : -1);
     setTab(
-      event.key === 'Home' ? 'care' : event.key === 'End' ? 'settings' : tabs[(i + tabs.length) % tabs.length]
+      event.key === 'Home'
+        ? 'care'
+        : event.key === 'End'
+          ? tabs.at(-1)
+          : tabs[(i + tabs.length) % tabs.length]
     );
     $(activeTab + '-tab').focus();
   });
@@ -843,7 +925,7 @@
       true
     );
   function updatePointer(point) {
-    if (!layout?.active || !point) return;
+    if ((!layout?.active && !layout?.restorePortrait) || !point) return;
     if (pointer?.x === point.x && pointer?.y === point.y) return;
     pointer = point;
     blurred = false;

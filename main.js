@@ -34,8 +34,15 @@ const wayland =
   isLinux && (process.env.XDG_SESSION_TYPE === 'wayland' || Boolean(process.env.WAYLAND_DISPLAY));
 const overlays = new Map();
 let activeDisplay;
-const startIn2D = !process.argv.includes('--slothy-3d') || process.argv.includes('--slothy-2d');
-let hidden = !startIn2D;
+const playtest3D =
+  !app.isPackaged &&
+  process.argv.includes('--slothy-playtest') &&
+  app.commandLine.hasSwitch('user-data-dir') &&
+  existsSync(path.join(app.getPath('userData'), '.slothy-playtest-copy'));
+let playtestOffset = 0;
+let desktop3D = !process.argv.includes('--slothy-2d');
+let restorePortrait = false;
+let hidden = process.argv.includes('--slothy-3d');
 let preview;
 let tray;
 let quitting = false;
@@ -96,10 +103,13 @@ function clearInput(overlay) {
 function sendLayout(overlay) {
   if (!overlay.ready || overlay.win.isDestroyed()) return;
   const active = !hidden && overlay.display.id === activeDisplay;
-  if (!active) clearInput(overlay);
+  const restore = hidden && restorePortrait && overlay.display.id === activeDisplay;
+  if (!active && !restore) clearInput(overlay);
   const content = overlay.win.getContentBounds();
   const layout = layoutFor(overlay.display, content, active);
   layout.display = localRect(overlay.display.bounds, content);
+  layout.desktop3D = desktop3D;
+  layout.restorePortrait = restore;
   layout.patrol =
     PATROL_RECT === 'bounds'
       ? layoutFor(
@@ -220,20 +230,22 @@ function showPet() {
   if (quitting) return;
   dismissPreview();
   hidden = false;
+  restorePortrait = false;
   for (const overlay of overlays.values()) {
     if (overlay.ready && !overlay.win.isVisible()) overlay.win.showInactive();
     sendLayout(overlay);
   }
 }
 
-function hidePet() {
+function hidePet(keepPortrait = false) {
   dismissPreview();
   flushSave();
   hidden = true;
+  restorePortrait = keepPortrait;
   for (const overlay of overlays.values()) {
     overlay.pendingTab = null;
     sendLayout(overlay);
-    overlay.win.hide();
+    if (!keepPortrait || overlay.display.id !== activeDisplay) overlay.win.hide();
   }
 }
 
@@ -326,8 +338,14 @@ function openPreview() {
 
 function showDefaultPet() {
   if (!tray || quitting) return;
-  if (startIn2D) showPet();
-  else openPreview();
+  showPet();
+}
+
+function switchDesktopArt(enabled) {
+  if (!tray || quitting) return;
+  desktop3D = enabled;
+  showPet();
+  updateTrayMenu();
 }
 
 function openTab(tab) {
@@ -359,6 +377,7 @@ function createOverlay(display) {
     fullscreenable: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
+      additionalArguments: playtest3D ? ['--slothy-playtest-renderer'] : [],
       backgroundThrottling: false,
       contextIsolation: true,
       sandbox: true,
@@ -417,7 +436,8 @@ function createOverlay(display) {
       });
     }
   });
-  win.webContents.on('did-start-loading', () => {
+  win.webContents.on('did-start-navigation', ({ isSameDocument, isMainFrame }) => {
+    if (!isMainFrame || isSameDocument) return;
     overlay.ready = false;
     overlay.layoutKey = undefined;
     overlay.obstacleKey = undefined;
@@ -425,7 +445,7 @@ function createOverlay(display) {
   });
   win.webContents.on('did-finish-load', () => {
     overlay.ready = true;
-    if (!hidden) win.showInactive();
+    if (!hidden || (restorePortrait && display.id === activeDisplay)) win.showInactive();
     sendLayout(overlay);
     if (overlay.pendingTab && !hidden && display.id === activeDisplay) {
       openTab(overlay.pendingTab);
@@ -473,6 +493,11 @@ function ownedOverlay(event) {
 function activeOverlay(event) {
   const overlay = ownedOverlay(event);
   return !hidden && overlay?.display.id === activeDisplay ? overlay : null;
+}
+
+function inputOverlay(event) {
+  const overlay = ownedOverlay(event);
+  return (!hidden || restorePortrait) && overlay?.display.id === activeDisplay ? overlay : null;
 }
 
 function broadcastSave(save, restored = false) {
@@ -585,11 +610,22 @@ function reloadContent(checkpoint, { fallback = false } = {}) {
 }
 
 function registerIpc() {
+  if (playtest3D) {
+    ipcMain.handle('pet:playtest-time', (event, minutes) => {
+      if (!activeOverlay(event) || ![15, 60, 720].includes(minutes) || store.status().readOnly) return false;
+      playtestOffset += minutes * 60_000;
+      flushSave(true);
+      return !store.status().issue;
+    });
+  }
   ipcMain.on('pet:open-3d', event => {
     if (activeOverlay(event)) openPreview();
   });
   ipcMain.on('pet:hide', event => {
-    if (activeOverlay(event)) hidePet();
+    if (activeOverlay(event)) hidePet(true);
+  });
+  ipcMain.on('pet:show', event => {
+    if (hidden && restorePortrait && ownedOverlay(event)?.display.id === activeDisplay) showPet();
   });
   ipcMain.on('pet:renderer-ready', (event, version) => {
     const overlay = ownedOverlay(event);
@@ -651,11 +687,11 @@ function registerIpc() {
     sendObstacles(overlay);
   });
   ipcMain.on('pet:interactive', (event, interactive) => {
-    const overlay = activeOverlay(event);
+    const overlay = inputOverlay(event);
     if (overlay && typeof interactive === 'boolean') setInteractive(overlay, interactive);
   });
   ipcMain.on('pet:shape', (event, rectangles) => {
-    const overlay = activeOverlay(event);
+    const overlay = inputOverlay(event);
     if (isLinux && overlay && Array.isArray(rectangles)) {
       setShape(overlay, clipRegions(rectangles, overlay.win.getContentBounds()));
     }
@@ -784,7 +820,8 @@ function updateTrayMenu() {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Show sloth', click: showDefaultPet },
-      startIn2D ? { label: '3D preview', click: openPreview } : { label: 'Show 2D pet', click: showPet },
+      { label: desktop3D ? 'Show 2D pet' : 'Show 3D pet', click: () => switchDesktopArt(!desktop3D) },
+      { label: '3D studio', click: openPreview },
       { label: 'Stats', click: () => openTab('stats') },
       { label: 'Shop', click: () => openTab('shop') },
       {
@@ -854,7 +891,7 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', (_event, args) => {
     if (!tray || quitting) return;
-    if (args.includes('--slothy-2d')) showPet();
+    if (args.includes('--slothy-2d')) switchDesktopArt(false);
     else if (args.includes('--slothy-3d')) openPreview();
     else showDefaultPet();
   });
@@ -906,7 +943,12 @@ if (!app.requestSingleInstanceLock()) {
         content = { version: shellVersion, path: __dirname, pending: false };
         updateState.message = 'The downloaded catalog could not load. Using bundled content.';
       }
-      store = openSave(path.join(profilePath, 'sloth-save.json'), { items, keepUnavailable: true });
+      store = openSave(path.join(profilePath, 'sloth-save.json'), {
+        items,
+        keepUnavailable: true,
+        now: () => Date.now() + playtestOffset,
+      });
+      if (playtest3D) playtestOffset = Math.max(0, (store.get().updatedAt ?? 0) - Date.now());
       clips = loadClips();
       reports = registerReports({
         profilePath,
@@ -977,7 +1019,7 @@ if (!app.requestSingleInstanceLock()) {
         const seconds = Math.min(15, (now - lastPresence) / 1000);
         lastPresence = now;
         const overlay = overlays.get(activeDisplay);
-        if (hidden || !overlay?.ready || overlay.win.isDestroyed()) return;
+        if ((hidden && !restorePortrait) || !overlay?.ready || overlay.win.isDestroyed()) return;
         const absent = powerMonitor.getSystemIdleTime() >= 300;
         if (absent !== idle || overlay !== lastOverlay) overlay.win.webContents.send('pet:idle', absent);
         lastOverlay = overlay;
@@ -1010,7 +1052,8 @@ if (!app.requestSingleInstanceLock()) {
       tray.setToolTip(APP_NAME);
       tray.on('click', showDefaultPet);
       syncDisplays();
-      showDefaultPet();
+      if (hidden) openPreview();
+      else showDefaultPet();
       for (const event of ['display-added', 'display-removed', 'display-metrics-changed']) {
         screen.on(event, syncDisplays);
       }

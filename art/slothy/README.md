@@ -65,12 +65,11 @@ belong to subsequent approved stages.
 
 ## Stage 2 coat preview
 
-Run `npm start` to open the 3D preview. Drag the model or use the arrow keys
-while its canvas has focus. Use **Face** to inspect the fur around the eyes
-and muzzle. **Desktop view** switches to a compact transparent window.
-Close the startup preview to return to the tray. Choose **Show sloth**
-to reopen it. To use the existing animated pet and its care and outfit
-controls, choose **Show 2D pet** or run `npm start -- --slothy-2d`.
+Choose **3D studio** in the tray, or run `npm start -- --slothy-3d` to
+inspect the coat. Drag the model or use the arrow keys while its canvas has
+focus. Use **Face** to inspect the eyes and muzzle. **Desktop view** switches
+to a compact transparent studio window. Run `npm start` for the desktop pet,
+which includes Care, Boutique and the other game controls.
 
 Rebuild both runtime assets with Blender 5.3.x from the repository root.
 

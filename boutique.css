@@ -141,7 +141,8 @@
 }
 
 .sloth-boutique .bt-code {
-  margin-top: 8px;
+  margin: 8px 0 14px;
+  background: #f5faf6;
   padding: 0 10px;
   border: 1px solid #dce9e2;
   border-radius: 12px;
@@ -153,8 +154,14 @@
 }
 .sloth-boutique .bt-code-form {
   display: grid;
+  align-items: center;
+  padding-bottom: 8px;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
+}
+.sloth-boutique .bt-code-label {
+  grid-column: 1 / -1;
+  font-weight: 600;
 }
 .sloth-boutique :is(.bt-code-input,.bt-look-name) {
   min-width: 0;
@@ -164,7 +171,8 @@
   border-radius: 10px;
   font: inherit;
 }
-.sloth-boutique .bt-code-status { margin: 6px 0 8px; }
+.sloth-boutique .bt-code-status { margin: 0 0 8px; overflow-wrap: anywhere; }
+.sloth-boutique .bt-code-status:empty { margin: 0; }
 
 .bt-wardrobe {
   display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;

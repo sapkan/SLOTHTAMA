@@ -175,6 +175,21 @@
 
     function signal(type, focus) {
       const focusPoint = point(focus);
+      const testCrawl = type === 'playtest-crawl' && focusPoint;
+      if (globalThis.petHost?.playtest3D && (type === 'playtest-state' || testCrawl)) {
+        const name = testCrawl ? 'move' : focus;
+        if (!['sleep', 'reach'].includes(name) && !Object.hasOwn(duration, name)) return;
+        sequence = [];
+        request = undefined;
+        selectedMeal = undefined;
+        idleNap = false;
+        sleeping = name === 'sleep';
+        waking = false;
+        if (name === 'wake') wake();
+        else if (testCrawl) start(name, 'Preview crawl', focusPoint, config.REVERSE_SECONDS + duration.move);
+        else start(name, 'Preview test state', undefined, sleeping ? 30 : duration[name]);
+        return;
+      }
       if (type === 'presence') {
         if (request?.type === 'idle') request = undefined;
         if (idleNap && sleeping) wake();

@@ -89,7 +89,7 @@
     let nextHud = 0;
     let animation, spriteRect, cursor;
     let releasedOffset;
-    let layout, world, frameTimer, previous, held;
+    let layout, world, frameTimer, displayFrame, previous, held;
     let obstacles = [];
     let debug = false;
     let dirtyKey = '';
@@ -108,10 +108,31 @@
       dirtyKey = '';
     }
 
-    function setLayout(next) {
+    function cancelFrame() {
       clearTimeout(frameTimer);
-      frameTimer = undefined;
+      if (displayFrame != null) window.cancelAnimationFrame(displayFrame);
+      displayFrame = frameTimer = undefined;
+    }
+
+    function scheduleFrame(delay) {
+      if (delay != null || !window.requestAnimationFrame) {
+        frameTimer = setTimeout(frame, delay ?? FRAME_MS);
+        return;
+      }
+      displayFrame = window.requestAnimationFrame(frame);
+      // A completely shaped-away desktop overlay can miss compositor frames.
+      frameTimer = setTimeout(frame, 100);
+    }
+
+    function setLayout(next) {
+      cancelFrame();
       layout = next;
+      const use3D = !!(next.active && next.desktop3D);
+      if (globalThis.SlothyPlayable) globalThis.SlothyPlayable.configure(use3D);
+      else if (use3D)
+        void import('./slothy-playable.js')
+          .then(() => globalThis.SlothyPlayable.configure(!!(layout?.active && layout.desktop3D)))
+          .catch(error => window.petHost?.rendererError('3D renderer: ' + error.message));
       cancelHold();
       releasedOffset = undefined;
       animation = undefined;
@@ -129,7 +150,14 @@
       const area = next.patrol || next.area;
       const display = next.display || area;
       const first = !world;
-      if (first) world = SlothPhysics.createWorld({ area, display, save: getSave(), stepItems, onWhistle });
+      if (first)
+        world = SlothPhysics.createWorld({
+          area,
+          display,
+          save: getSave(),
+          stepItems,
+          onWhistle,
+        });
       else world.setArea(area, display);
       refreshSurfaces();
       if (first) {
@@ -138,7 +166,7 @@
       }
       resizeCanvas();
       previous = performance.now();
-      frameTimer = setTimeout(frame, 0);
+      scheduleFrame(0);
     }
 
     function refreshSurfaces() {
@@ -157,20 +185,22 @@
       }
     }
 
-    function boundsFor(animation, area) {
+    function boundsFor(animation, area, visible) {
       const { rig, toWorld, scale } = animation;
       const bones = rig.spine.concat(rig.limbs.flatMap(limb => [limb.shoulder, limb.hinge, limb.end]));
-      const points = bones.map(bone => toWorld(bone.position));
+      const points = Array.isArray(visible)
+        ? visible.map(toWorld)
+        : bones.map(bone => toWorld(bone.position));
       // The halo and tall hats can extend past the padded skeleton.
       // Include their tips for both X11 clipping and dirty-rect clearing.
       const gear = getSave().equipped || {};
-      if (gear.hat === 'witch' || gear.aura === 'halo') {
+      if (!Array.isArray(visible) && (gear.hat === 'witch' || gear.aura === 'halo')) {
         const p = toWorld(rig.spine[5].position);
         const { angle } = SlothPhysics.faceFrame(rig.view, animation.d, animation.n);
         const reach = (gear.hat === 'witch' ? 53 : 24) * scale;
         points.push({ x: p.x + Math.sin(angle) * reach, y: p.y - Math.cos(angle) * reach });
       }
-      const pad = Math.ceil((debug ? 80 : 67) * scale);
+      const pad = Array.isArray(visible) && !debug ? 6 : Math.ceil((debug ? 80 : 67) * scale);
       const left = Math.max(area.x, Math.floor(Math.min(...points.map(p => p.x)) - pad));
       const top = Math.max(area.y, Math.floor(Math.min(...points.map(p => p.y)) - pad));
       const right = Math.min(area.x + area.width, Math.ceil(Math.max(...points.map(p => p.x)) + pad));
@@ -269,7 +299,7 @@
       ctx.save();
       ctx.beginPath();
       ctx.rect(area.x, area.y, area.width, area.height);
-      const obstacle = view.mode === 'WINDOW' && view.obstacle;
+      const obstacle = view.mode === 'WINDOW' && !held?.dragging && view.obstacle;
       ctx.clip();
       if (obstacle) {
         ctx.beginPath();
@@ -322,6 +352,7 @@
         time: elapsed,
         state: view.state,
         kind: view.edge?.kind,
+        surface: view.edge?.id,
         reducedMotion: reduceMotion?.() || motionPreference?.matches,
         equipped: save.equipped,
         fur: save.fur,
@@ -329,7 +360,11 @@
         dye: save.dye,
         feedback: getFeedback?.(),
       };
-      SlothArt.draw(ctx, rig, options);
+      const cursorOffset = cursor
+        ? Math.max(-1, Math.min(1, ((cursor.x - point.x) * d.x + (cursor.y - point.y) * d.y) / 180))
+        : 0;
+      const visible = globalThis.SlothyPlayable?.paint(ctx, rig, options, cursorOffset, animation, held);
+      if (!visible) SlothArt.draw(ctx, rig, options);
       ctx.restore();
       const picture = offset
         ? {
@@ -344,7 +379,7 @@
       const letters = sleepLetters(ctx, head, scale, rig.view, options, area);
       onRender?.(rig, options);
 
-      const sprite = boundsFor(picture, area);
+      const sprite = boundsFor(picture, area, visible);
       spriteRect = sprite;
       const debugRegions = debug ? drawDebug(view, area) : [];
       if (vine) debugRegions.push(vine);
@@ -358,11 +393,12 @@
     }
 
     function frame() {
-      if (!layout.active) return;
+      cancelFrame();
+      if (!layout?.active) return;
       const now = performance.now();
       if (typeof document !== 'undefined' && document.hidden) {
         previous = now;
-        frameTimer = setTimeout(frame, 250);
+        scheduleFrame(250);
         return;
       }
       const seconds = (now - previous) / 1000;
@@ -370,16 +406,18 @@
       const area = layout.patrol || layout.area;
       const shortEdge = Math.min(area.width, area.height);
       const base = SCALE * Math.min(1.25, Math.max(0.85, Math.sqrt(shortEdge / 900)));
+      const reduced = reduceMotion?.() || motionPreference?.matches;
       animation = world.advance(seconds, {
+        windowPickup: true,
         scale: Math.min(base * getSize(), shortEdge / 320),
         cursor,
         obstacles,
         save: getSave(),
         items: getItems?.(),
-        reducedMotion: reduceMotion?.() || motionPreference?.matches,
+        reducedMotion: reduced,
       });
       if (!animation) {
-        frameTimer = setTimeout(frame, FRAME_MS);
+        scheduleFrame(FRAME_MS);
         return;
       }
       const view = animation.route;
@@ -412,12 +450,11 @@
       const settled = pose.activity === 'sleep' && pose?.curl >= 0.999 && view.mode !== 'WINDOW' && !held;
       const cost = performance.now() - now;
       renderCost += 0.08 * (cost - renderCost);
-      const interval = settled
-        ? 80
-        : renderCost > 11 || motionPreference?.matches || reduceMotion?.()
-          ? FRAME_MS
-          : FRAME_MS / 2;
-      frameTimer = setTimeout(frame, Math.max(1, interval - cost));
+      if (layout.desktop3D && !settled && !reduced && globalThis.SlothyPlayable?.isReady?.()) scheduleFrame();
+      else {
+        const interval = settled ? 80 : renderCost > 11 || reduced ? FRAME_MS : FRAME_MS / 2;
+        scheduleFrame(Math.max(1, interval - cost));
+      }
     }
 
     function localPoint(event) {
@@ -449,7 +486,7 @@
         return;
       if (animation.intent.activity === 'sleep') {
         clearTimeout(frameTimer);
-        frameTimer = setTimeout(frame, 0);
+        scheduleFrame(0);
       }
       cursor = pointer;
       const hand = animation.rig.limbs.some(limb => {
@@ -460,6 +497,7 @@
           Math.hypot(pointer.x - p.x, pointer.y - p.y) < Math.max(14, 35 * animation.scale)
         );
       });
+      const visual = globalThis.SlothyPlayable?.grab(pointer);
       const torso = animation.toWorld(animation.rig.spine[2].position);
       held = {
         id: event.pointerId,
@@ -467,7 +505,8 @@
         pointer,
         dragging: false,
         hand,
-        offset: { x: torso.x - pointer.x, y: torso.y - pointer.y },
+        visual,
+        offset: visual ? undefined : { x: torso.x - pointer.x, y: torso.y - pointer.y },
       };
       canvas.setPointerCapture(event.pointerId);
       setCapture(true);
@@ -506,7 +545,7 @@
     window.addEventListener('resize', resizeCanvas);
 
     function destroy() {
-      clearTimeout(frameTimer);
+      cancelFrame();
       cancelHold();
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointermove', onMove);

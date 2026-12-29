@@ -13,6 +13,7 @@ const {
   canonicalManifest,
   compareVersions,
   REQUIRED_CONTENT,
+  MODEL_CONTENT,
 } = require('./content-update');
 const { openSave } = require('./save');
 
@@ -63,6 +64,22 @@ test('signed content stages, activates on demand, and keeps the previous trusted
   assert.equal(fs.existsSync(path.join(data.root, '1.0.1')), false);
   assert.deepEqual(fs.readdirSync(data.root).sort(), ['1.0.2', '1.0.3', 'pointer.json']);
   assert.throws(() => store.stage(data.bundle('1.0.2')), /newer/);
+});
+
+test('3D content includes the worker and mesh together and accepts older manifests without them', t => {
+  const data = fixture(t);
+  assert.ok(!Object.hasOwn(data.bundle().files, MODEL_CONTENT[0]));
+  for (const name of MODEL_CONTENT) {
+    const file = path.join(data.source, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, name);
+  }
+  const store = data.open();
+  const complete = data.bundle();
+  assert.ok(MODEL_CONTENT.every(name => Object.hasOwn(complete.files, name)));
+  assert.equal(store.stage(complete), '1.0.1');
+  fs.unlinkSync(path.join(data.source, 'slothy-render-worker.js'));
+  assert.throws(() => data.bundle(), /incomplete desktop 3D model/);
 });
 
 test('invalid signatures, hashes, versions, and paths fail before touching disk', t => {

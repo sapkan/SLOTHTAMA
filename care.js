@@ -178,6 +178,7 @@
     function paint(rig, options, canvas = closeup, zoom = 1) {
       if (performance.now() - lastDraw < 40) return;
       lastDraw = performance.now();
+      if (globalThis.SlothyPlayable?.closeup(canvas, zoom)) return;
       const c = canvas.getContext('2d');
       c.resetTransform();
       c.clearRect(0, 0, canvas.width, canvas.height);

@@ -101,7 +101,7 @@ body > canvas { display: block; z-index: 1; touch-action: none; }
   color: var(--ink); box-shadow: 0 6px 22px #113c3226;
   transform-origin: top left;
   transition: transform var(--fade) cubic-bezier(.21,1.32,.48,1), opacity var(--fade) ease-in-out, visibility var(--fade);
-  transform: translate(-7px,-9px) scale(.97); opacity: 0; visibility: hidden; pointer-events: none;
+  transform: translate(-7px,-9px); opacity: 0; visibility: hidden; pointer-events: none;
 }
 #pet-panel.open { opacity: 1; transform: none; visibility: visible; pointer-events: auto; }
 #pet-ui #pet-launcher { cursor: grab; }
@@ -200,3 +200,28 @@ body:not(.is-editing) #pet-ui :is(#undo,#redo),
   object-fit:contain;
 }
 .look-preview {display:block; width:100%; border-radius:15px; pointer-events:none;}
+
+.playtest-3d #pet-launcher {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 4px;
+}
+.playtest-3d #portrait {
+  border: 1px solid #e5e3cd;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 25%, #f4efd7, #a0b795);
+}
+#playtest-controls {
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+#playtest-feedback { display: block; }
+
+.desktop-dock #pet-ui .pet-tabs #more {
+  flex: 1 1 24%;
+}
+.desktop-dock #pet-ui .pet-tabs .extra {
+  flex-basis: 23%;
+}

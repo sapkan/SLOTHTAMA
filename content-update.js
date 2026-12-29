@@ -56,6 +56,21 @@ const OPTIONAL_CONTENT = Object.freeze({
   'app/assets/sloth': /^(?:clips\.json|[a-z0-9_-]{1,64}\.webm)$/,
 });
 
+// A content update may include the complete desktop renderer. Older signed
+// bundles without this group remain valid.
+const MODEL_CONTENT = Object.freeze([
+  'slothy-approved.js',
+  'slothy-clothes.js',
+  'slothy-fur.js',
+  'slothy-motion.js',
+  'slothy-placement.js',
+  'slothy-playable.js',
+  'slothy-render-worker.js',
+  'assets/slothy3d/approved/animal.bin',
+  'assets/slothy3d/approved/animal-lite.bin',
+  'assets/slothy3d/approved/groom.bin',
+]);
+const modelFiles = new Set(MODEL_CONTENT);
 const required = new Set(REQUIRED_CONTENT);
 const fields = ['contentVersion', 'minShellVersion', 'maxShellVersion', 'buildDate', 'files'];
 const versionPattern =
@@ -105,6 +120,7 @@ function allowed(name) {
   const dir = path.posix.dirname(name);
   return (
     required.has(name) ||
+    modelFiles.has(name) ||
     (Object.hasOwn(OPTIONAL_CONTENT, dir) &&
       OPTIONAL_CONTENT[dir].test(path.posix.basename(name)) &&
       name === dir + '/' + path.posix.basename(name))
@@ -137,6 +153,10 @@ function canonicalManifest(manifest) {
     )
   ) {
     throw new Error('The content manifest contains a disallowed file or invalid hash.');
+  }
+  const modelCount = names.filter(name => modelFiles.has(name)).length;
+  if (modelCount && modelCount !== MODEL_CONTENT.length) {
+    throw new Error('The content manifest has an incomplete desktop 3D model.');
   }
   return Buffer.from(
     JSON.stringify({
@@ -490,6 +510,7 @@ function createContentBundle({
   const hashes = {};
   const names = [...REQUIRED_CONTENT];
   ensureDirectory(source);
+  names.push(...MODEL_CONTENT.filter(name => fs.existsSync(fileAt(source, name))));
   for (const [dir, pattern] of Object.entries(OPTIONAL_CONTENT)) {
     const folder = fileAt(source, dir);
     if (!fs.existsSync(folder)) continue;
@@ -521,5 +542,6 @@ module.exports = {
   parseVersion,
   compareVersions,
   REQUIRED_CONTENT,
+  MODEL_CONTENT,
   CONTENT_ENVELOPE_BYTES,
 };

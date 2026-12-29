@@ -155,22 +155,28 @@
     const codeBox = element('details', 'bt-code');
     const codeForm = element('form', 'bt-code-form');
     const code = element('input', 'bt-code-input');
+    const codeLabel = element('label', 'bt-code-label', 'Coin code');
+    code.id = 'boutique-coin-code';
+    codeLabel.htmlFor = code.id;
     code.type = 'text';
     code.required = true;
     code.maxLength = 64;
     code.autocomplete = 'off';
     code.spellcheck = false;
-    code.setAttribute('aria-label', 'Boutique code');
+    code.setAttribute('aria-describedby', 'boutique-code-status');
+    code.setAttribute('autocapitalize', 'none');
     const redeem = element('button', 'bt-fast', 'Redeem');
     redeem.type = 'submit';
     const codeStatus = element('p', 'bt-code-status');
+    codeStatus.id = 'boutique-code-status';
     codeStatus.setAttribute('role', 'status');
-    codeForm.append(code, redeem);
-    codeBox.append(element('summary', '', 'Enter code'), codeForm, codeStatus);
+    codeForm.append(codeLabel, code, redeem);
+    codeBox.append(element('summary', '', 'Redeem coin code'), codeForm, codeStatus);
     codeForm.addEventListener('submit', async event => {
       event.preventDefault();
-      if (pending || redeem.disabled) return;
-      redeem.disabled = true;
+      if (pending || !save) return;
+      pending = true;
+      render();
       codeStatus.textContent = '';
       try {
         const result = await dispatch({ type: 'redeem-code', code: code.value });
@@ -180,10 +186,11 @@
       } catch {
         codeStatus.textContent = 'Could not redeem. Try again.';
       } finally {
-        redeem.disabled = false;
+        pending = false;
+        render();
       }
     });
-    root.append(dressing, header, shortcuts, codeBox, fabric, status, grid);
+    root.append(header, codeBox, dressing, shortcuts, fabric, status, grid);
 
     const cards = items
       .filter(item => item.slot)
@@ -224,7 +231,7 @@
       if (!save) return;
       fur.value = save.fur || furs[0];
       room.value = save.room || rooms[0];
-      random.disabled = fur.disabled = room.disabled = pending;
+      random.disabled = fur.disabled = room.disabled = redeem.disabled = pending;
       submit.disabled = pending || !!selected;
       submit.title = selected ? 'Equip the previewed item before saving' : 'Save the current outfit';
       showLooks();

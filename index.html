@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; media-src 'self'; img-src 'self' data:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; media-src 'self'; connect-src 'self'; img-src 'self' data:">
   <title>Slothy!</title>
   <link rel="stylesheet" href="pet.css">
   <link rel="stylesheet" href="hud.css">
@@ -93,9 +93,25 @@
       <section id="settings-panel" role="tabpanel" aria-labelledby="settings-tab" hidden>
         <p id="platform-notice" hidden></p>
         <div class="release-settings" id="preview-settings" hidden>
-          <button type="button" id="open-3d">Open 3D preview</button>
-          <p>Close the preview to return to your 2D sloth.</p>
+          <button type="button" id="open-3d">Open 3D studio</button>
+          <p>Orbit the model and inspect its coat. Close the studio to return to your desktop pet.</p>
         </div>
+        <fieldset id="playtest-controls" hidden>
+          <legend>Preview test controls</legend>
+          <button type="button" data-minutes="15">+15 min</button>
+          <button type="button" data-minutes="60">+1 hour</button>
+          <button type="button" data-minutes="720">+12 hours</button>
+          <button type="button" data-action="feed">Feed</button>
+          <button type="button" data-action="pet">Pet</button>
+          <button type="button" data-action="nap">Nap</button>
+          <button type="button" data-action="groom">Groom</button>
+          <button type="button" data-signal="wake">Wake</button>
+          <button type="button" data-crawl="left">Crawl left</button>
+          <button type="button" data-crawl="right">Crawl right</button>
+          <label>Behavior <select id="playtest-state"></select></label>
+          <button type="button" data-signal="playtest-state">Trigger behavior</button>
+          <output id="playtest-feedback" role="status"></output>
+        </fieldset>
         <div class="size-settings">
           <label for="pet-size">Sloth size <output id="size-value" for="pet-size">100%</output></label>
           <button type="button" id="reset-size" aria-label="Reset sloth size">Reset</button>

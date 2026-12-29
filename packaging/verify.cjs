@@ -1,6 +1,7 @@
 // Copyright (c) 2026 sapkan. All rights reserved.
 const fs = require('node:fs');
 const path = require('node:path');
+const { MODEL_CONTENT } = require('../content-update');
 
 function writeNotices(resources) {
   const project = path.resolve(__dirname, '..');
@@ -70,6 +71,7 @@ module.exports = async ({ appOutDir, electronPlatformName, packager }) => {
     'LICENSE',
     'THIRD_PARTY_LICENSES.md',
     'vendor/qrcode.js',
+    ...MODEL_CONTENT,
     'node_modules/electron-updater/package.json',
   ];
   for (const name of required) {
