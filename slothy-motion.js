@@ -162,6 +162,7 @@ export function gamePose(rig, options, planted, faceTurn) {
       sleepBlend * 2.6,
       jaw,
     ],
+    fineryTime: reduced ? 0 : options.time,
     equipped: options.equipped,
     dye: options.dye,
     coatTint: tints[options.fur] ?? [1, 1, 1],

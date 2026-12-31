@@ -21,6 +21,8 @@ CM = .01
 
 def material(name, roughness, color=None, nap=0, grain=0, specular=.28):
     mat = bpy.data.materials.new(name)
+    if bpy.app.version < (5, 0, 0):
+        mat.use_nodes = True
     tree = mat.node_tree
     bsdf = tree.nodes.get('Principled BSDF')
     bsdf.inputs['Roughness'].default_value = roughness

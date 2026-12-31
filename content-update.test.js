@@ -82,6 +82,20 @@ test('3D content includes the worker and mesh together and accepts older manifes
   assert.throws(() => data.bundle(), /incomplete desktop 3D model/);
 });
 
+test('wardrobe content travels with its textile atlas and 3D model', t => {
+  const data = fixture(t);
+  for (const name of [...MODEL_CONTENT, 'fashion.js']) {
+    const file = path.join(data.source, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, name);
+  }
+  assert.throws(() => data.bundle(), /Incomplete wardrobe/);
+  const sheet = 'assets/slothy3d/approved/textiles.webp';
+  fs.writeFileSync(path.join(data.source, sheet), 'painted fabrics');
+  const { files } = data.bundle();
+  assert.ok(files['fashion.js'] && files[sheet]);
+});
+
 test('invalid signatures, hashes, versions, and paths fail before touching disk', t => {
   const data = fixture(t);
   const store = data.open();

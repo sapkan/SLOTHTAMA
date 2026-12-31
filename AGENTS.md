@@ -33,4 +33,6 @@ trigger the website deployment. Keep credentials in environment or CI secrets.
 
 ## Slothy 3D
 
+Cuteness takes priority over anatomical realism. Get the owner's approval of any new look before building anything on it.
+
 Before any sloth, clothing or animation work, read docs/SLOTH_SPEC.md and docs/PROGRESS.md. Sub-agents too. Nothing visual is done until you've looked at screenshots of it.

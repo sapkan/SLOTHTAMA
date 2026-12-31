@@ -162,7 +162,34 @@ test('boutique previews freely, keeps furniture separate and equips purchased it
   assert.equal(root.findLabel('Preview Oak branch'), undefined);
   const buy = root.findLabel('Buy Knit scarf for 180 coins');
   assert.equal(buy.disabled, true);
-  root.findLabel('Preview Golden crown').fire('click');
+  boutique.set3D(true);
+  const crown = root.findLabel('Preview Golden crown');
+  for (const item of items.filter(i => i.slot)) {
+    const preview = root.findLabel('Preview ' + item.name);
+    const [rarity, type] = preview.children;
+    assert.equal(rarity.textContent, item.rarity);
+    assert.equal(type.className, 'bt-type');
+    assert.match(
+      type.textContent,
+      /^\((Hat|Glasses|Neckwear|Top|Dress|Bottoms|Outerwear|Shoes|Accessory|Aura|Fur Color|Background)\)$/
+    );
+    if (item.slot === 'hat') assert.equal(type.textContent, '(Hat)');
+    if (item.id === 'aurora') assert.equal(type.textContent, '(Aura)');
+    if (item.id === 'raincoat') assert.equal(type.textContent, '(Outerwear)');
+  }
+  const crownCard = root.children
+    .find(node => node.className === 'bt-grid')
+    .children.find(card => card.children.includes(crown));
+  const gap = crownCard.children.find(node => node.className === 'bt-shortfall');
+  assert.equal(gap.textContent, (4500 - save.stats.coins).toLocaleString() + ' more coins');
+  boutique.update({ ...save, stats: { coins: 4499 } });
+  assert.equal(gap.textContent, '1 more coin');
+  boutique.update({ ...save, stats: { coins: 4500 } });
+  assert.equal(gap.hidden, true);
+  boutique.update({ ...save, inventory: { crown: 1 } });
+  assert.equal(gap.hidden, true);
+  boutique.update(save);
+  crown.fire('click');
   boutique.clear();
   assert.deepEqual(previews, ['crown', null]);
   assert.deepEqual(actions, []);

@@ -437,8 +437,9 @@
     const rear = { x: pelvis.position.x - padding, y: pelvis.position.y + frontal * 7 };
     const front = { x: chest.position.x + padding, y: chest.position.y + frontal * 7 };
     const thickness = 1 + expansion + (curl || 0) * 0.08;
-    segment(ctx, coats.torso, rear, front, options, false, thickness);
-    if (!light)
+    const covered = options.equipped?.outfit === 'raincoat';
+    if (!covered) segment(ctx, coats.torso, rear, front, options, false, thickness);
+    if (!light && !covered)
       guardHairs(
         ctx,
         rear,
@@ -523,8 +524,14 @@
     }
     const tension = (limb.load ?? 0.5) - 0.5;
     const flex = 1 + tension * (limb.fore ? 0.11 : 0.05);
-    segment(ctx, limb.fore ? coats.upper : coats.thigh, root, elbow, options, limb.far, flex);
-    segment(ctx, coats.lower, elbow, wrist, options, limb.far, limb.fore ? 1 + tension * 0.045 : 1.05);
+    const covered = limb.fore
+      ? options.equipped?.outfit === 'raincoat'
+      : options.equipped?.pants === 'garden-cargos';
+    if (!covered) {
+      segment(ctx, limb.fore ? coats.upper : coats.thigh, root, elbow, options, limb.far, flex);
+      segment(ctx, coats.lower, elbow, wrist, options, limb.far, limb.fore ? 1 + tension * 0.045 : 1.05);
+    }
+    if (!limb.fore && options.equipped?.shoes === 'puddle-boots') return;
     // A short projected forearm still has a rounded palm at the claw roots.
     const angle = Math.atan2(wrist.y - elbow.y, wrist.x - elbow.x);
     const palm = ctx.createLinearGradient(wrist.x, wrist.y - 9, wrist.x, wrist.y + 9);

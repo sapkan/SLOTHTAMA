@@ -28,6 +28,9 @@ async function run() {
   const golden = readBundle(fixture).state;
   openSave(file, { items }).importState(golden);
   const args = ['--user-data-dir=' + profile, '--remote-debugging-port=0', '--disable-gpu'];
+  if (process.env.SLOTH_QA_SOFTWARE === '1') {
+    args.splice(args.indexOf('--disable-gpu'), 1, '--use-gl=angle', '--use-angle=gl', '--ignore-gpu-blocklist', '--disable-gpu-compositing');
+  }
   if (process.platform === 'linux') args.push('--no-sandbox', '--ozone-platform=x11');
   const linux = process.platform === 'linux';
   const child = spawn(executable, args, {
@@ -69,6 +72,11 @@ async function run() {
     assert.deepEqual(state.save.equipped, golden.equipped);
     assert.deepEqual(state.save.inventory, golden.inventory);
     assert.equal(state.status.readOnly, false);
+    assert.equal(await page.locator('#playtest-controls, .bt-code, #open-3d').count(), 0);
+    if (process.env.SLOTH_QA_SOFTWARE === '1') {
+      await page.waitForFunction(() => window.SlothyPlayable?.isReady(), null, { timeout: 60000 });
+      console.log('3D renderer ready');
+    }
     assert.equal(state.release.version, require('../../package.json').version);
     const launcher = page.locator('#pet-launcher');
     const box = await launcher.boundingBox();

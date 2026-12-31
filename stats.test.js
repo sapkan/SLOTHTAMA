@@ -256,9 +256,9 @@ test('the free Harbor tee is collected once and all new clothes can swap, dye an
     if (itemId !== 'harbor') save.stats.coins = item.price;
     save = act({ type: 'buy', itemId });
     assert.equal(save.stats.coins, 0);
-    if (itemId === 'harbor') assert.throws(() => act({ type: 'buy', itemId }), /already/);
+    assert.throws(() => act({ type: 'buy', itemId }), /already/);
     save = act({ type: 'equip', itemId });
-    if (itemId === 'harbor') assert.throws(() => act({ type: 'buy', itemId }), /already/);
+    assert.throws(() => act({ type: 'buy', itemId }), /already/);
     save = act({ type: 'dye', color: 'Ocean' });
     const restored = normalizeSave(JSON.parse(JSON.stringify(save)), 100, catalog);
     assert.deepEqual(restored, save);

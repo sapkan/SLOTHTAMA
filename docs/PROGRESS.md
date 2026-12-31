@@ -193,3 +193,49 @@ This supersedes the earlier 2D candidate decision.
   startup. Previously the test forced the original style.
 - Pending for 1.0: 3D turn and rig review, clothing through all poses, two
   monitors, and native Windows and macOS testing. No deployment.
+
+## Boutique fitting • design/classic-fashion-review
+
+- Approved direction and research are in [FASHION.md](FASHION.md). The owner requested 3D after the Classic concept pass. Front paws always stay free. Footwear is rear-only.
+- Built a try-on sample per collection with six independently replaceable pieces, using painted textiles on the existing WebGL model. The collection filter also groups the existing Rare, Epic and Mythic catalog items. The 28 legacy items retain their original artwork and IDs.
+- Found and corrected coverage over the muzzle, an open sleeve when trying a jacket alone, and a raised paw obscured by the cheek. Checked rendered samples in Electron and tried a mixed outfit in the Boutique. The strongest hand poses can still partially cover the lower cheek.
+- Next, review the eight fits before adding more looks. Persistence of independent outerwear needs a slot decision. Fitting samples never enter the inventory or saves. Remaining checks include continuous pose transitions, exhaustive combinations, and native Windows and macOS. No deployment.
+
+The [fit check](fashion/fit-check.png) shows the actual 3D renderer with sampled rig states. Each row follows the collection order in FASHION.md. Columns show sleep from each side, a high-five and a high-five wearing the existing Golden crown with Briar Hour outerwear. The sheet uses a common display size and a neutral background to compare coverage. It does not certify every frame.
+
+### 3D fit follow-up
+
+- Reproduced the Silk bow tie coloring the flank and rear leg on the VM with the Harbor tee, Plum pants and Golden crown. The approved model was cutting neckwear across the entire body. All four neck pieces now attach at the jaw without changing the skin or fur masks. The cup and lantern now face up and follow the visible wrist.
+- Moved the waistband toward the hips, extended the tops and curved the hem over the forward thigh. Added a separate folded cuff at each rear ankle, reduced fabric bulk and shared one cut calculation across skin, groom and garments. Front paws stay free.
+- Verified both profiles in Electron, sampled steps, a raised paw and a turn, and compared awake and sleep renders of all eight collection fits. Reopened the full Linux preview with the original equipped pieces. All 176 tests, lint and the isolated desktop smoke test passed.
+- A high hand can momentarily cover the bow and lower muzzle. Continuous transitions, every mixed combination and native Mac and Windows checks remain open. No deployment or save migration.
+
+### Rounded haunches and rear stance
+
+- The trailing ankle extended beyond the pelvis in the original mesh. The front-to-back difference between the rear ankles was 14.8 cm. Rebuilt the seat and folded thighs in Blender, reduced that difference to 8.9 cm and combed the guard hairs around the rump. Preserved the original study. The matching full mesh, lightweight mesh and 66,000 hair guides are in the app.
+- The first narrow stance displaced an existing grip during a turn. Allowed for the projected width of the pelvis, shortened the trailing track and directed knee flexion inward. Verified the projected grip again. The garment patterns and saves did not change.
+- Inspected both profiles and rear views undressed, in the Harbor tee with Plum pants and in Last Bus. Sampled the gait, pivot and suspended poses in Electron. Inspected the running Linux overlay with the saved outfit. The isolated desktop smoke test, lint and all 178 tests passed, including both mesh checks.
+- Built with the available Blender 4.3.2. Native Windows, macOS, Blender 5.3, hardware graphics and exhaustive outfit transitions remain unverified. Awaiting feedback on the new proportions. No deployment.
+
+### Original proportions, garment grain and pickup
+
+- Restored the user's preferred pre-study 3D mesh, lightweight mesh, groom and associated joint landmarks. Both meshes and the groom match the original binaries byte for byte. The alternate rear stance remains a separate Blender study.
+- The lightweight mesh interpolated print colors over large triangles. Painted pockets and trim also stretched from a side view across the seat. The renderer now samples patterns per pixel on the undeformed garment, blends fabric over curved areas and keeps closures on the appropriate panel. Checked ten outfits from both sides, behind, at an angle and suspended. Corrected an extra pocket reflection on the denim seat after inspection.
+- The old pickup path requested zero new 3D frames while held. It now starts from the last displayed pose, eases into four independently damped limb swings and blends into the release. Reduced motion uses a still hanging pose. Reviewed a nine-frame pickup sheet and a native mouse drag on an isolated Linux desktop.
+- All 178 unit tests and lint passed. Linux Electron smoke passed. Synthetic mouse injection lost capture when X11 delivered an extra move with no buttons pressed. Verified holding with native X11 input instead. Windows, macOS, hardware rendering and exhaustive pose and wardrobe combinations remain untested. No deployment or changes to the save format.
+
+### Aurora and two headwear samples • design/aurora-tier-review
+
+- Reproduced the original colored tube intersecting the flank and crossing the face in 3D. Replaced it with a cached curtain of green, teal and violet rays drawn behind the pet. The effect follows the pet frame and feathers at the work-area boundary. Its clearing rectangle is separate from the input mask. The X11 overlay polls for cursor changes while passing through clicks over the light.
+- Reworked only the Stargazer hat (Epic, witch), Golden crown (Mythic, crown) and Aurora (Mythic, aurora). The two hats use the head transform, with a moving pendant and a travelling fan of gold sparks respectively. The Boutique plays three WebP strips exported from the desktop renderer and shows the remaining coin gap. Live try-on uses the actual pet. The catalog is unchanged.
+- Verified the three cards in Electron, including reduced motion, unchanged inventory, saved looks and coins after try-on. In a separate Linux X11 profile a native click on Aurora reached a window underneath and a drag on the body moved the pet. Inspected desktop, lifted, both profiles, edge and combined headwear samples. The 72 edge/corner cases had zero alpha on the outermost pixels. The compact texture alone averaged about 1.2–1.5 ms per generated frame on this VM, capped at 20 updates/s.
+- Ran 178 tests, lint, the desktop smoke test and tools/qa/finery.cjs. Run the latter with Electron and --write-cards to regenerate these three shelf previews. The Linux smoke test logs GPU mailbox messages around its deliberate renderer crash and recovered the saved pet. Native macOS, Windows, hardware battery draw, and exhaustive combinations remain unverified.
+- Waiting for visual approval before the catalog-wide type assignment, exclusivity rules, remaining designs and tier sheets. No deployment.
+
+### Boutique type badges and softer finery
+
+- Added a parenthesized type badge below rarity on all 47 cards. The accessible description includes both labels. Display types leave purchases, prices, saves and the original equipment slots alone. The slicker, vest, cape, cloak and mantle display as Outerwear even though the legacy slot is outfit.
+- The old high-opacity aurora and dense rays drew attention away from the face. Smaller, slower veils and fewer gold motes now fade into the background. Angled hat bands and updated fabric and metal lighting make the rounded shape visible. A small clothing depth pass casts shadows onto the groom. The first pass darkened a distant paw, so shadow strength now drops off with distance.
+- Regenerated all three Boutique loops. Inspected the three models from several views, 41 catalog wearables, 48 mix-and-match collection pieces and eight complete looks. The individual item sheets use one pose. Exhaustive pose and outfit combinations, native Windows and macOS and battery impact remain untested.
+- The isolated Linux Electron checks found all 47 type badges within the cards in both modes. Previewing the three samples kept inventory, equipment, coins and looks unchanged. Saw an X11 click reach the window under the glow and verified dragging the body. All 72 boundary tests, 178 unit tests, lint and the desktop smoke test passed, including recovery from the intentional renderer crash.
+- Awaiting review before changing equip rules, category filters or other tier designs. No deployment.

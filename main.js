@@ -42,7 +42,7 @@ const playtest3D =
 let playtestOffset = 0;
 let desktop3D = !process.argv.includes('--slothy-2d');
 let restorePortrait = false;
-let hidden = process.argv.includes('--slothy-3d');
+let hidden = !app.isPackaged && process.argv.includes('--slothy-3d');
 let preview;
 let tray;
 let quitting = false;
@@ -62,7 +62,7 @@ try {
 let saveTimer;
 let stopWatcher;
 let windows = [];
-let developerTools = process.argv.includes('--sloth-developer');
+let developerTools = !app.isPackaged && process.argv.includes('--sloth-developer');
 const debugState = { fake: false, fullscreen: false, surfaces: false };
 const fakeByDisplay = new Map();
 
@@ -84,13 +84,19 @@ function setInteractive(overlay, interactive) {
   overlay.win.setIgnoreMouseEvents(!interactive, { forward: true });
 }
 
-function setShape(overlay, rectangles) {
+function setShape(overlay, rectangles, passThrough = false) {
   if (!isLinux) return;
   const shape = rectangles.length ? rectangles : EMPTY_SHAPE;
   const key = JSON.stringify(shape);
-  if (key === overlay.shapeKey) return;
-  overlay.win.setShape(shape);
-  overlay.shapeKey = key;
+  const changed = key !== overlay.shapeKey;
+  if (changed) {
+    overlay.win.setShape(shape);
+    overlay.shapeKey = key;
+  }
+  if ((changed && passThrough) || passThrough !== !!overlay.ignoringLight) {
+    overlay.win.setIgnoreMouseEvents(passThrough);
+    overlay.ignoringLight = passThrough;
+  }
 }
 
 function clearInput(overlay) {
@@ -237,13 +243,14 @@ function showPet() {
   }
 }
 
-function hidePet(keepPortrait = false) {
+function hidePet(keepPortrait = true) {
   dismissPreview();
   flushSave();
   hidden = true;
   restorePortrait = keepPortrait;
   for (const overlay of overlays.values()) {
     overlay.pendingTab = null;
+    clearInput(overlay);
     sendLayout(overlay);
     if (!keepPortrait || overlay.display.id !== activeDisplay) overlay.win.hide();
   }
@@ -293,7 +300,7 @@ function openPreview() {
     },
   });
   const restorePet = !hidden;
-  hidePet();
+  hidePet(false);
   preview = win;
   win.once('closed', () => {
     if (preview !== win) return;
@@ -547,6 +554,8 @@ function releaseStatus() {
     ...updateState,
     ...contentSession?.status(),
     statusMessage: updateState.message || '',
+    shellVersion,
+    build: require('./package.json').slothyBuild,
     version: content.version,
     channel: releaseConfiguration.channel || 'stable',
     configured: Boolean(releaseConfiguration.feedUrl && releaseConfiguration.publicKey),
@@ -619,7 +628,7 @@ function registerIpc() {
     });
   }
   ipcMain.on('pet:open-3d', event => {
-    if (activeOverlay(event)) openPreview();
+    if (!app.isPackaged && activeOverlay(event)) openPreview();
   });
   ipcMain.on('pet:hide', event => {
     if (activeOverlay(event)) hidePet(true);
@@ -660,7 +669,7 @@ function registerIpc() {
     return { error: 'Choose an update action.' };
   });
   ipcMain.on('pet:developer-tools', event => {
-    if (!activeOverlay(event)) return;
+    if (app.isPackaged || !activeOverlay(event)) return;
     developerTools = !developerTools;
     if (!developerTools) {
       Object.assign(debugState, { fake: false, fullscreen: false, surfaces: false });
@@ -670,7 +679,7 @@ function registerIpc() {
     updateTrayMenu();
   });
   ipcMain.on('pet:toggle-debug', event => {
-    if (activeOverlay(event)) toggleDebug('surfaces', !debugState.surfaces);
+    if (!app.isPackaged && activeOverlay(event)) toggleDebug('surfaces', !debugState.surfaces);
   });
   ipcMain.on('obstacles:panel', (event, rect) => {
     const overlay = ownedOverlay(event);
@@ -690,10 +699,10 @@ function registerIpc() {
     const overlay = inputOverlay(event);
     if (overlay && typeof interactive === 'boolean') setInteractive(overlay, interactive);
   });
-  ipcMain.on('pet:shape', (event, rectangles) => {
+  ipcMain.on('pet:shape', (event, rectangles, passThrough) => {
     const overlay = inputOverlay(event);
     if (isLinux && overlay && Array.isArray(rectangles)) {
-      setShape(overlay, clipRegions(rectangles, overlay.win.getContentBounds()));
+      setShape(overlay, clipRegions(rectangles, overlay.win.getContentBounds()), passThrough === true);
     }
   });
   ipcMain.on('pet:flush', event => {
@@ -821,7 +830,7 @@ function updateTrayMenu() {
     Menu.buildFromTemplate([
       { label: 'Show sloth', click: showDefaultPet },
       { label: desktop3D ? 'Show 2D pet' : 'Show 3D pet', click: () => switchDesktopArt(!desktop3D) },
-      { label: '3D studio', click: openPreview },
+      ...(app.isPackaged ? [] : [{ label: '3D studio', click: openPreview }]),
       { label: 'Stats', click: () => openTab('stats') },
       { label: 'Shop', click: () => openTab('shop') },
       {
@@ -892,7 +901,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', (_event, args) => {
     if (!tray || quitting) return;
     if (args.includes('--slothy-2d')) switchDesktopArt(false);
-    else if (args.includes('--slothy-3d')) openPreview();
+    else if (args.includes('--slothy-3d')) switchDesktopArt(true);
     else showDefaultPet();
   });
   app.on('activate', showDefaultPet);
@@ -1019,7 +1028,7 @@ if (!app.requestSingleInstanceLock()) {
         const seconds = Math.min(15, (now - lastPresence) / 1000);
         lastPresence = now;
         const overlay = overlays.get(activeDisplay);
-        if ((hidden && !restorePortrait) || !overlay?.ready || overlay.win.isDestroyed()) return;
+        if (hidden || !overlay?.ready || overlay.win.isDestroyed()) return;
         const absent = powerMonitor.getSystemIdleTime() >= 300;
         if (absent !== idle || overlay !== lastOverlay) overlay.win.webContents.send('pet:idle', absent);
         lastOverlay = overlay;
@@ -1037,7 +1046,7 @@ if (!app.requestSingleInstanceLock()) {
       app.once('will-quit', () => clearInterval(presenceTimer));
       const cursorTimer = setInterval(() => {
         const overlay = overlays.get(activeDisplay);
-        if (!overlay?.ready || hidden || overlay.win.isDestroyed()) return;
+        if (!overlay?.ready || (hidden && !restorePortrait) || overlay.win.isDestroyed()) return;
         const p = screen.getCursorScreenPoint();
         const bounds = overlay.win.getContentBounds();
         const x = p.x - bounds.x,

@@ -1,16 +1,25 @@
 // Copyright (c) 2026 sapkan. All rights reserved.
 import { coatRenderer } from './slothy-fur.js';
 import { gamePose } from './slothy-motion.js';
-import { approvedFlex, approvedGripInset, approvedPaws, approvedView } from './slothy-approved.js';
+import {
+  APPROVED_ZOOM,
+  createCarryPose,
+  approvedFlex,
+  approvedGripInset,
+  approvedPaws,
+  approvedView,
+} from './slothy-approved.js';
 import { PAINT_WIDTH, PAINT_HEIGHT, pointInFrame } from './slothy-placement.js';
 
 const image = document.createElement('canvas');
 const closeups = new WeakMap();
 let bitmap;
-let worker, workerReady, pending;
+let worker, workerReady, pending, latest;
 let software = false;
 let epoch = 0;
 let holding = false;
+let painted, carry, releasePose;
+let lightTime;
 let revision = 0;
 let draw;
 let nextFrame = 0;
@@ -25,7 +34,132 @@ let releasedAt;
 let renderedSupport;
 let gripInset, lastPaint;
 
-function readyFrame(bounds, nextBitmap) {
+// The transparent texture travels in the same rotated desktop frame as the
+// rendered mesh. It never enters the worker's silhouette / pickup bounds.
+let feather, hitMask;
+export function paintLights(context, pose, time, area) {
+  const m = context.getTransform();
+  const sky = globalThis.SlothAccessories.sky(time, !!area && Math.hypot(m.a, m.b) < 0.65);
+  const profile = Math.abs(Math.sin((pose.yaw * Math.PI) / 180));
+  const w = 183 + 149 * profile,
+    h = 171;
+  const x = -w / 2,
+    y = -h / 2 - 8;
+  if (!area) {
+    context.drawImage(sky, x, y, w, h);
+    return;
+  }
+  // Convert the clip edges to texture space, so that the light dissolves
+  // before touching a work-area edge even on a wall or an inverted perch.
+  const ax = m.a / area.rx,
+    bx = m.c / area.rx,
+    ay = m.b / area.ry,
+    by = m.d / area.ry;
+  const cx = m.e / area.rx - 8 * bx,
+    cy = m.f / area.ry - 8 * by;
+  const dx = (Math.abs(ax) * w + Math.abs(bx) * h) / 2,
+    dy = (Math.abs(ay) * w + Math.abs(by) * h) / 2;
+  const left = area.x,
+    right = left + area.width,
+    top = area.y,
+    bottom = top + area.height;
+  const rect = {
+    x: Math.floor(cx - dx) - 1,
+    y: Math.floor(cy - dy) - 1,
+    width: Math.ceil(dx * 2) + 3,
+    height: Math.ceil(dy * 2) + 3,
+  };
+  let masked;
+  function fade(distance, ux, uy) {
+    const reach = (Math.abs(ux) * w) / 2 + (Math.abs(uy) * h) / 2;
+    const width = Math.max(5, Math.hypot(ux, uy) * 26);
+    if (distance > reach + width) return;
+    if (!masked) {
+      feather ??= document.createElement('canvas');
+      if (feather.width !== sky.width || feather.height !== sky.height) {
+        feather.width = sky.width;
+        feather.height = sky.height;
+      }
+      masked = feather.getContext('2d');
+      masked.globalCompositeOperation = 'copy';
+      masked.drawImage(sky, 0, 0);
+      masked.globalCompositeOperation = 'destination-in';
+    }
+    const nx = (ux * w) / sky.width,
+      ny = (uy * h) / sky.height;
+    const k = nx * nx + ny * ny;
+    const startX = sky.width / 2 - (nx * (distance - 2)) / k,
+      startY = sky.height / 2 - (ny * (distance - 2)) / k;
+    const grad = masked.createLinearGradient(
+      startX,
+      startY,
+      startX + (nx * width) / k,
+      startY + (ny * width) / k
+    );
+    grad.addColorStop(0, 'transparent');
+    grad.addColorStop(1, 'black');
+    masked.fillStyle = grad;
+    masked.fillRect(0, 0, sky.width, sky.height);
+  }
+  fade(cx - left, ax, bx);
+  fade(right - cx, -ax, -bx);
+  fade(cy - top, ay, by);
+  fade(bottom - cy, -ay, -by);
+  context.drawImage(masked ? feather : sky, x, y, w, h);
+  return rect;
+}
+
+// Both lights stay inside the headpiece's silhouette bounds. The jewel and
+// tip move with the rig, so light travels with the same camera and head yaw.
+export function paintFinery(context, pose, bounds) {
+  const { game, yaw } = pose;
+  const hat = game.equipped?.hat;
+  if (hat !== 'witch' && hat !== 'crown') return;
+  const royal = hat === 'crown',
+    t = game.fineryTime ?? 0;
+  const side = game.crawlPose[0],
+    angle = (yaw * Math.PI) / 180;
+  const x = (-8.8 + 17.6 * side) * Math.cos(angle) - 20.8 * Math.sin(angle);
+  const cx = x * APPROVED_ZOOM;
+  const y =
+    -APPROVED_ZOOM *
+    (0.3 +
+      (game.expression?.[2] ?? 0) * 0.4 +
+      (game.expression?.[0] ?? 0) * 0.36 +
+      game.crawlPose[3] * 1.25 -
+      game.crawlPose[2] * 0.48);
+  const pulse = 0.5 + 0.5 * Math.sin(t * 1.9);
+  function glow(x, z, radius, color) {
+    if (bounds) {
+      const [l, t, r, b] = bounds;
+      radius = Math.min(
+        radius,
+        x - (l - 0.5) * PAINT_WIDTH,
+        (r - 0.5) * PAINT_WIDTH - x,
+        z - (t - 0.5) * PAINT_HEIGHT,
+        (b - 0.5) * PAINT_HEIGHT - z
+      );
+      if (radius < 1) return;
+    }
+    const fill = context.createRadialGradient(x, z, 0, x, z, radius);
+    fill.addColorStop(0, color);
+    fill.addColorStop(1, color.slice(0, 7) + '00');
+    context.fillStyle = fill;
+    context.fillRect(x - radius, z - radius, radius * 2, radius * 2);
+  }
+  if (royal) {
+    glow(cx, y - 55, 31 + 4 * pulse, '#ffc87b44');
+    for (const sign of [-1, 1]) glow(cx + sign * 24, y - 45, 20, '#ffc47b30');
+  } else {
+    const turn = angle - 2.75762 * side - 0.16 * (game.expression?.[1] ?? 0) - 0.1 * (game.gesture?.[2] ?? 0);
+    const across = 0.190809 * Math.cos(turn) - 0.981627 * Math.sin(turn);
+    const along = 0.981627 * Math.cos(turn) + 0.190809 * Math.sin(turn);
+    glow(cx + across * 44 - along * 3.6, y - 54, 12 + 4 * pulse, '#ffda7155');
+  }
+}
+
+function readyFrame(bounds, nextBitmap, pose) {
+  painted = pose;
   if (nextBitmap) {
     bitmap?.close();
     bitmap = nextBitmap;
@@ -38,7 +172,12 @@ function readyFrame(bounds, nextBitmap) {
   }
 }
 
+function submit(view) {
+  pending = view;
+  worker.postMessage({ view, epoch });
+}
 function discardPending() {
+  latest = undefined;
   epoch++;
 }
 
@@ -67,6 +206,7 @@ function startWorker() {
     if (worker !== renderer) return;
     worker = undefined;
     workerReady = pending = false;
+    latest = undefined;
     if (reason) window.petHost.rendererError('3D worker: ' + reason);
     startFallback();
   }
@@ -82,13 +222,13 @@ function startWorker() {
       software = data.software;
       document.documentElement.dataset.slothyBackend = software ? 'worker-software' : 'worker';
     } else {
+      const pose = pending;
       pending = false;
-      if (data.epoch !== epoch || !enabled || holding) {
+      if (data.epoch !== epoch || !enabled) {
         data.bitmap?.close();
         return;
       }
       if (data.pixels) {
-        nextFrame = performance.now() + Math.min(32, Math.max(4, data.renderMs * 0.26));
         if (image.width !== data.width || image.height !== data.height) {
           image.width = data.width;
           image.height = data.height;
@@ -97,7 +237,9 @@ function startWorker() {
           .getContext('2d', { willReadFrequently: true })
           .putImageData(new ImageData(new Uint8ClampedArray(data.pixels), data.width, data.height), 0, 0);
       }
-      readyFrame(data.visible, data.bitmap);
+      readyFrame(data.visible, data.bitmap, pose);
+      if (latest && !document.hidden) submit(latest);
+      latest = undefined;
     }
   };
 }
@@ -108,6 +250,7 @@ window.SlothyPlayable = {
     if (!active) {
       discardPending();
       holding = false;
+      carry = releasePose = undefined;
       displayed = heldCenter = releasedAt = gripInset = lastPaint = undefined;
       return;
     }
@@ -123,28 +266,59 @@ window.SlothyPlayable = {
   isReady() {
     return enabled && ready && !failed;
   },
-  closeup(canvas, zoom) {
+  closeup(canvas, zoom, fitting = false) {
     if (!enabled || failed || !ready) return false;
     const previous = closeups.get(canvas);
     if (
       previous?.revision === revision &&
+      previous.fitting === fitting &&
       previous.zoom === zoom &&
       previous.w === canvas.width &&
       previous.h === canvas.height
     )
       return true;
-    closeups.set(canvas, { revision, zoom, w: canvas.width, h: canvas.height });
+    closeups.set(canvas, { revision, zoom, fitting, w: canvas.width, h: canvas.height });
     const context = canvas.getContext('2d');
     context.resetTransform();
     context.clearRect(0, 0, canvas.width, canvas.height);
     if (ready) {
       const current = bitmap ?? image;
       context.imageSmoothingQuality = 'high';
-      const width = Math.min(canvas.width, (canvas.height * current.width) / current.height) * zoom;
-      const height = (width * current.height) / current.width;
-      context.drawImage(current, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+      // Frame the entire effect on narrow try-on cards. Leave the size
+      // preview's requested zoom and other items alone.
+      let scale = Math.min(canvas.width / PAINT_WIDTH, canvas.height / PAINT_HEIGHT) * zoom;
+      let dy = 0;
+      if (lightTime !== undefined) {
+        scale = Math.min(scale, canvas.width / 340, canvas.height / 196);
+        dy = 8 * scale;
+      } else if (fitting) {
+        const [l, t, r, b] = visible;
+        scale = Math.min(
+          scale,
+          canvas.width / (PAINT_WIDTH * Math.max(0.5 - l, r - 0.5) * 2 + 6),
+          canvas.height / (PAINT_HEIGHT * (b - t) + 12)
+        );
+        dy = (1 - t - b) * PAINT_HEIGHT * 0.5 * scale;
+      }
+      context.save();
+      context.translate(canvas.width / 2, canvas.height / 2 + dy);
+      context.scale(scale, scale);
+      if (lightTime !== undefined) paintLights(context, painted, lightTime);
+      paintFinery(context, painted, visible);
+      context.drawImage(current, -PAINT_WIDTH / 2, -PAINT_HEIGHT / 2, PAINT_WIDTH, PAINT_HEIGHT);
+      context.restore();
     }
     return true;
+  },
+  // Sample only the pet, before the aura and the desktop are composited.
+  // A point above the back or in the gap between the legs must pass through.
+  hit(point) {
+    if (!displayed || !ready || !hitMask) return true;
+    const { toImage, alpha } = hitMask;
+    const { x, y } = toImage.transformPoint(point);
+    const col = Math.floor(48 * (x / PAINT_WIDTH + 0.5));
+    const row = Math.floor(34 * (y / PAINT_HEIGHT + 0.5));
+    return col >= 0 && col < 48 && row >= 0 && row < 34 && alpha[(row * 48 + col) * 4 + 3] > 18;
   },
   grab(pointer) {
     if (!enabled || failed || !displayed || !ready) return undefined;
@@ -172,11 +346,20 @@ window.SlothyPlayable = {
         : gripInset + (inset - gripInset) * (1 - Math.exp(-elapsed / 105));
     lastPaint = now;
     center.y -= gripInset;
+    let carried, releaseBlend;
     if (!!grabbed !== holding) {
       holding = !!grabbed;
+      if (grabbed) {
+        carry = createCarryPose(painted, drag.pointer, grabbed.d, grabbed.n);
+        releasePose = undefined;
+      } else {
+        carry = undefined;
+        releasePose = painted;
+      }
       discardPending();
     }
     if (grabbed) {
+      carried = carry(drag.pointer, elapsed, options.reducedMotion);
       heldCenter = { x: drag.pointer.x + grabbed.offset.x, y: drag.pointer.y + grabbed.offset.y };
       center = pointInFrame(heldCenter, frame);
       const localDirection = v => ({
@@ -188,32 +371,52 @@ window.SlothyPlayable = {
       releasedAt = undefined;
     } else if (heldCenter) {
       releasedAt ??= now;
-      const blend = Math.min(1, (now - releasedAt) / 180);
+      const blend = options.reducedMotion ? 1 : Math.min(1, (now - releasedAt) / 180);
+      releaseBlend = blend * blend * (3 - 2 * blend);
       const local = pointInFrame(heldCenter, frame);
       center = {
         x: local.x + (center.x - local.x) * blend,
         y: local.y + (center.y - local.y) * blend,
       };
-      if (blend === 1) heldCenter = undefined;
+      if (blend === 1) heldCenter = releasePose = undefined;
     }
 
     const support = options.surface + ':' + options.state + ':' + view.side;
-    const request = workerReady && !pending && (!software || now >= nextFrame);
-    if (!grabbed && (request || (draw && (now > nextFrame || renderedSupport !== support)))) {
+    const request = workerReady && (software || !pending);
+    if (request || (draw && (now > nextFrame || renderedSupport !== support))) {
       const game = gamePose(rig, options, onFloor, cursorX);
-      game.paws = approvedPaws(rig.limbs, center, view, options.state === 'fall' || options.state === 'held');
-      game.crawlPose = view.pose;
-      game.limbFlex = approvedFlex(rig.limbs, view);
-      const frameView = { yaw: view.yaw, pitch: 0, size: 145, game, pixelRatio: window.devicePixelRatio };
+      let yaw = view.yaw;
+      if (carried) {
+        yaw = carried.yaw;
+        game.paws = carried.paws;
+        game.limbFlex = carried.limbFlex;
+        game.crawlPose = carried.crawlPose;
+      } else {
+        game.paws = approvedPaws(
+          rig.limbs,
+          center,
+          view,
+          options.state === 'fall' || options.state === 'held'
+        );
+        game.crawlPose = view.pose;
+        game.limbFlex = approvedFlex(rig.limbs, view);
+        if (releasePose && releaseBlend !== undefined) {
+          const blend = (from, to) => from + (to - from) * releaseBlend;
+          yaw = blend(releasePose.yaw, yaw);
+          for (const key of ['paws', 'crawlPose', 'limbFlex']) {
+            game[key] = game[key].map((v, i) => blend(releasePose.game[key][i], v));
+          }
+        }
+      }
+      const frameView = { yaw, pitch: 0, size: 145, game, pixelRatio: window.devicePixelRatio };
       if (request) {
-        pending = true;
-        if (software) nextFrame = now + 1000 / 45;
-        worker.postMessage({ view: frameView, epoch });
+        if (pending) latest = frameView;
+        else submit(frameView);
       } else {
         const bounds = draw(frameView, true);
         bitmap?.close();
         bitmap = undefined;
-        readyFrame(bounds);
+        readyFrame(bounds, undefined, frameView);
         nextFrame = performance.now() + Math.max(8, performance.now() - now);
       }
       renderedSupport = support;
@@ -225,6 +428,35 @@ window.SlothyPlayable = {
     context.save();
     context.translate(center.x, center.y);
     context.transform(d.x, d.y, n.x * flip, n.y * flip, 0, 0);
+    const glow =
+      options.equipped?.aura === 'aurora'
+        ? options.reducedMotion
+          ? 0
+          : Math.floor(options.time * 20) / 20
+        : undefined;
+    if (glow !== lightTime) {
+      lightTime = glow;
+      revision++;
+    }
+    if (lightTime !== undefined) {
+      const area = options.clipArea;
+      options.lightRegion = paintLights(context, painted, lightTime, area);
+      if (area) {
+        if (!hitMask || (hitMask.pose !== painted && now - hitMask.at >= 90)) {
+          const mask = hitMask?.canvas ?? document.createElement('canvas');
+          if (!hitMask) {
+            mask.width = 48;
+            mask.height = 34;
+          }
+          const ctx = mask.getContext('2d', { willReadFrequently: true });
+          ctx.globalCompositeOperation = 'copy';
+          ctx.drawImage(bitmap ?? image, 0, 0, 48, 34);
+          hitMask = { canvas: mask, pose: painted, at: now, alpha: ctx.getImageData(0, 0, 48, 34).data };
+        }
+        hitMask.toImage = context.getTransform().inverse().scaleSelf(area.rx, area.ry);
+      }
+    } else hitMask = undefined;
+    paintFinery(context, painted, visible);
     context.drawImage(bitmap ?? image, -PAINT_WIDTH / 2, -PAINT_HEIGHT / 2, PAINT_WIDTH, PAINT_HEIGHT);
     context.restore();
     displayed = {

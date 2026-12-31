@@ -101,3 +101,134 @@ test('crawl adds flex only to the moving, released limb', async () => {
   assert.deepEqual([result[0], result[2], result[3]], [0, 0, 0]);
   assert.deepEqual(approvedFlex(limbs, approvedView({ ...frame(1), gait }, true, true)), [0, 0, 0, 0]);
 });
+
+test('front paws and chin clear the clothing cuts while both rear feet have shoes', async () => {
+  const { approvedCut, APPROVED_WRISTS, approvedGroomMasks } = await model;
+  for (const [index, point] of APPROVED_WRISTS.entries()) {
+    const hind = index === 0 || index === 2;
+    assert.equal(approvedCut(point, 'shoes') > 0, hind);
+    if (!hind) assert.ok(approvedCut(point, 'blouse') < 0);
+  }
+  for (const point of [
+    [-18, -23, 9],
+    [-18, -23, 11],
+    [-18, -20, 9],
+  ]) {
+    assert.ok(approvedCut(point, 'blouse') < 0);
+    assert.ok(approvedCut(point, 'jacket') < 0);
+  }
+  const roots = [[0, -1, 22], [0, 12, 21], [-18, -23, 9], ...APPROVED_WRISTS];
+  const hair = new DataView(new ArrayBuffer(8 + roots.length * 20));
+  for (const [i, p] of roots.entries())
+    for (const [j, v] of p.entries()) hair.setInt16(8 + 20 * i + 2 * j, Math.round(v * 500), true);
+  const flags = approvedGroomMasks(hair, roots.length);
+  assert.equal(flags[0] & 160, 160);
+  assert.equal(flags[1] & 64, 64);
+  assert.equal(flags[2] & 160, 0);
+  assert.deepEqual(
+    Array.from(flags.slice(3), v => v & 8),
+    [8, 0, 8, 0]
+  );
+});
+
+test('shirt overlaps the high hip, keeping pants clear of the middle of the belly', async () => {
+  const { approvedCut } = await model;
+  for (const x of [-10, 0, 10]) {
+    for (const z of [8, 12, 19]) {
+      for (let y = 4; y <= 18; y += 0.25) {
+        const point = [x, y, z];
+        const waist = approvedCut(point, 'pants');
+        assert.equal(waist, approvedCut(point, 'trousers'));
+        for (const top of ['outfit', 'outfit-short', 'blouse', 'jacket']) {
+          assert.ok(Math.max(approvedCut(point, top), waist) > 0.55);
+        }
+      }
+    }
+  }
+  assert.ok(approvedCut([-11, 8, 13], 'pants') < 0);
+  assert.ok(approvedCut([-11, 8, 13], 'outfit-short') > 0);
+});
+
+test('a collar cannot clip or recolor body or paw fur and each rear ankle has its own cuff', async () => {
+  const { APPROVED_WRISTS, approvedGroomMasks, approvedBodyMasks, approvedCut } = await model;
+  const points = [[-12, 0, 12], [-11, 27, 8], ...APPROVED_WRISTS];
+  for (const [mask, start, stride] of [
+    [approvedGroomMasks, 8, 20],
+    [approvedBodyMasks, 12, 16],
+  ]) {
+    const input = new DataView(new ArrayBuffer(start + stride * points.length));
+    for (const [i, point] of points.entries()) {
+      for (const [j, v] of point.entries())
+        input.setInt16(start + stride * i + j * 2, Math.round(v * 500), true);
+    }
+    const flags = mask(input, points.length);
+    assert.ok(flags.every(bits => (bits & 16) === 0));
+    assert.deepEqual(
+      Array.from(flags.slice(2), bits => bits & 8),
+      [8, 0, 8, 0]
+    );
+  }
+  for (const limb of [0, 2]) {
+    const [x, y, z] = APPROVED_WRISTS[limb];
+    for (const offset of [-3, 0, 3]) {
+      assert.ok(approvedCut([x, y + offset, z], 'pants') < 0);
+      assert.ok(approvedCut([x, y + offset, z + 3], 'pants') > 0);
+    }
+  }
+});
+
+const carryStart = yaw => ({
+  yaw,
+  game: {
+    crawlPose: [yaw === 90 ? 1 : 0, 0, 0, 0],
+    limbFlex: [0, 0, 0, 0],
+    paws: [0, -1, 0, -1, 0, -1, 0, -1],
+  },
+});
+
+test('pickup blends from the rendered step, lets four paws drop, then settles after a reversal', async () => {
+  const { createCarryPose } = await model;
+  for (const yaw of [-90, 90]) {
+    const start = carryStart(yaw);
+    const hand = { x: 0, y: 0 };
+    const pose = createCarryPose(start, hand, { x: 1, y: 0 }, { x: 0, y: -1 });
+    assert.deepEqual(pose(hand, 0, false).paws, start.game.paws);
+    let rest;
+    for (let i = 0; i < 75; i++) rest = pose(hand, 16, false);
+    assert.equal(rest.yaw, yaw);
+    for (let i = 1; i < 8; i += 2) assert.ok(rest.paws[i] < -2);
+    let left, right;
+    for (let i = 0; i < 30; i++) {
+      hand.x += 16;
+      left = pose(hand, 16, false);
+    }
+    for (let i = 0; i < 38; i++) {
+      hand.x -= 16;
+      right = pose(hand, 16, false);
+    }
+    for (let i = 0; i < 8; i += 2) {
+      assert.ok(left.paws[i] < rest.paws[i] && right.paws[i] > rest.paws[i]);
+    }
+    let final;
+    for (let i = 0; i < 240; i++) final = pose(hand, 16, false);
+    assert.ok(final.paws.every((v, i) => Math.abs(v - rest.paws[i]) < 0.001));
+  }
+});
+
+test('carried limbs stay bounded with fast pointer changes and reduced motion suppresses swinging', async () => {
+  const { createCarryPose } = await model;
+  for (const yaw of [-90, 0, 90]) {
+    const pose = createCarryPose(carryStart(yaw), { x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 });
+    for (let i = 0; i < 100; i++) {
+      const p = pose(
+        { x: 2000 * Math.sin(i * 0.3), y: 3000 * Math.cos(i * 0.4) },
+        i % 3 === 0 ? 700 : 10,
+        false
+      );
+      assert.ok(p.paws.every(v => Number.isFinite(v) && Math.abs(v) < 13));
+    }
+    const a = pose({ x: -50, y: 300 }, 16, true),
+      b = pose({ x: 350, y: -300 }, 16, true);
+    assert.deepEqual(a, b);
+  }
+});

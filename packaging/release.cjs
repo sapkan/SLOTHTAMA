@@ -8,6 +8,12 @@ function required(name) {
 }
 
 const config = {
+  extraMetadata: {
+    slothyBuild: {
+      commit: require('node:child_process').execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+      builtAt: new Date().toISOString(),
+    },
+  },
   extends: path.join(__dirname, '..', 'electron-builder.yml'),
   publish: { provider: 'github', owner: 'sapkan', repo: 'SLOTHTAMA', releaseType: 'draft' },
 };

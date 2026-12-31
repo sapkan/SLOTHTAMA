@@ -345,6 +345,12 @@
       ctx.transform(d.x * scale, d.y * scale, n.x * scale, n.y * scale, 0, 0);
       const save = getSave();
       const options = {
+        clipArea: {
+          ...area,
+          rx: canvas.width / innerWidth,
+          ry: canvas.height / innerHeight,
+          height: obstacle ? Math.min(area.height, obstacle.y - area.y) : area.height,
+        },
         debug,
         d,
         n,
@@ -385,10 +391,11 @@
       if (vine) debugRegions.push(vine);
       if (letters) debugRegions.push(letters);
       dirty = [sprite, ...debugRegions];
+      if (options.lightRegion) dirty.push(options.lightRegion);
       const key = JSON.stringify(dirty);
       if (key !== dirtyKey) {
         dirtyKey = key;
-        setRect(sprite, debugRegions);
+        setRect(sprite, debugRegions, options.lightRegion);
       }
     }
 
@@ -478,6 +485,7 @@
       const pointer = localPoint(event);
       if (
         !spriteRect ||
+        (globalThis.SlothyPlayable?.isReady() && !globalThis.SlothyPlayable.hit(pointer)) ||
         pointer.x < spriteRect.x ||
         pointer.x >= spriteRect.x + spriteRect.width ||
         pointer.y < spriteRect.y ||

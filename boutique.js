@@ -2,19 +2,23 @@
 (() => {
   'use strict';
 
-  const categories = {
-    'All items': null,
-    Outfits: ['outfit'],
-    Pants: ['pants'],
-    Shoes: ['shoes'],
-    Headwear: ['hat'],
-    Neckwear: ['scarf'],
-    Eyewear: ['eyes'],
-    'Held items': ['held'],
-    'Habitat skins': ['habitat'],
-    'Aura effects': ['aura'],
-    'My collection': null,
+  const animated = new Set(['aurora', 'witch', 'crown']);
+  // A garment's display type can be more specific than its legacy save slot.
+  const typeBySlot = {
+    hat: 'Hat',
+    eyes: 'Glasses',
+    scarf: 'Neckwear',
+    outfit: 'Top',
+    pants: 'Bottoms',
+    shoes: 'Shoes',
+    held: 'Accessory',
+    aura: 'Aura',
+    habitat: 'Background',
   };
+  const outerwear = new Set(['raincoat', 'trail', 'berry', 'star-cloak', 'royal']);
+  const typeOf = item => outerwear.has(item.id) ? 'Outerwear' : typeBySlot[item.slot];
+  const categories = ['All items', 'Hat', 'Glasses', 'Neckwear', 'Top', 'Bottoms', 'Outerwear',
+    'Shoes', 'Accessory', 'Aura', 'Background', 'My collection'];
 
   const { colors, furs, rooms } = typeof module === 'object' ? require('./wellness') : SlothWellness;
   function create({ root, items, dispatch, preview }) {
@@ -33,7 +37,7 @@
     const coins = element('span', 'bt-coins');
     const filter = element('select', 'bt-filter');
     filter.setAttribute('aria-label', 'Boutique category');
-    for (const name of Object.keys(categories)) filter.append(element('option', '', name));
+    for (const name of categories) filter.append(element('option', '', name));
     filter.addEventListener('change', clear);
     const status = element('p', 'bt-status');
     status.setAttribute('role', 'status');
@@ -76,7 +80,7 @@
     form.append(name, submit);
     const saved = element('div', 'bt-saved');
     looks.append(summary, form, saved);
-    dressing.append(title, random, display, options, looks, notice);
+    dressing.append(title, random, display);
     random.addEventListener('click', () => changeLook({ type: 'randomize' }, 'New look · no coins spent'));
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -126,13 +130,13 @@
       }
     }
     const shortcuts = element('div', 'bt-shortcuts');
-    const cloth = element('button', 'bt-fast', 'Outfits');
+    const cloth = element('button', 'bt-fast', 'Top');
     const ownedTab = element('button', 'bt-fast', 'Owned');
     function toggle(category) {
       filter.value = filter.value === category ? 'All items' : category;
       clear();
     }
-    cloth.addEventListener('click', () => toggle('Outfits'));
+    cloth.addEventListener('click', () => toggle('Top'));
     ownedTab.addEventListener('click', () => toggle('My collection'));
     shortcuts.append(filter, cloth, ownedTab);
     const fabric = element('div', 'bt-fabric');
@@ -152,51 +156,15 @@
       return { color, swatch };
     });
     fabric.append(selection, palette);
-    const codeBox = element('details', 'bt-code');
-    const codeForm = element('form', 'bt-code-form');
-    const code = element('input', 'bt-code-input');
-    const codeLabel = element('label', 'bt-code-label', 'Coin code');
-    code.id = 'boutique-coin-code';
-    codeLabel.htmlFor = code.id;
-    code.type = 'text';
-    code.required = true;
-    code.maxLength = 64;
-    code.autocomplete = 'off';
-    code.spellcheck = false;
-    code.setAttribute('aria-describedby', 'boutique-code-status');
-    code.setAttribute('autocapitalize', 'none');
-    const redeem = element('button', 'bt-fast', 'Redeem');
-    redeem.type = 'submit';
-    const codeStatus = element('p', 'bt-code-status');
-    codeStatus.id = 'boutique-code-status';
-    codeStatus.setAttribute('role', 'status');
-    codeForm.append(codeLabel, code, redeem);
-    codeBox.append(element('summary', '', 'Redeem coin code'), codeForm, codeStatus);
-    codeForm.addEventListener('submit', async event => {
-      event.preventDefault();
-      if (pending || !save) return;
-      pending = true;
-      render();
-      codeStatus.textContent = '';
-      try {
-        const result = await dispatch({ type: 'redeem-code', code: code.value });
-        if (result?.save) update(result.save);
-        codeStatus.textContent = result?.ok ? '3,000 coins added.' : result?.error || 'Could not redeem.';
-        if (result?.ok) code.value = '';
-      } catch {
-        codeStatus.textContent = 'Could not redeem. Try again.';
-      } finally {
-        pending = false;
-        render();
-      }
-    });
-    root.append(header, codeBox, dressing, shortcuts, fabric, status, grid);
+    root.append(header, dressing, shortcuts, fabric, status, grid);
 
     const cards = items
       .filter(item => item.slot)
       .map(item => {
         const card = element('article', 'bt-card');
         const badge = element('span', 'bt-badge bt-' + item.rarity, item.rarity);
+        const type = typeOf(item);
+        const typeBadge = element('span', 'bt-type', '(' + type + ')');
         const show = element('button', 'bt-preview');
         const art = globalThis.SlothAccessories.icon(item);
         art.setAttribute('aria-hidden', 'true');
@@ -204,9 +172,19 @@
         show.type = 'button';
         show.title = item.description;
         show.setAttribute('aria-label', 'Preview ' + item.name);
-        show.append(badge, art, element('strong', '', item.name), caption);
+        show.setAttribute('aria-description', item.rarity + ', ' + type + '. ' + item.description);
+        show.append(badge, typeBadge, art);
+        if (animated.has(item.id)) {
+          const film = element('span', 'bt-film bt-film-' + item.id);
+          film.setAttribute('aria-hidden', 'true');
+          show.append(film);
+        }
+        show.append(element('strong', '', item.name), caption);
+        const shortfall = element('span', 'bt-shortfall');
+        shortfall.hidden = true;
         show.addEventListener('click', () => {
           if (pending) return;
+          trial = undefined;
           selected = selected === item ? null : item;
           notice.textContent = selected ? 'Equip this piece to save it in an outfit.' : '';
           preview(selected);
@@ -215,10 +193,75 @@
         const action = element('button', 'bt-action');
         action.type = 'button';
         action.addEventListener('click', () => transact(item));
-        card.append(show, action);
+        card.append(show, action, shortfall);
         grid.append(card);
-        return { item, card, show, caption, action };
+        return { item, card, show, caption, action, shortfall };
       });
+
+    if (typeof module === 'object') require('./fashion');
+    const fashion = globalThis.SlothFashion;
+    function option(label, value) {
+      const entry = element('option', '', label);
+      entry.value = value;
+      return entry;
+    }
+    const collection = element('select', 'bt-filter');
+    collection.setAttribute('aria-label', 'Boutique collection');
+    collection.append(option('All collections', ''));
+    for (const group of fashion.collections) collection.append(option(group.category, group.key));
+    const studio = element('section', 'bt-studio');
+    const tryLook = element('button', 'bt-fast');
+    const restore = element('button', 'bt-fast', 'End try-on');
+    const fitting = element('div', 'bt-mix');
+    const help = element(
+      'p',
+      'bt-status',
+      'Mix pieces freely. Try-on spends no coins and leaves saved outfits untouched.'
+    );
+    const pickers = new Map();
+    let trial;
+    let in3D = false;
+    function showTrial(next) {
+      selected = null;
+      trial = next;
+      preview(next ? { ensemble: next } : null);
+      notice.textContent = '';
+      render();
+    }
+    for (const [slot, label] of Object.entries(fashion.slots)) {
+      const field = element('label', '', label);
+      const select = element('select', 'bt-filter');
+      select.append(option('None', ''));
+      for (const group of fashion.collections) {
+        const piece = group.pieces[slot];
+        select.append(option(piece.name, piece.id));
+      }
+      const stock = element('optgroup', '');
+      stock.label = 'Current catalog';
+      for (const item of items.filter(i => i.slot === slot)) stock.append(option(item.name, item.id));
+      if (stock.children.length) select.append(stock);
+      select.addEventListener('change', () => showTrial(fashion.change(trial, slot, select.value)));
+      field.append(select);
+      pickers.set(slot, select);
+      fitting.append(field);
+    }
+    const group = () => fashion.collections.find(g => g.key === collection.value);
+    collection.addEventListener('change', () => {
+      filter.value = 'All items';
+      clear();
+    });
+    tryLook.addEventListener('click', () => {
+      if (!in3D || !group()) return;
+      showTrial(fashion.look(group()));
+    });
+    restore.addEventListener('click', () => showTrial(null));
+    studio.append(collection, tryLook, fitting, help, restore);
+    dressing.append(studio, options, looks, notice);
+    function set3D(active) {
+      in3D = !!active;
+      if (!in3D && trial) clear();
+      else render();
+    }
 
     function worn(item) {
       return save.equipped?.[item.slot] === item.id;
@@ -231,16 +274,26 @@
       if (!save) return;
       fur.value = save.fur || furs[0];
       room.value = save.room || rooms[0];
-      random.disabled = fur.disabled = room.disabled = redeem.disabled = pending;
-      submit.disabled = pending || !!selected;
-      submit.title = selected ? 'Equip the previewed item before saving' : 'Save the current outfit';
+      random.disabled = fur.disabled = room.disabled = pending;
+      const current = group();
+      tryLook.hidden = !current || !in3D;
+      tryLook.disabled = pending;
+      tryLook.textContent = current ? 'Try ' + current.name : '';
+      fitting.hidden = restore.hidden = help.hidden = !trial;
+      if (trial) for (const [slot, picker] of pickers) picker.value = trial[slot] || '';
+      submit.disabled = pending || !!selected || !!trial;
+      submit.title = trial
+        ? 'End try-on to save your current outfit'
+        : selected
+          ? 'Equip the previewed item before saving'
+          : 'Save the current outfit';
       showLooks();
-      const slots = categories[filter.value];
+
       let collected = 0;
-      cloth.setAttribute('aria-pressed', String(filter.value === 'Outfits'));
+      cloth.setAttribute('aria-pressed', String(filter.value === 'Top'));
       ownedTab.setAttribute('aria-pressed', String(filter.value === 'My collection'));
       const tryingOutfit = selected?.slot === 'outfit';
-      fabric.hidden = filter.value !== 'Outfits' && !tryingOutfit && !save.equipped?.outfit;
+      fabric.hidden = filter.value !== 'Top' && !tryingOutfit && !save.equipped?.outfit;
       const dye = save.dye || 'Original';
       selection.textContent = 'Fabric · ' + dye;
       const bond = save.wellness?.bond || 0;
@@ -252,14 +305,21 @@
         swatch.textContent = locked ? String(color.unlock) : dye === color.name ? '✓' : '';
       }
       coins.textContent = save.stats.coins.toLocaleString() + ' coins';
-      for (const { item, card, show, caption, action } of cards) {
+      for (const { item, card, show, caption, action, shortfall } of cards) {
         const have = owned(item);
         const trying = selected === item;
         const wearing = worn(item);
         const locked = !have && (item.rarity === 'Epic' || item.rarity === 'Mythic');
         if (have) collected++;
-        card.hidden = filter.value === 'My collection' ? !have : !!slots && !slots.includes(item.slot);
-        card.classList.toggle('bt-locked', locked && !trying);
+        card.hidden =
+          (current && !current.catalog.includes(item.id)) ||
+          (filter.value === 'My collection' ? !have : filter.value !== 'All items' && filter.value !== typeOf(item));
+        const showcase = in3D && animated.has(item.id);
+        card.classList.toggle('bt-showcase', showcase);
+        card.classList.toggle('bt-locked', locked && !trying && !showcase);
+        const gap = locked ? Math.max(0, item.price - save.stats.coins) : 0;
+        shortfall.hidden = !gap;
+        shortfall.textContent = gap ? gap.toLocaleString() + ' more ' + (gap === 1 ? 'coin' : 'coins') : '';
         show.setAttribute('aria-pressed', String(trying));
         show.disabled = pending || wearing;
         caption.textContent = wearing ? 'Equipped' : trying ? 'End preview' : 'Preview';
@@ -273,7 +333,9 @@
         action.disabled = pending || (!have && save.stats.coins < item.price);
       }
       count.textContent = collected + ' of ' + cards.length + ' collected';
-      if (!collected && filter.value === 'My collection') {
+      if (!cards.some(({ card }) => !card.hidden)) {
+        status.textContent = 'No pieces match these filters. Try All items or All collections.';
+      } else if (!collected && filter.value === 'My collection') {
         status.textContent = 'Your first purchase will appear here.';
       } else if (selected) {
         const gap = owned(selected) ? 0 : selected.price - save.stats.coins;
@@ -282,14 +344,15 @@
       } else {
         status.textContent =
           message ||
-          (filter.value === 'Outfits'
+          (filter.value === 'Top'
             ? 'Try on an outfit. Petting builds bond and unlocks dyes.'
             : 'Tap an item to preview it on your sloth.');
       }
     }
 
     function clear(message) {
-      if (selected) preview(null);
+      if (selected || trial) preview(null);
+      trial = undefined;
       selected = null;
       notice.textContent = '';
       render(typeof message === 'string' ? message : '');
@@ -324,7 +387,7 @@
       if (selected && worn(selected)) clear();
       else render();
     }
-    return { update, clear, display };
+    return { update, clear, display, set3D };
   }
 
   globalThis.SlothBoutique = { create };

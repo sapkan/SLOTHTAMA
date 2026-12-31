@@ -1,3 +1,7 @@
+**Current appearance rule.** Cuteness takes priority over anatomical realism. Get the owner's approval of any new look before building anything on it. This rule takes precedence over the original appearance priorities below.
+
+Use the original 2D Slothy from `docs/reference/` as the model sheet. Carry its silhouette, body and limb proportions, coat, and expression into 3D. Keep the eye highlights and expression the owner liked in the 3D face.
+
 Turn my 2D Slothy into a realistic, living 3D sloth made in Blender, inside my existing app. Realism and clothing fit are the top priorities.
 
 FIRST, SO YOU DON'T FORGET

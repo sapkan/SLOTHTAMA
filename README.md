@@ -26,7 +26,7 @@ The native helper prepares optional window discovery on Windows x64. The first r
 
 Click or tap the little portrait at the upper left to open the dock. Sound starts off. Use the speaker to turn on UI taps and quiet snores. Baby whistles also require the setting in Stats. Pin keeps the dock open. Open **Settings** directly or choose **More** for Notes, Stats, Items and Build. Hovering keeps the dock closed. The default hide radius is 190 px, with 900 ms grace and a 200 ms fade. Touch times out after eight seconds. Settings includes reduced motion, pinned and always-visible controls.
 
-Choose **Hide Slothy** in the dock to hide the pet, portrait, and controls together. Slothy! stays running in the system tray. Choose **Show sloth** from the tray menu to bring it back.
+Choose **Hide Slothy** to hide your pet. The portrait stays visible. Click it once to bring Slothy back. Ctrl/Cmd+W also leaves the portrait available.
 
 Drag the portrait anywhere within the display’s work area, or focus it and use the arrow keys. The app remembers the position and opens the dock beside the portrait. To return it to the upper left, open **••• → Settings → Reset portrait position**.
 
@@ -105,7 +105,7 @@ Use `npm run pack` for an unpacked development bundle. Run `npm run dist:linux` 
 
 The Linux overlay uses X11. On a Wayland desktop with XWayland, start a raw AppImage with `./Slothy-1.0.0-beta.1-linux-x64.AppImage --ozone-platform=x11` if the compositor selects the native Wayland backend. An X11 session supports window-aware patrol. Under Wayland, Settings explains the fallback.
 
-Developer tools are available with **Ctrl+Shift+D** (**Command+Shift+D** on macOS) on the focused overlay, or with `--sloth-developer` at launch. Use **D** to toggle the surface display once developer tools are enabled.
+In source builds, developer tools are available with **Ctrl+Shift+D** (**Command+Shift+D** on macOS) on the focused overlay, or with `--sloth-developer` at launch. Use **D** to toggle the surface display once developer tools are enabled.
 
 In Settings, **Report a problem** opens the review form. **Ctrl+Shift+R** or **Command+Shift+R** opens the same form while the overlay is focused. Reports require an owner-configured endpoint. Diagnostics, screenshots, backups, and automatic reports each have explicit consent controls. Native crash dumps stay local. See the [reporting deployment and review instructions](reporting/README.md).
 

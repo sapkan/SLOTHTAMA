@@ -266,20 +266,20 @@
   }
 
   function dressLimb(c, limb, { equipped = {}, dye }) {
-    if (limb.fore) {
-      if (equipped.outfit !== 'harbor') return;
-      c.save();
-      c.lineCap = c.lineJoin = 'round';
-      if (limb.far) c.globalAlpha *= 0.86;
-      SlothWardrobe.harborSleeve(c, limb, dye);
-      c.restore();
-      return;
-    }
-    if (!(equipped.pants || equipped.shoes)) return;
+    if (limb.fore && equipped.outfit !== 'raincoat' && equipped.outfit !== 'harbor') return;
+    if (!limb.fore && !(equipped.pants || equipped.shoes)) return;
     c.save();
     c.lineCap = c.lineJoin = 'round';
     if (limb.far) c.globalAlpha *= 0.86;
-    if (Object.hasOwn(trousers, equipped.pants)) {
+    if (limb.fore) {
+      if (equipped.outfit === 'harbor') SlothWardrobe.harborSleeve(c, limb, dye);
+      else SlothWardrobe.fittedLeg(c, limb, true, dye);
+      c.restore();
+      return;
+    }
+    if (equipped.pants === 'garden-cargos') {
+      SlothWardrobe.fittedLeg(c, limb, false);
+    } else if (Object.hasOwn(trousers, equipped.pants)) {
       const hip = limb.shoulder.position;
       const knee = limb.hinge.position;
       const dx = knee.x - hip.x,
@@ -291,7 +291,9 @@
       trouserLeg(c, equipped.pants);
       c.restore();
     }
-    if (Object.hasOwn(footwear, equipped.shoes)) {
+    if (equipped.shoes === 'puddle-boots') {
+      SlothWardrobe.fittedBoot(c, limb);
+    } else if (Object.hasOwn(footwear, equipped.shoes)) {
       // The soles follow the planted paw normal. The claw tips keep a
       // clear gap beyond the sole, even on a rotated perch or at a corner.
       c.translate(limb.end.position.x, limb.end.position.y);
@@ -351,27 +353,74 @@
     sparkle(c, 19, -4, 6);
   }
 
-  function aurora(c, time) {
-    const light = ramp(c, 108, ['#ebbbef', '#90c7ff', '#97ffcf', '#ffeea6', '#eda7e6']);
-    const wash = c.createRadialGradient(0, 0, 26, 0, 0, 69);
-    wash.addColorStop(0, '#95ccec8a');
-    wash.addColorStop(0.72, '#80ffdd77');
-    wash.addColorStop(1, '#b7cdf800');
-    c.save();
-    c.scale(1.52, 1);
-    oval(c, 0, 0, 69, 69, wash);
-    c.restore();
-    for (const angle of [-0.23, 0.18]) {
-      c.save();
-      c.rotate(angle);
-      c.globalAlpha *= 0.75;
-      oval(c, 0, 0, 105, 45, light, 3.8);
-      c.restore();
+  // Keep the veils behind the pet. Generate a small transparent
+  // texture only while visible, shared by the desktop and both mirrors.
+  const skies = new Map();
+  const fieldWidth = 408,
+    fieldHeight = 232;
+  const falloff = Float32Array.from({ length: 512 }, (_, i) => Math.exp(-i / 56));
+  function sky(time, compact = false) {
+    // The default pet is under 200 display pixels wide. Sample every other
+    // ray on that path, keeping a separate full-size cache for large previews.
+    const step = compact ? 2 : 1;
+    const tick = Math.floor(time * 20 + 0.00001);
+    let layer = skies.get(step);
+    if (!layer) {
+      const lights = document.createElement('canvas');
+      lights.width = fieldWidth / step;
+      lights.height = fieldHeight / step;
+      const ctx = lights.getContext('2d');
+      layer = { lights, ctx, lightPixels: ctx.createImageData(lights.width, lights.height) };
+      skies.set(step, layer);
     }
+    const { lights, ctx, lightPixels } = layer;
+    if (layer.tick === tick) return lights;
+    layer.tick = tick;
+    const t = tick / 20;
+    const ink = lightPixels.data;
+    const sin = Math.sin;
+    for (let i = 0; i < fieldWidth; i += step) {
+      const x = i / (fieldWidth / 2) - 1;
+      const fade = Math.max(0, 1 - x * x);
+      const ends = Math.min(1, fade * 3.5);
+      const wave = sin(x * 6.6 - t * 0.31 + 0.4 * sin(2.7 * x + t * 0.24));
+      const ripple = sin(x * 12 + t * 0.37 + wave);
+      const top = 45 + 99 * x * x + 8 * wave + 3 * ripple;
+      const far = 55 + 88 * x * x + 14 * sin(x * 7 + t * 0.29 - 1);
+      const near = 187 + 9 * sin(x * 6 - t * 0.35) - 42 * x * x;
+      const hue = 0.5 + 0.5 * sin(5 * x + t * 0.34 + wave * 0.45);
+      const tint = 0.5 + 0.5 * sin(x * 6.3 - t * 0.26);
+      const softness = 0.84 + 0.1 * sin(x * 18 + t * 0.42) + 0.06 * ripple;
+      for (let j = 0, p = (i * 4) / step; j < fieldHeight; j += step, p += 4 * lights.width) {
+        const dy = j - top;
+        const primary = falloff[Math.min(511, (dy * dy * 0.095) | 0)] * softness;
+        const violet = falloff[Math.min(511, ((j - far) ** 2 * 0.071) | 0)] * (0.5 + 0.37 * tint);
+        const beam = falloff[Math.min(511, (dy * dy * 1.7) | 0)] * (0.34 + 0.15 * wave);
+        const base = falloff[Math.min(511, ((j - near) ** 2 * 0.058) | 0)] * (0.33 + 0.48 * x * x);
+        const haze = primary + violet + beam + base;
+        const intensity = 1 / Math.max(0.01, haze);
+        ink[p] = (primary * 56 + violet * 151 + beam * 226 + base * 71) * intensity;
+        ink[p + 1] = (primary * (203 + 45 * hue) + violet * 116 + beam * 255 + base * 209) * intensity;
+        ink[p + 2] = (primary * (248 - 87 * hue) + violet * 247 + beam * 211 + base * 196) * intensity;
+        ink[p + 3] = Math.min(108, 59 * haze) * ends * ends * Math.min(1, j / 25, (fieldHeight - 1 - j) / 25);
+      }
+    }
+    ctx.putImageData(lightPixels, 0, 0);
+    ctx.save();
+    ctx.scale(1 / step, 1 / step);
     for (let i = 0; i < 11; i++) {
-      const a = (tau * i) / 11 + time * 0.09;
-      sparkle(c, Math.cos(a) * 107, Math.sin(a) * 58, 4.5 + 2 * Math.sin(time + i));
+      const x = 24 + i * 36 + 6 * sin(t * 0.19 + i * 7);
+      const y = 31 + ((x - 204) / 184) ** 2 * 95 + sin(i * 33) * 11 + 5 * sin(t * 0.48 + i);
+      const glow = 0.5 + 0.5 * sin(t * 0.81 + i * 3.8);
+      ctx.globalAlpha = 0.23 + 0.7 * glow;
+      sparkle(ctx, x, y, 1.4 + (i % 3 === 0 ? 3.5 : 1.25) * glow);
     }
+    ctx.restore();
+    return lights;
+  }
+
+  function aurora(c, time) {
+    c.drawImage(sky(time), -105, -59, 210, 115);
   }
 
   const styles = {
@@ -467,10 +516,14 @@
     const shoulder = rig.spine[3].position;
     const hips = rig.spine[0].position;
     if (layer === 'coat') {
-      if (equipped.outfit) {
+      if (equipped.outfit === 'raincoat') {
+        SlothWardrobe.fittedCoat(c, rig, options.dye);
+      } else if (equipped.outfit) {
         SlothWardrobe.fit(c, rig, () => paintItem(c, equipped.outfit, options));
       }
-      if (Object.hasOwn(trousers, equipped.pants)) {
+      if (equipped.pants === 'garden-cargos') {
+        SlothWardrobe.fittedSeat(c, rig);
+      } else if (Object.hasOwn(trousers, equipped.pants)) {
         c.save();
         c.translate(hips.x, hips.y);
         c.scale(0.65 + 0.35 * profile, 1 + (rig.view.breath || 0) * 0.018);
@@ -571,5 +624,5 @@
     }
   }
 
-  globalThis.SlothAccessories = { configure, icon, draw, dressLimb };
+  globalThis.SlothAccessories = { configure, icon, draw, dressLimb, sky };
 })();

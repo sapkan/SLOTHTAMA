@@ -11,7 +11,7 @@ function subscribe(channel, callback) {
 
 contextBridge.exposeInMainWorld('petHost', {
   playtest3D: process.argv.includes('--slothy-playtest-renderer'),
-  playtestTime: minutes => ipcRenderer.invoke('pet:playtest-time', minutes),
+  ...(process.argv.includes('--slothy-playtest-renderer') ? { playtestTime: minutes => ipcRenderer.invoke('pet:playtest-time', minutes) } : {}),
   onObstacles: callback => subscribe('obstacles:update', callback),
   onIdle: callback => subscribe('pet:idle', callback),
   onCursor: callback => subscribe('pet:cursor', callback),
@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld('petHost', {
   onRelease: callback => subscribe('pet:release', callback),
   update: request => ipcRenderer.invoke('pet:update', request),
   openReports: () => ipcRenderer.send('pet:reports'),
-  open3D: () => ipcRenderer.send('pet:open-3d'),
+  ...(process.defaultApp ? { open3D: () => ipcRenderer.send('pet:open-3d') } : {}),
   show: () => ipcRenderer.send('pet:show'),
   hide: () => ipcRenderer.send('pet:hide'),
   reportRequest: request => ipcRenderer.invoke('report:request', request),
@@ -38,7 +38,7 @@ contextBridge.exposeInMainWorld('petHost', {
   onState: callback => subscribe('pet:state', callback),
   onOpenTab: callback => subscribe('pet:open-tab', callback),
   interactive: inside => ipcRenderer.send('pet:interactive', inside),
-  shape: rectangles => ipcRenderer.send('pet:shape', rectangles),
+  shape: (rectangles, passThrough = false) => ipcRenderer.send('pet:shape', rectangles, passThrough),
   getData: () => ipcRenderer.invoke('pet:get-data'),
   dispatch: action => ipcRenderer.invoke('pet:dispatch', action),
 });

@@ -70,6 +70,7 @@ const MODEL_CONTENT = Object.freeze([
   'assets/slothy3d/approved/animal-lite.bin',
   'assets/slothy3d/approved/groom.bin',
 ]);
+const wardrobeFiles = ['fashion.js', 'assets/slothy3d/approved/textiles.webp'];
 const modelFiles = new Set(MODEL_CONTENT);
 const required = new Set(REQUIRED_CONTENT);
 const fields = ['contentVersion', 'minShellVersion', 'maxShellVersion', 'buildDate', 'files'];
@@ -121,6 +122,7 @@ function allowed(name) {
   return (
     required.has(name) ||
     modelFiles.has(name) ||
+    wardrobeFiles.includes(name) ||
     (Object.hasOwn(OPTIONAL_CONTENT, dir) &&
       OPTIONAL_CONTENT[dir].test(path.posix.basename(name)) &&
       name === dir + '/' + path.posix.basename(name))
@@ -157,6 +159,12 @@ function canonicalManifest(manifest) {
   const modelCount = names.filter(name => modelFiles.has(name)).length;
   if (modelCount && modelCount !== MODEL_CONTENT.length) {
     throw new Error('The content manifest has an incomplete desktop 3D model.');
+  }
+  if (
+    wardrobeFiles.some(name => names.includes(name)) &&
+    (!modelCount || !wardrobeFiles.every(name => names.includes(name)))
+  ) {
+    throw new Error('Incomplete wardrobe content.');
   }
   return Buffer.from(
     JSON.stringify({
@@ -510,7 +518,7 @@ function createContentBundle({
   const hashes = {};
   const names = [...REQUIRED_CONTENT];
   ensureDirectory(source);
-  names.push(...MODEL_CONTENT.filter(name => fs.existsSync(fileAt(source, name))));
+  names.push(...[...MODEL_CONTENT, ...wardrobeFiles].filter(name => fs.existsSync(fileAt(source, name))));
   for (const [dir, pattern] of Object.entries(OPTIONAL_CONTENT)) {
     const folder = fileAt(source, dir);
     if (!fs.existsSync(folder)) continue;

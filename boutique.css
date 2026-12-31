@@ -99,6 +99,16 @@
   font-weight: 700;
   letter-spacing: .03em;
 }
+.sloth-boutique .bt-type {
+  color: #365448;
+  background: #e3eee7;
+  border-radius: 16px;
+  padding: 2px 8px;
+  font-size: 12px;
+  line-height: 1.25;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .sloth-boutique .bt-Common { color: #30674e; background: #dfeee4; }
 .sloth-boutique .bt-Rare { color: #295e84; background: #dfeffb; }
 .sloth-boutique .bt-Epic { color: #744789; background: #efe3f6; }
@@ -140,30 +150,7 @@
   .bt-palette {flex-wrap:wrap;}
 }
 
-.sloth-boutique .bt-code {
-  margin: 8px 0 14px;
-  background: #f5faf6;
-  padding: 0 10px;
-  border: 1px solid #dce9e2;
-  border-radius: 12px;
-}
-.sloth-boutique .bt-code summary {
-  line-height: 44px;
-  cursor: pointer;
-  font-weight: 650;
-}
-.sloth-boutique .bt-code-form {
-  display: grid;
-  align-items: center;
-  padding-bottom: 8px;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-}
-.sloth-boutique .bt-code-label {
-  grid-column: 1 / -1;
-  font-weight: 600;
-}
-.sloth-boutique :is(.bt-code-input,.bt-look-name) {
+.sloth-boutique .bt-look-name {
   min-width: 0;
   min-height: 44px;
   padding: 0 10px;
@@ -222,3 +209,61 @@
     linear-gradient(#203951,#6b8f9a);
 }
 #pet-ui .care-scene .care-view, #pet-ui .look-preview {background:var(--scenery);}
+
+.bt-studio {
+  display: grid;
+  gap: 8px;
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.bt-studio .bt-filter { margin: 0; min-width: 0; box-sizing: border-box; }
+.bt-studio .bt-status { margin: 0; }
+.bt-mix {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(132px, 100%), 1fr));
+  gap: 8px;
+}
+.bt-mix label { font-size: 12px; min-width: 0; }
+#pet-ui .bt-studio button { min-height: 44px; }
+#pet-ui .bt-studio button:first-of-type { color: white; background: #21654f; }
+.bt-studio [hidden] { display: none; }
+
+/* The idle cards share the desktop renderer's frames, exported by
+   tools/qa/finery.cjs. Tapping one replaces the loop with live try-on. */
+.bt-film { display: none; }
+.bt-showcase .bt-preview > canvas:first-of-type { display: none; }
+.bt-showcase .bt-preview:not(:has(.fitting)) .bt-film {
+  display: block;
+  width: min(100%, 158px);
+  aspect-ratio: 248 / 148;
+  background-size: 2400% 100%;
+  background-repeat: no-repeat;
+  border-radius: 10px;
+}
+.bt-showcase .bt-film-witch { background-image: url('assets/accessories/witch-preview.webp'); }
+.bt-showcase .bt-film-crown { background-image: url('assets/accessories/crown-preview.webp'); }
+.bt-showcase .bt-film-aurora {
+  background-color: #203950;
+  background-image: url('assets/accessories/aurora-preview.webp');
+}
+.bt-shortfall {
+  font-size: 12px;
+  color: #634020;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  padding: 2px;
+}
+@keyframes slothy-fitting { to { background-position: 100% 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  #pet-ui:not(.reduced) #pet-panel.open .bt-film {
+    animation: slothy-fitting 3.25s steps(23, end) infinite alternate;
+  }
+}
+
+.sloth-boutique .bt-showcase .bt-preview canvas.fitting {
+  width: min(100%, 158px);
+  height: auto;
+  border-radius: 10px;
+}
+.bt-showcase .bt-preview:has(.bt-film-aurora) canvas.fitting { background: #203950; }
+.bt-showcase .bt-shortfall:not([hidden]) { display: block; }

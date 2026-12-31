@@ -131,6 +131,49 @@ app
       await click('.care-progress summary');
       assert.equal(await run('document.querySelector(".care-progress").open'), true);
       await click('#boutique-tab');
+      if (check3D) {
+        const before = await snapshot();
+        const result = await run(`(()=>{
+          const select = document.querySelector('.bt-studio select');
+          const pick=(field,value)=>{
+            field.value=value;
+            field.dispatchEvent(new Event('change'));
+          };
+          const controls=[...document.querySelectorAll('.bt-mix select')];
+          for(const group of SlothFashion.collections){
+            pick(select,group.key);
+            const button=document.querySelector('.bt-studio button');
+            if(button.hidden) throw Error('Hidden 3D try-on');
+            button.click();
+            if(controls.some(input=>!input.value.startsWith(group.key+'-')))throw Error('Incomplete '+group.name);
+          }
+          pick(controls[0],'briar-outfit');
+          pick(controls[4],'crown');
+          return controls.map(input=>input.value);
+        })()`);
+        assert.deepEqual(result, [
+          'briar-outfit',
+          'snow-layer',
+          'snow-pants',
+          'snow-shoes',
+          'crown',
+          'snow-accessory',
+        ]);
+        await delay(1400);
+        assert.ok(
+          await run("SlothyPlayable.isReady() && document.querySelector('.bt-save-form button').disabled")
+        );
+        await click('.bt-studio button:last-child');
+        await run(
+          "document.querySelector('.bt-studio select').selectedIndex=0;document.querySelector('.bt-studio select').dispatchEvent(new Event('change'))"
+        );
+        const after = await snapshot();
+        assert.deepEqual(after.inventory, before.inventory);
+        assert.deepEqual(after.equipped, before.equipped);
+        assert.deepEqual(after.looks, before.looks);
+        assert.equal(after.stats.coins, before.stats.coins);
+        console.log('Eight 3D collections, six independent slots and no try-on purchases verified');
+      }
       await click('.bt-shortcuts .bt-fast');
       const preview = '[aria-label="Preview Harbor tee"]';
       await click(preview);
@@ -149,21 +192,11 @@ app
       assert.equal(dressed.stats.coins, initial.stats.coins + 15 - 125);
       assert.equal(dressed.inventory.harbor, 1);
       console.log('single-tap care, pet feedback, free gift, try-on, dye and outfit swap verified');
-      await click('.bt-code summary');
-      const redeem = code =>
-        run(`document.querySelector('.bt-code-input').value = ${JSON.stringify(code)};
-          document.querySelector('.bt-code-form').requestSubmit();`);
-      await redeem('not-a-code');
-      await until(() =>
-        run('document.querySelector(".bt-code-status").textContent.includes("didn’t match")')
-      );
+      assert.equal(await run('document.querySelector(".bt-code") === null'), true);
+      const denied = await run('petHost.dispatch({type:"redeem-code",code:"example"})');
+      assert.equal(denied.ok, false);
       assert.equal((await snapshot()).stats.coins, dressed.stats.coins);
-      await redeem('dobbychompx2');
-      await until(() =>
-        run('document.querySelector(".bt-code-status").textContent === "3,000 coins added."')
-      );
-      assert.equal((await snapshot()).stats.coins, dressed.stats.coins + 3000);
-      console.log('Boutique rejects invalid codes and credits 3,000 coins through the save service');
+      console.log('Boutique test credits are unavailable');
       await run(
         'document.querySelector("#dna-tab").click(); document.querySelector(".recovery-code").open=true'
       );
@@ -260,12 +293,13 @@ app
       await delay(120);
       const updates = await run('window.cursorUpdates');
       win.close();
-      await until(() => !win.isVisible());
+      await until(() => run('document.querySelector("#pet-launcher").getAttribute("aria-label")==="Show Slothy"'));
+      assert.ok(win.isVisible());
       assert.equal(await run('petHost.dispatch({type:"pet"}).then(result=>result.ok)'), false);
       trayMenu.items.find(item => item.label === 'Show sloth').click();
-      await until(() => win.isVisible());
+      await until(() => run('!document.querySelector("body > canvas").hidden'));
       await until(() => run('window.cursorUpdates > ' + updates));
-      console.log('close-to-tray and stationary-cursor tracking after reopening verified');
+      console.log('close-to-portrait and stationary-cursor tracking after reopening verified');
       win.focus();
       await click('#pet-close');
       const portraitBounds = () =>
@@ -335,7 +369,7 @@ app
       assert.equal(restored.dye, 'Ocean');
       assert.deepEqual(restored.equipped, dressed.equipped);
       assert.deepEqual(restored.inventory, dressed.inventory);
-      assert.equal(restored.stats.coins, dressed.stats.coins + 3000);
+      assert.equal(restored.stats.coins, dressed.stats.coins);
       console.log('forced renderer crash recovered the renamed sloth, care and wardrobe');
       await click('#boutique-tab');
       await click('.bt-looks summary');

@@ -289,11 +289,6 @@
         next.room = look.room;
         return next;
       }
-      case 'redeem-code':
-        if (typeof action.code !== 'string' || action.code.trim() !== 'dobbychompx2')
-          throw new Error('That code didn’t match. Check it and try again.');
-        next.stats.coins = Math.min(Number.MAX_SAFE_INTEGER, next.stats.coins + 3000);
-        return next;
       case 'tend':
         wellness.tend(next.wellness, action.tool, next.updatedAt);
         next.stats.affection = percentage(next.stats.affection + 2);
@@ -382,10 +377,9 @@
         }
         if (
           item.slot &&
-          item.price === 0 &&
           (next.inventory[item.id] || next.equipped[item.slot] === item.id)
         ) {
-          throw new Error('This gift is already in your collection.');
+          throw new Error('This item is already in your collection.');
         }
         if (next.stats.coins < item.price) throw new Error('You need more coins for this item.');
         next.stats.coins -= item.price;

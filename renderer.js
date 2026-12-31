@@ -28,7 +28,7 @@
   let pendingNotes, notesTimer;
   let layout;
   let pointer;
-  let slothRect;
+  let slothRect, lightRegion;
   let debugRegions = [];
   let obstacles = [];
   let debug = {};
@@ -54,6 +54,8 @@
           ? 'Updates are checked in the background.'
           : 'Updates are unavailable in this build.');
     const label = $('release-status');
+    if ($('build-identity')) $('build-identity').textContent = 'Slothy! ' + (state.shellVersion || state.version) +
+      (state.build ? ' · ' + state.build.commit.slice(0, 10) + ' · Built ' + state.build.builtAt.slice(0, 10) + ' UTC' : '');
     const text = 'Content ' + state.version + ' · ' + state.channel + '. ' + notice;
     if (label.textContent !== text) label.textContent = text;
     $('check-update').hidden = !state.configured || state.testing;
@@ -277,7 +279,7 @@
   }
 
   function positionPortrait() {
-    if (!layout?.active) return;
+    if (!layout?.active && !layout?.restorePortrait) return;
     const area = visibleWorkArea();
     for (const [key, value] of Object.entries(area)) {
       document.documentElement.style.setProperty(`--work-${key}`, `${value}px`);
@@ -432,27 +434,18 @@
       lastPanelReport = reportKey;
       petHost.reportPanel(shopRect);
     }
+    const gap = pointer && globalThis.SlothyPlayable?.isReady() && !globalThis.SlothyPlayable.hit(pointer);
     const regions = layout?.active
       ? [
           bubbleRect,
           panelRect,
           visibleRect(hint),
           visibleRect(controls),
-          slothRect,
+          gap ? null : slothRect,
           ...fakeRegions(),
           ...(shop?.getRegions() || []),
         ].filter(Boolean)
       : [];
-    if (petHost.linux) {
-      const rectangles = [...regions, ...debugRegions];
-      const shape = JSON.stringify(rectangles);
-      if (shape !== lastShape) {
-        lastShape = shape;
-        petHost.shape(rectangles);
-      }
-      return;
-    }
-
     const inside = Boolean(
       layout?.active &&
         (held ||
@@ -464,6 +457,20 @@
                 pointer.x >= x && pointer.x < x + width && pointer.y >= y && pointer.y < y + height
             )))
     );
+    if (petHost.linux) {
+      // setShape clips paint as well as hits on X11. Only expose the
+      // additional pixels while the window ignores clicks over the light.
+      const rectangles = [...regions, ...debugRegions];
+      if (gap && slothRect) rectangles.push(slothRect);
+      if (lightRegion) rectangles.push(lightRegion);
+      const passThrough = !inside && !!(lightRegion || gap);
+      const shape = JSON.stringify([rectangles, passThrough]);
+      if (shape !== lastShape) {
+        lastShape = shape;
+        petHost.shape(rectangles, passThrough);
+      }
+      return;
+    }
     if (inside !== interactive) {
       interactive = inside;
       petHost.interactive(inside);
@@ -536,6 +543,7 @@
     }
     const changed = JSON.stringify(next) !== JSON.stringify(layout);
     layout = next;
+    boutique?.set3D(next.desktop3D && next.active);
     layoutUi();
     showFake();
     if (!next.active) {
@@ -543,6 +551,7 @@
       finishPortraitDrag();
       fakeDrag = null;
       debugRegions = [];
+      lightRegion = undefined;
       pointer = undefined;
       interactive = false;
       uiPressed = false;
@@ -695,7 +704,9 @@
     requestControls('toggle');
   });
   $('pet-close').addEventListener('click', closePanel);
-  if (!petHost.playtest3D && desktopDock) {
+  if (!petHost.playtest3D) $('playtest-controls')?.remove();
+  if (!petHost.open3D) $('preview-settings')?.remove();
+  if (petHost.open3D && !petHost.playtest3D && desktopDock) {
     $('preview-settings').hidden = false;
     $('open-3d').onclick = async () => {
       await saveNotes();
@@ -1057,6 +1068,10 @@
     const selected = panel.querySelector('.bt-preview[aria-pressed=true]');
     if (!selected) return;
     if (mirror.parentNode !== selected) selected.querySelector('canvas').after(mirror);
+    const showcase = selected.closest('.bt-showcase');
+    const heightForCard = showcase ? 180 : 144;
+    if (mirror.height !== heightForCard) mirror.height = heightForCard;
+    if (showcase && globalThis.SlothyPlayable?.closeup(mirror, 1.32, true)) return;
     const { x, y, width, height } = slothRect;
     if (!width || !height) return;
     const ratio = scene.width / innerWidth;
@@ -1130,6 +1145,7 @@
           mirror.remove();
         },
       });
+      boutique.set3D(layout?.desktop3D && layout.active);
       hud = SlothHud.createHud({ root: $('stats-panel'), dispatch });
       shop = SlothShop.createShop({
         root: $('shop-panel'),
@@ -1144,12 +1160,15 @@
       brain = SlothBrain.createBrain({
         canvas: document.querySelector('canvas[aria-label="Sloth desktop pet"]'),
         getSave: () =>
-          preview ? { ...save, equipped: { ...save.equipped, [preview.slot]: preview.id } } : save,
+          preview
+            ? { ...save, equipped: preview.ensemble ?? { ...save.equipped, [preview.slot]: preview.id } }
+            : save,
         onActivity: activity => {
           const indicator = $('pet-activity');
           if (indicator.textContent !== activity) indicator.textContent = activity;
         },
-        setRect(rect, marks = []) {
+        setRect(rect, marks = [], light) {
+          lightRegion = light;
           slothRect = rect;
           debugRegions = marks;
           queueRegions();

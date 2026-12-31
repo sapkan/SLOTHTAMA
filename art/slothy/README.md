@@ -1,10 +1,27 @@
-# Slothy, stage 1
+# Slothy desktop model
+
+The desktop pet uses the proportions from `Slothy-original-approved.blend`.
+Keep the matching `animal.bin`, `animal-lite.bin` and `groom.bin` together in
+`assets/slothy3d/approved/`. The claw and shoulder landmarks in
+`slothy-approved.js` are specific to that sculpt. Run
+`node --test slothy-approved.test.js` to check both meshes and pickup motion.
+
+## Alternate rear stance study
+
+`Slothy-ground.blend` has a rounder pelvis and folded rear legs. Its joint
+positions differ from the active model. Keep its exports separate.
+Rebuild the study with
+`blender -b --factory-startup --python-exit-code 1 -P tools/slothy3d/ground.py -- build/ground`.
+It was generated with Blender 4.3.2.
+
+## Historical studies
+
+### Slothy, stage 1
 
 [Owner's brief](../../docs/SLOTH_SPEC.md) · [Progress and review](../../docs/PROGRESS.md)
 
 `Slothy-study.blend` is a static, high-resolution proportion study. It lives
-outside the Electron and website asset lists. The app still uses the original
-Canvas renderer. The file is separate from the legacy clip pipeline's
+outside the Electron and website asset lists. The app used the Canvas renderer at that stage. The file is separate from the legacy clip pipeline's
 `sloth.blend`.
 
 ## Open the study

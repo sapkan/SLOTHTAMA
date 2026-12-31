@@ -71,10 +71,58 @@
     return gradient;
   }
 
+  const shell = ['#a17a4f', '#b89062', '#c19b6d', '#bc9567', '#b18b5f'];
+  function coatColors(dye) {
+    const swatch = SlothWellness.colors.find(color => color.name === dye && dye !== 'Original');
+    return swatch ? [swatch.value, swatch.value, swatch.value] : shell;
+  }
+
+  const canvas = ['#666e53', '#777e61', '#83896e', '#7b8366', '#70775d'];
+
   function seam(ctx, path, width, color) {
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.stroke(new Path2D(path));
+  }
+
+  function fittedCoat(ctx, rig, dye) {
+    fit(ctx, rig, () => {
+      const outline =
+        'M-51 -31Q-65 -20 -61 17Q-59 39 -36 43Q4 51 43 37Q61 29 63 11L60 -14Q53 -39 27 -41Q-15 -48 -51 -31Z';
+      panel(ctx, outline, () => {
+        ctx.fillStyle = shaded(ctx, 0, 0, 0, 43, coatColors(dye));
+        ctx.fillRect(-70, -52, 140, 104);
+        seam(ctx, 'M-54 25Q-20 37 27 28Q45 24 54 10', 6, '#fff2bb23');
+        seam(ctx, 'M-53 25Q-20 37 27 28Q45 24 54 10', 1.1, '#794818a1');
+        seam(ctx, 'M33 40Q51 12 48 -25M-52 27Q-60 0 -48 -32', 2, '#795c3f6b');
+        seam(ctx, 'M35 40Q53 12 50 -25', 1, '#f4dec276');
+        ctx.fillStyle = '#58391438';
+        ctx.fill(new Path2D('M-33 5Q-23 2 -11 5L-13 -11Q-22 -16 -33 -11Z'));
+        seam(ctx, 'M-34 5Q-23 2 -10 5', 2.2, '#fce3a4ad');
+        seam(ctx, 'M5 -23q17 3 24 13m-54 -20q12 5 22 4', 3, '#77401640');
+      });
+    });
+  }
+
+  function fittedSeat(ctx, rig) {
+    // Share the body transform so the waistband follows the torso through a turn.
+    fit(ctx, rig, () => {
+      const outline = 'M-25 -34Q-14 -8 -23 33Q-38 42 -52 32Q-67 20 -65 -2Q-66 -24 -52 -30Q-38 -36 -25 -34Z';
+      panel(ctx, outline, () => {
+        ctx.fillStyle = shaded(ctx, 0, 0, 0, 50, canvas);
+        ctx.fillRect(-69, -44, 62, 88);
+        seam(ctx, 'M-27 -35Q-15 -9 -25 34', 4, '#51594182');
+        seam(ctx, 'M-27 -35Q-15 -9 -25 34', 0.9, '#c7c8a881');
+        seam(ctx, 'M-51 7Q-45 10 -38 8L-38 -5Q-44 -9 -51 -5Z', 1.3, '#494e3b8a');
+      });
+    });
+  }
+
+  function normal(a, b) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    return length > 0.001 ? { x: -dy / length, y: dx / length } : { x: 0, y: 1 };
   }
 
   function harborSleeve(ctx, limb, dye) {
@@ -97,6 +145,101 @@
       seam(ctx, `M${cuff - 3} -12Q${cuff + 1} 0 ${cuff - 3} 13`, 3, '#263b4a');
       seam(ctx, `M${cuff - 5} -12Q${cuff - 1} 0 ${cuff - 5} 13`, 0.9, '#eadcc998');
     });
+    ctx.restore();
+  }
+
+  function fittedLeg(ctx, limb, sleeve, dye) {
+    const [root, bend, cuff] = [limb.shoulder.position, limb.hinge.position, limb.end.position];
+    const upper = normal(root, bend);
+    const lower = normal(bend, cuff);
+    const widths = sleeve ? [18, 15, 9] : [17, 14, 10];
+    const cap = { x: root.x + upper.y * 26, y: root.y - upper.x * 26 };
+    function edge(point, axis, width) {
+      return point.x + axis.x * width + ' ' + (point.y + axis.y * width);
+    }
+    const sides = [1, -1].map(sign => {
+      const [a, b, c] = widths.map(width => width * sign);
+      return {
+        start: edge(root, upper, a),
+        above: edge(bend, upper, b),
+        joint: edge(bend, { x: (upper.x + lower.x) / 2, y: (upper.y + lower.y) / 2 }, b),
+        below: edge(bend, lower, b),
+        end: edge(cuff, lower, c),
+      };
+    });
+    const [a, b] = sides;
+    const outline =
+      'M' +
+      a.start +
+      ' Q' +
+      a.above +
+      ' ' +
+      a.joint +
+      ' Q' +
+      a.below +
+      ' ' +
+      a.end +
+      ' L' +
+      b.end +
+      ' Q' +
+      b.below +
+      ' ' +
+      b.joint +
+      ' Q' +
+      b.above +
+      ' ' +
+      b.start +
+      ' Q' +
+      cap.x +
+      ' ' +
+      cap.y +
+      ' ' +
+      a.start +
+      'Z';
+    panel(ctx, outline, () => {
+      ctx.fillStyle = sleeve ? coatColors(dye)[1] : canvas[1];
+      const left = Math.min(root.x, bend.x, cuff.x) - 32;
+      const top = Math.min(root.y, bend.y, cuff.y) - 32;
+      const width = Math.max(root.x, bend.x, cuff.x) - left + 32;
+      const height = Math.max(root.y, bend.y, cuff.y) - top + 32;
+      ctx.fillRect(left, top, width, height);
+      // A small, diffuse shadow at the bend fades before the shoulder or hip.
+      const crease = ctx.createRadialGradient(bend.x, bend.y, 0, bend.x, bend.y, 26);
+      crease.addColorStop(0, '#3d302629');
+      crease.addColorStop(1, '#3d302600');
+      ctx.fillStyle = crease;
+      ctx.fillRect(left, top, width, height);
+      seam(ctx, 'M' + a.joint + ' Q' + a.below + ' ' + a.end, 1.15, '#33221450');
+      seam(
+        ctx,
+        'M' + edge(bend, upper, 14) + ' Q' + bend.x + ' ' + bend.y + ' ' + edge(bend, lower, -12),
+        1.5,
+        '#32251432'
+      );
+      seam(ctx, 'M' + a.end + ' L' + b.end, 6, sleeve ? '#795d45' : '#545b45');
+    });
+  }
+
+  function fittedBoot(ctx, limb) {
+    const paw = limb.end.position;
+    const axis = limb.contact?.normal ?? { x: -Math.cos(limb.handAngle), y: -Math.sin(limb.handAngle) };
+    const sole = limb.contact?.point ?? { x: paw.x - axis.x * 12, y: paw.y - axis.y * 12 };
+    ctx.save();
+    ctx.translate(sole.x, sole.y);
+    ctx.transform(axis.y, -axis.x, axis.x, axis.y, 0, 0);
+    const outline = 'M-11 0Q-15 2 -14 8L-10 14L-10 23Q0 27 9 23L10 12Q19 10 15 5Q15 0 11 0Z';
+    panel(
+      ctx,
+      outline,
+      () => {
+        ctx.fillStyle = shaded(ctx, 0, 11, 14, 0, ['#40645b', '#537b6e', '#698c7f', '#537b6e', '#41675d']);
+        ctx.fillRect(-20, -2, 42, 31);
+        seam(ctx, 'M-15 3Q1 2 19 3', 4, '#857350');
+        seam(ctx, 'M-11 22Q0 19 10 22', 4, '#194d45');
+        seam(ctx, 'M-8 9Q5 11 13 7', 1.5, '#a6dbbc69');
+      },
+      false
+    );
     ctx.restore();
   }
 
@@ -666,5 +809,5 @@
       ],
     };
   }
-  globalThis.SlothWardrobe = { fit, styles, harborSleeve };
+  globalThis.SlothWardrobe = { fit, styles, fittedCoat, fittedSeat, fittedLeg, fittedBoot, harborSleeve };
 })();

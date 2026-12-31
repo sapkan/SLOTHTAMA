@@ -1,4 +1,5 @@
 // Copyright (c) 2026 sapkan. All rights reserved.
+import './fashion.js';
 import { APPROVED_WRISTS, approvedCut } from './slothy-approved.js';
 
 // Rest coordinates use the suspended Blender study, in centimetres.
@@ -18,6 +19,7 @@ bool covered(vec3 p, int material, bool hair) {
 }
 `;
 
+const { pieces } = globalThis.SlothFashion;
 const tops = {
   harbor: '#345877',
   clover: '#699675',
@@ -57,10 +59,18 @@ const scarves = {
 export function coverageFor(game, approved) {
   const gear = game?.equipped ?? {};
   return [
-    Object.hasOwn(tops, gear.outfit) ? (approved && shortSleeves.has(gear.outfit) ? 0.5 : 1) : 0,
-    Number(Object.hasOwn(pants, gear.pants)),
-    Number(Object.hasOwn(shoes, gear.shoes)),
-    Number(Object.hasOwn(scarves, gear.scarf)),
+    approved && pieces.has(gear.outfit)
+      ? 2
+      : approved && pieces.has(gear.layer) && !gear.outfit
+        ? 3
+        : Object.hasOwn(tops, gear.outfit)
+          ? approved && shortSleeves.has(gear.outfit)
+            ? 0.5
+            : 1
+          : 0,
+    approved && pieces.has(gear.pants) ? 2 : Number(Object.hasOwn(pants, gear.pants)),
+    Number(Object.hasOwn(shoes, gear.shoes) || (approved && pieces.has(gear.shoes))),
+    Number(!approved && Object.hasOwn(scarves, gear.scarf)),
   ];
 }
 
@@ -91,17 +101,32 @@ function headAxis([x, y, z]) {
     0.106264 * x + 0.008677 * y + 0.9943 * z,
   ];
 }
-function mesh(kind) {
+function mesh(kind, pitch = 0, roll = 0) {
+  // Seat headwear on the brow around its band. All trim, gems and normals
+  // must turn with the crown, independent of the animated head transform.
+  const c = Math.cos(pitch),
+    s = Math.sin(pitch),
+    u = Math.cos(roll),
+    v = Math.sin(roll);
+  function tilt([x, y, z]) {
+    const h = s * y + c * z;
+    return [u * x - v * h, c * y - s * z, v * x + u * h];
+  }
   const data = [],
     indices = [];
-  function vertex(p, n, ink, shade = 1, ease = 0) {
+  let surfaceFinish = 0;
+  function vertex(p, n, ink, shade = 1, ease = 0, weave = surfaceFinish) {
     if (kind === 8) {
+      if (pitch || roll) {
+        p = add(tilt(add(p, [0, 1, -7])), [0, -1, 7]);
+        n = tilt(n);
+      }
       p = add([2.26, -24.3, 15.84], headAxis(p));
       n = headAxis(n);
     }
-    const index = data.length / 12;
+    const index = data.length / 13;
     const [r, g, b] = rgb(ink);
-    data.push(p[0] * 500, p[1] * 500, p[2] * 500, ...n, kind, r, g, b, shade, ease);
+    data.push(p[0] * 500, p[1] * 500, p[2] * 500, ...n, kind, r, g, b, shade, ease, weave);
     return index;
   }
   function quad(a, b, c, d) {
@@ -145,7 +170,18 @@ function mesh(kind) {
       return [add(points[i], times(n, radius)), n];
     });
   }
-  return { data, indices, vertex, quad, ringStrip, oval, pipe };
+  return {
+    data,
+    indices,
+    vertex,
+    quad,
+    ringStrip,
+    oval,
+    pipe,
+    finish(value) {
+      surfaceFinish = value;
+    },
+  };
 }
 
 function surface(body, approved) {
@@ -259,15 +295,29 @@ function patternFor(body, slot) {
   }
   const rim = new Map();
   const inner = new Map();
-  const ease = slot === 'pants' ? 0.95 : slot === 'scarf' || slot === 'shoes' ? 1.4 : 0.54;
+  const fitted = body.approved && (slot === 'pants' || slot === 'trousers');
+  const ease = fitted ? 0.34 : slot === 'pants' ? 0.95 : slot === 'scarf' || slot === 'shoes' ? 1.4 : 0.54;
   function sew(v) {
     if (v.index !== undefined) return v.index;
     const [x, y, z] = v.p;
-    const band = v.d < 1.32;
+    const band = v.d < (fitted ? 0.82 : 1.15);
     const fold = 0.07 * Math.sin(2 * y + 0.7 * x + z * 1.8) + 0.055 * Math.cos(0.8 * x + 2.7 * z);
-    const shade = v.ao * (band ? 0.93 : 1) * (0.97 + fold * 0.38);
+    let shade = v.ao * (band ? 0.93 : 1) * (0.97 + fold * 0.38);
+    let room = ease + (band ? 0.18 : 0) + fold;
+    if (body.approved && !fitted && y > 4) room += 0.32 * Math.min(1, (y - 4) / 3);
+    if (fitted) {
+      // The inseam recedes into the body where each thigh folds. Preserve
+      // the sculpted leg line instead of inflating the entire lower half.
+      const [fx, fy, fz] = APPROVED_WRISTS[x > 0 ? 0 : 2];
+      const radius = Math.hypot(x - fx, y - fy);
+      const leg = Math.max(0, Math.min(1, (14 - z) / 5));
+      const crease = Math.exp(-((radius - 4.9) ** 2) / 1.65) * leg;
+      const rib = Math.exp(-((z - fz - 2.2) ** 2) / 0.44) * Math.max(0, Math.min(1, 5 - radius));
+      shade *= 1 - 0.36 * crease - 0.15 * rib;
+      room = room * (1 - 0.58 * crease) + 0.19 * rib;
+    }
     v.index = points.length;
-    points.push([v.p, v.n, band, shade, ease + (band ? 0.18 : 0) + fold]);
+    points.push([v.p, v.n, band, shade, room]);
     if (v.d === 0) {
       inner.set(v.index, points.length);
       points.push([v.p, v.n, true, 0.53, -0.22]);
@@ -320,16 +370,65 @@ function patternFor(body, slot) {
   return pattern;
 }
 
+// A folded hem turns back inside each leg. Model the turn-up on the
+// ankle itself so its crease follows the paw when the knee is lifted.
+function ankleCuffs(cloth, color, edging) {
+  const profile = [
+    [1.46, 2.7],
+    [1.32, 3.49],
+    [1.52, 3.98],
+    [2.34, 4.04],
+    [2.56, 3.84],
+    [2.7, 3.66],
+    [3.35, 3.99],
+    [4.4, 3.89],
+    [5.6, 3.18],
+    [6.4, 1.8],
+  ];
+  for (const index of [0, 2]) {
+    const [x, y, z] = APPROVED_WRISTS[index];
+    cloth.ringStrip(
+      profile.length,
+      32,
+      row => (row < 4 ? edging : color),
+      (row, a) => {
+        const [height, radius] = profile[row];
+        const previous = profile[Math.max(0, row - 1)],
+          next = profile[Math.min(row + 1, profile.length - 1)];
+        const taper = (previous[1] - next[1]) / (next[0] - previous[0]);
+        const c = Math.cos(a),
+          s = Math.sin(a);
+        const drape = Math.max(0, height - 2.5);
+        return [
+          [
+            x + c * radius - Math.sign(x) * drape * 0.16,
+            y + s * radius + (index === 0 ? 0.2 : -0.12) * drape,
+            z + height + 0.15 * s,
+          ],
+          unit([c, s, taper]),
+        ];
+      }
+    );
+  }
+}
+
+// Shader material IDs 12–35 are the three panels for eight collections.
+// Use the next range for weaves, with separate trim at each opening.
+export const WEAVE_START = 36;
+const woven = ['harbor', 'plum-quilt', 'bee', 'clover', 'cloud', 'moss-knit', 'alpine'];
+
 // Reuse the same cut and seams when switching textiles or dyes.
 function garment(body, slot, id, base) {
   const cut = body.approved && slot === 'outfit' && shortSleeves.has(id) ? 'outfit-short' : slot;
   const pattern = patternFor(body, cut);
-  const cloth = mesh(slot === 'shoes' ? 9 : 7);
+  const weave = body.approved ? woven.indexOf(id) : -1;
+  const cloth = mesh(weave >= 0 ? WEAVE_START + weave : slot === 'shoes' ? 9 : 7);
   for (const [p, n, band, shade, ease] of pattern.points) {
-    const ink = band ? (trim[id] ?? cream) : thread(id, base, p);
-    cloth.vertex(p, n, ink, shade, ease + (!band && ink !== base ? 0.07 : 0));
+    const ink = band ? (trim[id] ?? cream) : weave >= 0 ? base : thread(id, base, p);
+    cloth.vertex(p, n, ink, shade, ease + (!band && ink !== base ? 0.07 : 0), band ? 0 : 1);
   }
   for (const index of pattern.indices) cloth.indices.push(index);
+  if (body.approved && slot === 'pants') ankleCuffs(cloth, base, trim[id]);
   return cloth;
 }
 
@@ -338,12 +437,24 @@ function garment(body, slot, id, base) {
 function boots(body, id) {
   if (body.approved) {
     const pair = mesh(9);
+    const tile = pieces.get(id)?.tile;
     for (const index of [0, 2]) {
       const [x, y, z] = APPROVED_WRISTS[index];
-      const cuff = id === 'trail-boots' ? '#4d362b' : id === 'starlit' ? gold : cream;
-      pair.oval([x, y - 0.62, z - 0.54], [3.6, 3.86, 2.55], shoes[id]);
+      const cuff =
+        tile !== undefined
+          ? cuffColors[tile]
+          : id === 'trail-boots'
+            ? '#4d362b'
+            : id === 'starlit'
+              ? gold
+              : cream;
+      pair.oval([x, y - 0.62, z - 0.54], [3.6, 3.86, 2.55], shoeColors[tile] ?? shoes[id]);
       pair.oval([x, y - 0.44, z - 1.72], [3.73, 4.04, 1.34], '#44362c');
       pair.oval([x, y + 0.22, z + 1.42], [3.44, 3.29, 1.0], cuff);
+      if (tile !== undefined) {
+        pair.oval([x, y, z + 1.15], [3.85, 3.91, 2.85], shoeColors[tile]);
+        pair.pipe(orbit(x, y, z + 2.05, 3.84, 3.92), 0.38, cuff, up);
+      }
     }
     return pair;
   }
@@ -445,8 +556,222 @@ function eyewear(id) {
   return part;
 }
 
+// The hat uses head-local centimetres. The last vertex channel, otherwise
+// unused by headwear, selects the fabric, metal or moving ornament shader.
+const finish = {
+  velvet: 1,
+  gilt: 2,
+  gem: 3,
+  charm: 4,
+  silk: 5,
+  ray: 6,
+  fold: 7,
+  knit: 8,
+  cap: 9,
+  felt: 10,
+  straw: 11,
+};
+
+function star(part, [x, y, z], radius, ink) {
+  part.ringStrip(3, 8, ink, (i, t) => {
+    const r = i === 1 ? radius * (Math.cos(4 * t) > 0 ? 1 : 0.28) : 0;
+    return [
+      [x + 0.79 * r * Math.cos(t), y + (i - 1) * radius * 0.23, z + r * Math.sin(t)],
+      unit([Math.cos(t) * r, i - 1, Math.sin(t) * r]),
+    ];
+  });
+}
+
+function stargazer(part) {
+  const edge = a => [
+    14.6 * Math.sin(a),
+    -1 - 10.6 * Math.cos(a),
+    7.5 + 1.32 * Math.sin(a + 0.32) + 0.53 * Math.sin(3 * a - 1),
+  ];
+  part.finish(finish.velvet);
+  // Turn back the underside of the rippled brim.
+  part.ringStrip(
+    9,
+    64,
+    i => (i < 4 ? '#271c3a' : '#623d89'),
+    (i, a) => {
+      const [x, y, z] = edge(a);
+      const f = 1 - Math.abs(i - 4) * 0.173;
+      return [
+        [x * f, (y + 1) * f - 1, 7 + (z - 7) * f + (i - 4) * 0.17],
+        unit([0.21 * Math.sin(a), -0.21 * Math.cos(a), i - 4]),
+      ];
+    }
+  );
+  part.finish(finish.gilt);
+  part.pipe(
+    curve(64, t => edge(t * tau)),
+    0.36,
+    '#cf9558',
+    up
+  );
+  part.finish(finish.fold);
+  const cut = [
+    [7.2, 9.3, 0],
+    [9.9, 8.1, -0.35],
+    [11.4, 7.3, -0.45],
+    [12, 7.7, -0.52],
+    [12.6, 6.6, -0.24],
+    [15.1, 5, 0.65],
+    [16.8, 4.7, 1.3],
+    [17.3, 4.1, 1.85],
+    [19.3, 3.7, 3.7],
+    [20.5, 3, 5.9],
+    [20.9, 2.25, 8.3],
+    [20.6, 1.45, 10.6],
+    [19.5, 0.84, 12.3],
+    [18.6, 0.09, 13.6],
+  ];
+  part.ringStrip(
+    cut.length,
+    48,
+    (i, j) => (i === 3 || i === 7 ? '#402460' : j % 8 === 0 ? '#67409e' : '#593793'),
+    (i, a) => {
+      const [z, r, dx] = cut[i];
+      const bend = Math.max(0, i - 6) * 0.27;
+      const arc = Math.sin(a) * r;
+      return [
+        [
+          dx + arc * Math.cos(bend),
+          -1 - Math.cos(a) * r * 0.9,
+          z - arc * Math.sin(bend) + (0.28 * Math.cos(3 * a) * r) / 8,
+        ],
+        unit([Math.sin(a) * Math.cos(bend), -Math.cos(a), 0.35 - Math.sin(a) * Math.sin(bend)]),
+      ];
+    }
+  );
+  const sash = (t, h) => [
+    8.95 * Math.sin(t) - 0.45,
+    -1 - 8.1 * Math.cos(t),
+    9.54 + h - 0.98 * Math.sin(t + 0.55),
+  ];
+  part.finish(finish.silk);
+  part.ringStrip(
+    5,
+    48,
+    i => ['#12758b', '#2bbeb4', '#74e3d7', '#26a7b7', '#1d607e'][i],
+    (i, t) => [sash(t, (i - 2) * 0.58), [Math.sin(t), -Math.cos(t), 0]]
+  );
+  part.finish(finish.gilt);
+  for (const h of [-1.19, 1.19])
+    part.pipe(
+      curve(48, t => sash(t * tau, h)),
+      0.24,
+      '#ffca6a',
+      up
+    );
+  // A crescent, open toward the tip, and a pendant suspended from the fold.
+  part.ringStrip(21, 12, '#ffd26a', (i, t) => {
+    const angle = 0.91 + (i * (tau - 1.82)) / 20;
+    const r = Math.sin((i * Math.PI) / 20) * 0.91;
+    const axis = [Math.cos(angle), 0, Math.sin(angle)];
+    const n = add(times(axis, Math.cos(t)), [0, Math.sin(t), 0]);
+    return [add(add([-1, -9.65, 10.42], times(axis, 2.72)), times(n, r)), n];
+  });
+  for (const [x, y, z, r] of [
+    [-4, -5.25, 14, 0.94],
+    [0.9, -6, 15.1, 1.1],
+    [3.4, -4.87, 18, 0.72],
+    [-6.9, -7, 9, 0.68],
+  ]) {
+    star(part, [x, y, z], r, '#ffeda2');
+  }
+  part.finish(finish.charm);
+  part.pipe(
+    [
+      [13.38, -1, 18.8],
+      [13.38, -1, 16.7],
+    ],
+    0.14,
+    gold
+  );
+  star(part, [13.38, -1, 15.43], 2.36, '#ffda76');
+}
+
+function coronet(part) {
+  const point = (t, r, h) => [Math.sin(t) * r, -1 - Math.cos(t) * r * 0.86, h];
+  const band = (r, h, size, ink) =>
+    part.pipe(
+      curve(56, t => point(t * tau, r, h)),
+      size,
+      ink,
+      up
+    );
+  part.finish(finish.velvet);
+  part.oval([0, -1, 10.66], [9.45, 7.95, 6.03], '#841433');
+  part.finish(finish.gilt);
+  part.ringStrip(
+    6,
+    64,
+    i => ['#94501b', '#ed9e2f', '#ffde76', '#c77b20', '#f2aa31', '#ffdc6e'][i],
+    (i, t) => [point(t, 9.25 + i * 0.1, 7.2 + 0.71 * i), [Math.sin(t), -Math.cos(t), 0]]
+  );
+  band(9.15, 7.04, 0.64, '#713018');
+  band(9.44, 7.44, 0.48, gold);
+  band(9.73, 10.7, 0.54, '#ffcf5a');
+  band(9.62, 8.1, 0.18, '#fff2ab');
+  for (let j = 0; j < 8; j++) {
+    const a = (j * tau) / 8 + 0.135;
+    part.finish(finish.gilt);
+    part.pipe(
+      curve(16, u => point(a, 9.72 * Math.cos(u * 1.57), 10.8 + 6.35 * Math.sin(u * 1.57))),
+      0.48,
+      '#ffbf42',
+      [Math.cos(a), Math.sin(a), 0]
+    );
+    const tip = j % 2 ? 14.45 : 15.78;
+    for (const sign of [-1, 1]) {
+      part.pipe(
+        curve(10, t => point(a + sign * 0.34 * (1 - t) ** 1.4, 9.8 + t, 10.76 + (tip - 10.76) * t)),
+        0.46,
+        '#ffcf58',
+        up
+      );
+    }
+    part.oval(point(a, 10.7, tip), [0.8, 0.8, 0.86], '#ffe28b');
+    part.oval(point(a, 9.68, 10.02), [2.07, 1.52, 2.55], '#ffca51');
+    part.oval(point(a + tau / 16, 9.9, 9.32), [0.64, 0.62, 0.67], '#fff4d2');
+    part.finish(finish.gem);
+    const jewel = point(a, 11.04, 10.04);
+    part.ringStrip(
+      5,
+      8,
+      (i, k) => ['#034346', '#039576', '#31e8bb', '#007360'][(i + k) % 4],
+      (i, t) => {
+        const size = [0.01, 0.82, 1, 0.69, 0.01][i];
+        const local = add(times([Math.cos(a), Math.sin(a), 0], Math.sin(t) * size * 1.7), [
+          0,
+          0,
+          Math.cos(t) * size * 2.07,
+        ]);
+        const p = add(local, times([Math.sin(a), -Math.cos(a), 0], (i - 2) * 0.55));
+        return [add(jewel, p), unit(p)];
+      }
+    );
+  }
+  part.finish(finish.gilt);
+  part.oval([0, -1, 17.5], [1.92, 1.75, 0.78], '#ffc555');
+  part.finish(finish.gem);
+  part.oval([0, -1, 19.37], [1.7, 1.65, 2.04], '#11c99a');
+  part.finish(finish.gilt);
+  band(1.68, 19.32, 0.21, '#ffdb60');
+  // A travelling fan of sun sparks separate from the moving metal glint.
+  for (const x of [-13, -8, 0, 8, 13]) {
+    part.finish(finish.ray + (13 + x) * 0.015);
+    star(part, [x, -1, 24.85 - 7.4 * (x / 13) ** 2], x === 0 ? 2.38 : 1.7, '#ffd55a');
+  }
+}
+
 function headwear(id) {
-  const part = mesh(8);
+  const flush = ['headphones', 'leaf-bow', 'daisy'].includes(id);
+  const part = flush
+    ? mesh(8)
+    : mesh(8, id === 'crown' ? 0.29 : id === 'witch' ? 0.23 : 0.16, id === 'witch' ? -0.08 : 0.05);
   if (id === 'headphones') {
     part.pipe(
       curve(32, t => [11.7 * Math.cos(t * Math.PI), 0, 2 + 9.35 * Math.sin(t * Math.PI)]),
@@ -458,13 +783,14 @@ function headwear(id) {
       part.oval([12.6 * side, 0, 1.84], [1.37, 2.85, 3.82], gold);
       part.oval([13.15 * side, 0, 1.84], [1.03, 2.23, 3.03], '#427c69');
     }
-  } else if (id === 'crown' || id === 'tiara') {
-    const tiara = id === 'tiara',
-      metal = tiara ? '#e9e4df' : gold;
+  } else if (id === 'crown') {
+    coronet(part);
+  } else if (id === 'tiara') {
+    const metal = '#e9e4df';
     part.pipe(orbit(0, -1.2, 7.7, 7.8, 6.25), 0.56, metal, up);
     part.ringStrip(8, 80, metal, (i, t) => {
       const h = 0.5 + 0.5 * Math.cos(t * 8);
-      const z = 7.58 + (i / 7) * (tiara ? 1 + h * 2.15 : 2.84 + h * 3.22);
+      const z = 7.58 + (i / 7) * (1 + h * 2.15);
       return [
         [(7.74 + i * 0.08) * Math.sin(t), -1.2 - (6.19 + i * 0.08) * Math.cos(t), z],
         [Math.sin(t), -Math.cos(t), 0],
@@ -472,7 +798,7 @@ function headwear(id) {
     });
     for (const side of [-1, 0, 1]) {
       const x = side * 5.58;
-      part.oval([x, side ? -6.04 : -7.8, 9.25], [0.99, 0.64, 1.27], tiara ? '#7fe4cf' : '#23775e');
+      part.oval([x, side ? -6.04 : -7.8, 9.25], [0.99, 0.64, 1.27], '#7fe4cf');
       part.oval([x, side ? -6.25 : -7.98, 9.73], [0.39, 0.49, 0.47], cream);
     }
   } else if (id === 'leaf-bow') {
@@ -504,22 +830,7 @@ function headwear(id) {
       part.oval([x, y - 0.93, 6.5], [1, 0.74, 1], '#efae2e');
     }
   } else if (id === 'witch') {
-    const plum = '#422f62';
-    part.oval([0, -1, 7.3], [11.75, 9.4, 0.96], plum);
-    part.ringStrip(
-      22,
-      32,
-      row => (row === 3 ? gold : plum),
-      (i, t) => {
-        const f = i / 21,
-          r = 7.6 * (1 - f);
-        return [
-          [Math.sin(t) * r + 5 * f * f * f, -1 + 0.86 * r * Math.cos(t), 7.26 + 11.6 * f],
-          [Math.sin(t) * 0.88, Math.cos(t) * 0.88, 0.48],
-        ];
-      }
-    );
-    part.oval([0, -6.94, 10.17], [1.6, 0.72, 1.6], gold);
+    stargazer(part);
   } else {
     const fabric = {
       'tide-cap': '#b83e38',
@@ -533,6 +844,7 @@ function headwear(id) {
       wool = id === 'watch-cap',
       beret = id === 'acorn';
     const trimInk = id === 'boater' ? '#253c54' : wool ? '#955629' : cap ? cream : '#472d28';
+    part.finish(wool ? finish.knit : cap ? finish.cap : id === 'boater' ? finish.straw : finish.felt);
     if (cap) part.oval([0, -7.3, 6.62], [8.57, 4.84, 0.59], fabric);
     else if (!beret && !wool) part.oval([0, -0.57, 6.54], [12, 10.1, 0.89], fabric);
     part.oval([beret ? 1.68 : 0, -1, 7.48], [beret ? 10.17 : 8.87, 7.78, beret ? 3.97 : 5.44], fabric);
@@ -554,9 +866,80 @@ function headwear(id) {
   return part;
 }
 
+// Attach the visible front of each collar to the head. Both ends tuck
+// into the ruff, so nothing can emerge on the belly or the hind legs.
+function collarArc() {
+  return curve(32, t => {
+    const a = (t - 0.5) * 3.1;
+    return [9.2 * Math.sin(a), -1.8 - 7.35 * Math.cos(a), -5.5 - 2.5 * Math.cos(a)];
+  });
+}
+
+function silkBow(part, color, trimColor) {
+  for (const side of [-1, 1]) {
+    // A pinched centre, pleated faces and a rolled, rounded outside fold.
+    part.ringStrip(
+      19,
+      28,
+      row => (row < 3 ? trimColor : color),
+      (row, a) => {
+        const t = row / 18;
+        const roll = Math.sqrt(1 - Math.max(0, (t - 0.76) / 0.24) ** 2);
+        const depth = Math.cos(a);
+        const height = Math.sin(a);
+        const fold = 1 - 0.36 * Math.cos(height * 5) * (1 - t);
+        return [
+          [
+            side * (0.28 + 4.6 * t),
+            -9.86 + t * t + depth * roll * fold,
+            -8.05 + 0.3 * t + height * roll * (0.7 + 1.9 * t),
+          ],
+          unit([side * (1 - roll - 0.23), depth * fold, height * 0.7]),
+        ];
+      }
+    );
+  }
+  part.oval([0, -10.35, -8.04], [1.17, 1.01, 1.36], trimColor);
+  part.oval([0, -11.25, -8.04], [0.56, 0.32, 0.63], gold);
+}
+
+function fittedNeckwear(id) {
+  const part = mesh(8);
+  const arc = collarArc();
+  const knit = id === 'knit-scarf';
+  const color = scarves[id];
+  if (id === 'ribbon') {
+    silkBow(part, '#cb4862', '#842942');
+  } else if (id === 'porthole') {
+    part.pipe(arc, 0.33, gold, up);
+    part.oval([0, -9.62, -8.62], [1.92, 0.8, 1.92], gold);
+    part.oval([0, -10.28, -8.62], [1.47, 0.44, 1.47], color);
+    part.oval([-0.38, -10.69, -8.21], [0.54, 0.19, 0.51], cream);
+  } else {
+    part.pipe(arc, knit ? 1.5 : 0.94, i => (knit && i % 5 === 1 ? '#a4b48c' : color), up);
+    if (knit) {
+      part.pipe(
+        arc.map(([x, y, z]) => [x, y - 0.21, z - 1.15]),
+        0.76,
+        trim[id],
+        up
+      );
+    } else {
+      part.ringStrip(12, 24, color, (i, a) => {
+        const t = i / 11;
+        const x = Math.cos(a),
+          y = Math.sin(a);
+        return [[x * 4.4 * (1 - t), -9.12 + 0.91 * y * (1 - t), -7.65 - 3.7 * t], unit([x * 0.3, y, -0.24])];
+      });
+      part.pipe(arc, 0.52, trim[id], up);
+    }
+  }
+  return part;
+}
+
 function neckwear(body, id) {
+  if (body.approved) return fittedNeckwear(id);
   const part = garment(body, 'scarf', id, scarves[id]);
-  if (body.approved) return part;
   if (id === 'porthole') {
     part.oval([10.12, -16.95, 13.75], [1.7, 2.87, 2.87], gold);
     part.oval([10.86, -16.95, 13.75], [1.37, 2.14, 2.14], '#33527e');
@@ -678,18 +1061,127 @@ function hammock() {
 function aura(id) {
   if (id === 'halo') {
     const part = mesh(8);
-    part.pipe(orbit(0, -2, 15.7, 9.4, 6.52), 0.63, '#ffd77a', up);
-    part.pipe(orbit(0, -2, 16.13, 9.4, 6.52), 0.22, cream, up);
+    const halo = orbit(0, -2, 15.7, 9.4, 6.52).map(([x, y, z]) => [x, y, z + 0.22 * y]);
+    part.pipe(halo, 0.63, '#ffd77a', up);
+    part.pipe(
+      halo.map(([x, y, z]) => [x, y, z + 0.43]),
+      0.22,
+      cream,
+      up
+    );
     return part;
   }
   const part = mesh(10);
-  const lights = ['#ebbbef', '#90c7ff', '#97ffcf', '#ffeea6', '#eda7e6'];
   const path = t => [16 * Math.cos(t * tau), 36 * Math.sin(t * tau), 21 + 14 * Math.cos(t * tau + 0.85)];
-  if (id === 'aurora') part.pipe(curve(64, path), 0.32, i => lights[Math.floor(i / 13)], up);
   for (let i = 0; i < 13; i++) {
     const point = path(i / 13);
     const r = 0.52 + 0.37 * Math.sin(i * 4) ** 2;
-    part.oval(point, [r, r, r], id === 'aurora' ? lights[i % 5] : '#ffdf78');
+    part.oval(point, [r, r, r], '#ffdf78');
+  }
+  return part;
+}
+
+// Each panel uses the Blender skin's rest vertices. The same skinning
+// weights move its lining and the outer surface, including during turns.
+function tailored(body, slot, tile) {
+  const bottom = slot === 'pants',
+    outer = slot === 'layer';
+  const pattern = patternFor(body, bottom ? 'trousers' : outer ? 'jacket' : 'blouse');
+  const cloth = mesh(12 + tile + (bottom ? 8 : outer ? 0 : 16));
+  for (const [p, n, band, ao, ease] of pattern.points) {
+    const [x, y, z] = p;
+    const compression = Math.max(0, Math.min(1, (z - 0.4) / 5));
+    let lift = bottom ? 0.04 : outer ? 1.05 : 0.48;
+    if (bottom && (tile === 3 || tile === 6)) lift += 0.32 * Math.exp(-(((z - 10) / 3) ** 2));
+    const fold = 0.13 * Math.cos(1.4 * z + 0.52 * y + Math.abs(x) * 0.42);
+    const bias = outer ? 0.16 * Math.sin(z * 0.35 + y * 0.21) : 0;
+    cloth.vertex(
+      p,
+      n,
+      band ? '#dacfc5' : '#ffffff',
+      Math.max(bottom ? 0.42 : 0.68, ao),
+      ease < 0 ? ease : (ease + lift + fold + bias) * compression
+    );
+  }
+  for (let i = 0; i < pattern.indices.length; i += 3) {
+    cloth.indices.push(pattern.indices[i], pattern.indices[i + 1], pattern.indices[i + 2]);
+  }
+  if (bottom) ankleCuffs(cloth, '#fdf9f6', '#c7b9ad');
+  return cloth;
+}
+
+const hatColors = ['#2b2326', '#771734', '#70264e', '#77804b', '#28499d', '#ff9e71', '#11647b', '#ffebd1'];
+const shoeColors = ['#30252a', '#601931', '#852632', '#ba7c43', '#27436b', '#525c36', '#27213d', '#925627'];
+const cuffColors = ['#605258', '#e4aa98', '#ffce8a', '#fae2b4', '#ed7722', '#f7e7c1', '#7c9fb9', '#ffe4c6'];
+function millinery(tile) {
+  const part = mesh(8, tile === 6 ? 0.08 : 0.15, tile === 2 ? -0.1 : 0.04);
+  const color = hatColors[tile];
+  part.finish(tile === 4 || tile === 7 ? finish.knit : tile === 0 ? finish.cap : finish.felt);
+  const brim = tile === 5,
+    band = tile === 6;
+  const skew = tile === 2 ? 2.5 : tile === 0 ? -1.5 : 0;
+  const height = [4, 3.6, 3.3, 3.1, 5.6, 2.8, 2.3, 5.5][tile];
+  if (!band) {
+    part.ringStrip(18, 56, color, (row, t) => {
+      const a = ((row / 17) * Math.PI) / 2;
+      const r = Math.cos(a) * (tile === 1 ? 1 + 0.095 * Math.cos(12 * t) : 1);
+      const top = Math.sin(a);
+      return [
+        [
+          skew * top + 9.7 * r * Math.sin(t),
+          -1 - 8.2 * r * Math.cos(t),
+          7.1 + (height + 1.5) * top + skew * 0.32 * Math.sin(t) * r,
+        ],
+        unit([r * Math.sin(t), -r * Math.cos(t), top]),
+      ];
+    });
+  }
+  part.pipe(orbit(0, -1, 7.2, 9.55, 8.27), tile === 4 || tile === 7 ? 1.48 : 1.12, color, up);
+  if (tile === 1) {
+    // Turn the ruffle back against the bonnet instead of ending in a
+    // straight edge. The two narrow rolls overlap the band underneath.
+    for (const rim of [0, 1]) {
+      part.pipe(
+        curve(96, u => {
+          const t = u * tau;
+          const r = 1 + 0.062 * Math.sin(14 * t);
+          return [
+            10.45 * r * Math.sin(t),
+            -1 - 9.1 * r * Math.cos(t),
+            7.1 + rim * 0.8 + 0.49 * Math.cos(14 * t),
+          ];
+        }),
+        0.57,
+        rim ? '#8e3248' : '#461b2e',
+        up
+      );
+    }
+  }
+  if (brim || tile === 0) part.oval([0, -7.6, 6.6], [8.5, 4.6, 0.57], color);
+  if (tile === 7) part.oval([0, -1, 14.7], [2.5, 2.5, 2.36], color);
+  if (tile === 3 || band) {
+    for (const sign of [-1, 1])
+      part.oval([-7 + sign * 1.72, -6, 8 + sign], [2.3, 1.3, band ? 2.6 : 1.5], color);
+    part.oval([-7, -7, 8], [1.35, 1.32, 1.32], band ? '#93cbcb' : color);
+  }
+  return part;
+}
+
+function jewelry(tile) {
+  if (tile === 2) return eyewear('glasses');
+  const part = mesh(8);
+  const ink = ['#c7b9aa', '#e7d6c9', gold, '#d87924', '#dedbe0', '#ffce52', '#dbebf6', '#8e1d39'][tile];
+  if (tile === 5) {
+    silkBow(part, ink, '#bc781e');
+    return part;
+  }
+  const scarf = tile === 7;
+  const line = collarArc();
+  part.pipe(line, scarf ? 1.46 : 0.43, ink, up);
+  if (tile === 3 || tile === 4 || tile === 6) {
+    for (let i = 0; i < line.length; i += 2) part.oval(line[i], [0.77, 0.76, 0.76], ink);
+  } else if (!scarf) {
+    part.oval([0, -9.6, -8.7], [tile === 0 ? 2.9 : 1.1, 0.88, tile === 0 ? 0.62 : 1.53], ink);
   }
   return part;
 }
@@ -712,9 +1204,10 @@ export function createClothes(gl, body, { approved = false } = {}) {
       [2, 1, 6],
       [3, 4, 7],
       [4, 1, 11],
+      [6, 1, 12],
     ]) {
       gl.enableVertexAttribArray(index);
-      gl.vertexAttribPointer(index, count, gl.FLOAT, false, 48, offset * 4);
+      gl.vertexAttribPointer(index, count, gl.FLOAT, false, 52, offset * 4);
     }
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers.triangles);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(part.indices), gl.STATIC_DRAW);
@@ -723,13 +1216,25 @@ export function createClothes(gl, body, { approved = false } = {}) {
     return buffers;
   }
   return game => {
-    for (const [slot, id] of Object.entries(game?.equipped ?? {})) {
+    const gear = game?.equipped ?? {};
+    // A collection fitting temporarily occupies the corresponding
+    // accessory mount. Leave the saved scarf or glasses untouched.
+    const fitting = approved && pieces.get(gear.accessory);
+    for (const [slot, id] of Object.entries(gear)) {
+      if (fitting && slot === (fitting.tile === 2 ? 'eyes' : 'scarf')) continue;
       if (!id) continue;
       const key = slot === 'outfit' ? id + game.dye : id;
       let buffers = slots.get(slot);
       if (buffers?.key !== key) {
         let part;
-        if (slot === 'outfit' && Object.hasOwn(tops, id)) {
+        const piece = approved && pieces.get(id);
+        if (piece && piece.slot === slot) {
+          const tile = piece.tile;
+          if (slot === 'shoes') part = boots(pattern, id);
+          else if (slot === 'hat') part = millinery(tile);
+          else if (slot === 'accessory') part = jewelry(tile);
+          else part = tailored(pattern, slot, tile);
+        } else if (slot === 'outfit' && Object.hasOwn(tops, id)) {
           const dye = globalThis.SlothWellness?.colors.find(
             c => c.name === game.dye && c.name !== 'Original'
           );
@@ -742,7 +1247,7 @@ export function createClothes(gl, body, { approved = false } = {}) {
           part = eyewear(id);
         else if (slot === 'held' && ['coffee', 'lantern'].includes(id)) part = held(id, approved);
         else if (slot === 'habitat' && id === 'velvet-hammock') part = hammock();
-        else if (slot === 'aura' && ['halo', 'fireflies', 'aurora'].includes(id)) part = aura(id);
+        else if (slot === 'aura' && ['halo', 'fireflies'].includes(id)) part = aura(id);
         if (!part) continue;
         buffers = upload(slot, key, part);
       }

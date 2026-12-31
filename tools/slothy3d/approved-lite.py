@@ -22,7 +22,7 @@ for obj in objects:
     reduction = obj.modifiers.get('Review mesh reduction')
     if reduction is None:
         reduction = obj.modifiers.new('Software triangle budget', 'DECIMATE')
-    reduction.ratio = .065 if surface == 0 else ratio
+    reduction.ratio = .045 if surface == 0 else ratio * .16
     reduction.use_collapse_triangulate = True
     parts.append((obj, surface))
 
