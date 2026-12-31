@@ -15,7 +15,7 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
-      - run: xvfb-run -a npx electron --no-sandbox --disable-gpu tools/qa/desktop
+      - run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a npx electron --no-sandbox --use-gl=angle --use-angle=gl --ignore-gpu-blocklist --disable-gpu-compositing tools/qa/desktop
       - run: xvfb-run -a npx electron --no-sandbox --disable-gpu tools/qa/live-update
 
   preview:
