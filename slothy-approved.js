@@ -25,7 +25,7 @@ export function approvedView(frame, grounded, reducedMotion) {
   // Shift the crown across the nape as it turns, with no change to the bind mesh.
   const opposite = (Math.sin((yaw * Math.PI) / 180) + 1) / 2;
   const pivot = grounded && !reducedMotion ? 4 * turn * (1 - turn) : 0;
-  return { side, yaw, step, pose: [opposite, lean, transfer, pivot] };
+  return { side, yaw, step, grounded, pose: [opposite, lean, transfer, pivot] };
 }
 
 // The patrol's torso offset includes room for the flat rig. The 3D model
@@ -69,6 +69,24 @@ function limitGrip(x, z, radiusX, radiusZ, normal) {
   return [x / length, z / length];
 }
 
+// Leave the normal stride alone. Ease into a short reach instead of
+// spreading the wrist vertices over the longer, flat rig's gesture arc.
+function soften(delta, free, limit) {
+  const excess = Math.abs(delta) - free;
+  if (excess <= 0) return delta;
+  return Math.sign(delta) * (free + (limit - free) * Math.tanh(excess / (limit - free)));
+}
+
+export function visibleWrist(pose, index) {
+  const [x, y, z] = APPROVED_WRISTS[index];
+  const angle = pose.yaw * Math.PI / 180;
+  const { paws } = pose.game;
+  return {
+    x: APPROVED_ZOOM * (x * Math.cos(angle) + y * Math.sin(angle) + paws[index * 2]),
+    y: APPROVED_ZOOM * (z - 12.5 + paws[index * 2 + 1]),
+  };
+}
+
 export function approvedPaws(limbs, center, view, airborne = false) {
   const angle = (view.yaw * Math.PI) / 180;
   const rightX = Math.cos(angle);
@@ -95,7 +113,17 @@ export function approvedPaws(limbs, center, view, airborne = false) {
       span,
       normal && { x: normal.x * view.side, y: normal.y }
     );
-    return [root + reachX - (rightX * tipX + rightY * tipY), rootZ + reachZ - tipZ];
+    const dx = root + reachX - (rightX * tipX + rightY * tipY);
+    const dz = rootZ + reachZ - tipZ;
+    if (!airborne && view.grounded && i % 2 && (!normal || Math.abs(normal.x) < 0.001)) {
+      // Fade out through the pivot. Preserve the floor height of planted toes.
+      const profile = smoothstep(0.55, 0.96, Math.abs(rightY));
+      return [
+        dx + profile * (soften(dx, 2, 3.8) - dx),
+        normal ? dz : dz + profile * (soften(dz, 2.5, 5.6) - dz),
+      ];
+    }
+    return [dx, dz];
   });
 }
 
@@ -340,6 +368,11 @@ export function approvedSkinWeights() {
           const grip =
             (1 - smoothstep(2.3, 6.8, pz - fz)) * (1 - smoothstep(4.1, 6.2, Math.hypot(px - fx, py - fy)));
           influence = Math.max(influence, grip);
+        } else {
+          // Carry the fluffy wrist and its cuff as one rounded volume.
+          const [fx, fy, fz] = APPROVED_WRISTS[leg];
+          const core = 1 - smoothstep(3.7, 6.7, Math.hypot(px - fx, py - fy, pz - fz));
+          influence = Math.max(influence, core);
         }
         data[offset + leg] = Math.round(influence * 255);
       }

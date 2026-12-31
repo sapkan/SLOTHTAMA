@@ -232,3 +232,26 @@ test('carried limbs stay bounded with fast pointer changes and reduced motion su
     assert.deepEqual(a, b);
   }
 });
+
+test('floor gestures keep both wrists compact and clickable in either profile', async () => {
+  const { approvedPaws, approvedView, visibleWrist, APPROVED_ZOOM } = await model;
+  const center = { x: 0, y: 44 };
+  for (const side of [-1, 1]) {
+    const view = approvedView(frame(side), true, false);
+    for (const index of [1, 3]) {
+      for (const x of [-108, 65, 130, 220]) {
+        const limbs = Array.from({ length: 4 }, () => ({ end: { position: { x, y: 88 } } }));
+        const paws = approvedPaws(limbs, center, view);
+        assert.ok(Math.abs(paws[index * 2]) <= 3.801);
+        assert.ok(Math.abs(paws[index * 2 + 1]) <= 5.601);
+        const wrist = visibleWrist({ yaw: view.yaw, game: { paws } }, index);
+        const rest = index === 1 ? 31.1 : 18.1;
+        assert.ok(Math.abs(wrist.x / APPROVED_ZOOM - side * rest) <= 3.801);
+        const contact = { point: { x, y: 0 }, normal: { x: 0, y: 1 } };
+        const planted = approvedPaws(limbs.map(() => ({ contact })), center, view);
+        const toe = index === 1 ? 1.22 : 1.32;
+        assert.ok(Math.abs(center.y + APPROVED_ZOOM * (toe + planted[index * 2 + 1] - 12.5) - 0.75) < 1e-8);
+      }
+    }
+  }
+});

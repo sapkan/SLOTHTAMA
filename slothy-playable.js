@@ -8,6 +8,7 @@ import {
   approvedGripInset,
   approvedPaws,
   approvedView,
+  visibleWrist,
 } from './slothy-approved.js';
 import { PAINT_WIDTH, PAINT_HEIGHT, pointInFrame } from './slothy-placement.js';
 
@@ -319,6 +320,15 @@ window.SlothyPlayable = {
     const col = Math.floor(48 * (x / PAINT_WIDTH + 0.5));
     const row = Math.floor(34 * (y / PAINT_HEIGHT + 0.5));
     return col >= 0 && col < 48 && row >= 0 && row < 34 && alpha[(row * 48 + col) * 4 + 3] > 18;
+  },
+  wrist(index, scale) {
+    if (!displayed || !ready || !painted?.game?.paws || failed || !enabled) return;
+    const { center, d, n } = displayed;
+    const p = visibleWrist(painted, index);
+    return {
+      x: center.x + scale * (d.x * p.x + n.x * p.y),
+      y: center.y + scale * (d.y * p.x + n.y * p.y),
+    };
   },
   grab(pointer) {
     if (!enabled || failed || !displayed || !ready) return undefined;

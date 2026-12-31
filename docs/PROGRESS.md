@@ -239,3 +239,10 @@ The [fit check](fashion/fit-check.png) shows the actual 3D renderer with sampled
 - Regenerated all three Boutique loops. Inspected the three models from several views, 41 catalog wearables, 48 mix-and-match collection pieces and eight complete looks. The individual item sheets use one pose. Exhaustive pose and outfit combinations, native Windows and macOS and battery impact remain untested.
 - The isolated Linux Electron checks found all 47 type badges within the cards in both modes. Previewing the three samples kept inventory, equipment, coins and looks unchanged. Saw an X11 click reach the window under the glow and verified dragging the body. All 72 boundary tests, 178 unit tests, lint and the desktop smoke test passed, including recovery from the intentional renderer crash.
 - Awaiting review before changing equip rules, category filters or other tier designs. No deployment.
+
+### Beta 9 follow-up — front paw during a step
+
+- Reproduced a long, narrow forearm in the previous clip and captured a more extreme reach in Electron. The near paw could move 19.65 cm sideways from its sculpted position while the wrist fur lagged. The old patrol rig and the 3D mesh have different reach.
+- Softened forepaw travel in floor and window-top profiles. The wrist core now carries the coat and sleeve. Project the high-five hit point from the rendered wrist. The same bare profile replay stayed within 3.8 cm horizontally. Height of planted toes is preserved.
+- Inspected both new Linux Electron recordings and the combined 22-second clip, including 24 samples of the first three seconds. Tested both facing directions numerically. 179 unit tests, lint, desktop smoke and built-site verification passed.
+- Next: check live high-five taps on other hardware and rebuild installers from this branch before release. The previous AppImage predates this correction.
