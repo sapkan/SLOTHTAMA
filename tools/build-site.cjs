@@ -22,12 +22,18 @@ function card(key, platform, asset, version) {
     ? `<a class="button primary" data-download="${key}" href="${html(asset.url)}">Download for ${platform.label}${older ? ' (older beta)' : ''}</a>`
     : '<button class="button" type="button" disabled>Download unavailable</button>';
   const metadata = asset
-    ? `<dl><dt>Version</dt><dd>${html(assetVersion)}</dd><dt>Size</dt><dd>${Math.ceil(asset.bytes / 1_000_000)} MB</dd><dt>Released</dt><dd>${new Date(asset.date).toISOString().slice(0, 10)}</dd><dt>SHA-256</dt><dd><code>${asset.sha256}</code></dd></dl>`
+    ? `<dl><dt>Version</dt><dd>${html(assetVersion)}</dd><dt>Size</dt><dd>${Math.ceil(asset.bytes / 1_000_000)} MB</dd><dt>Released</dt><dd>${new Date(asset.date).toISOString().slice(0, 10)}</dd></dl><details><summary>Check file integrity (SHA-256)</summary><code>${asset.sha256}</code></details>`
     : '';
   const note = older
     ? `<p>This is an earlier build. Version ${html(version)} is not yet available for Mac.</p>`
     : '';
-  return `<li><h3>${platform.label}</h3><p>${platform.format}</p>${control}${note}${metadata}</li>`;
+  const instructions = {
+    windows: 'Open the downloaded .exe and follow the installer. Look for the little portrait in the upper left.',
+    macos: 'Open the .dmg, drag Slothy! into Applications, then open it from there.',
+    linux: 'In file properties, allow the AppImage to run as a program. Double-click it to start Slothy!',
+  };
+  const help = asset ? `<p class="install-help">${instructions[key]}</p>` : '';
+  return `<li><h3>${platform.label}</h3><p>${platform.format}</p>${control}${note}${help}${metadata}</li>`;
 }
 function page(title, body, code, base) {
   return `<!DOCTYPE html>
@@ -108,7 +114,7 @@ async function run() {
     )
     .replace(
       '<!-- hero media -->',
-      '<video controls muted playsinline loop preload="none" poster="screenshots/desktop-closeup.webp" width="960" height="720" aria-label="Slothy walks along the desktop while a checklist is used"><source src="screenshots/desktop-closeup.webm" type="video/webm"></video>'
+      '<video controls muted playsinline loop preload="none" poster="screenshots/slothy-3d.webp" width="304" height="228" aria-label="Slothy with and without a striped tee in the upcoming 3D desktop app"><source src="screenshots/slothy-3d.webm" type="video/webm"></video>'
     )
     .replace('<!-- release status -->', status)
     .replace('<!-- footer version -->', html(published ? 'Version ' + manifest.version : 'Release pending'))

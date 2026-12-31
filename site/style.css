@@ -116,7 +116,19 @@ figcaption button { min-height:44px; background:transparent; padding:6px 13px; m
 .platforms li p { min-height:2.2em; }
 .platforms dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:4px 12px; margin-bottom:0; }
 .platforms dt { color:var(--muted); }
-.platforms dt:last-of-type, .platforms dd:last-of-type { grid-column:1 / -1; }
+.platforms details { margin-top:14px; min-width:0; overflow-wrap:anywhere; }
+.platforms .install-help { margin-block:16px 0; }
+@media (min-width:801px) {
+  .platforms { row-gap:0; }
+  .platforms > li { display:grid; grid-row:span 7; grid-template-rows:subgrid; row-gap:0; grid-template-columns:minmax(0,1fr); align-items:start; }
+  .platforms .button { justify-self:start; }
+  .platforms .install-help { grid-row:5; }
+  .platforms dl { grid-row:6; }
+  .platforms details { grid-row:7; }
+}
+@media (max-width:800px) {
+  .home .platforms { gap:18px; }
+}
 .platforms dd { margin:0; overflow-wrap:anywhere; }
 .platforms code { font:1rem/1.5 ui-monospace,monospace; }
 iframe { display:block; width:100%; height:815px; background:var(--paper); border:1px solid var(--line); border-radius:var(--radius); }
