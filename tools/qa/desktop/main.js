@@ -293,7 +293,9 @@ app
       await delay(120);
       const updates = await run('window.cursorUpdates');
       win.close();
-      await until(() => run('document.querySelector("#pet-launcher").getAttribute("aria-label")==="Show Slothy"'));
+      await until(() =>
+        run('document.querySelector("#pet-launcher").getAttribute("aria-label")==="Show Slothy"')
+      );
       assert.ok(win.isVisible());
       assert.equal(await run('petHost.dispatch({type:"pet"}).then(result=>result.ok)'), false);
       trayMenu.items.find(item => item.label === 'Show sloth').click();

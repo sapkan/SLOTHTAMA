@@ -498,8 +498,8 @@
       }
       cursor = pointer;
       const hand = animation.rig.limbs.some((limb, index) => {
-        const p = globalThis.SlothyPlayable?.wrist?.(index, animation.scale) ??
-          animation.toWorld(limb.end.position);
+        const p =
+          globalThis.SlothyPlayable?.wrist?.(index, animation.scale) ?? animation.toWorld(limb.end.position);
         return (
           limb.fore &&
           !limb.planted &&

@@ -11,7 +11,9 @@ function subscribe(channel, callback) {
 
 contextBridge.exposeInMainWorld('petHost', {
   playtest3D: process.argv.includes('--slothy-playtest-renderer'),
-  ...(process.argv.includes('--slothy-playtest-renderer') ? { playtestTime: minutes => ipcRenderer.invoke('pet:playtest-time', minutes) } : {}),
+  ...(process.argv.includes('--slothy-playtest-renderer')
+    ? { playtestTime: minutes => ipcRenderer.invoke('pet:playtest-time', minutes) }
+    : {}),
   onObstacles: callback => subscribe('obstacles:update', callback),
   onIdle: callback => subscribe('pet:idle', callback),
   onCursor: callback => subscribe('pet:cursor', callback),

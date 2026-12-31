@@ -84,6 +84,20 @@ async function main() {
     console.log(asset.name + ' · ' + asset.bytes + ' bytes · SHA-256 ' + asset.sha256);
   }
 
+  // An installer is ready only after this job has verified every uploaded digest.
+  // Keep the release private until all three platform checks have completed.
+  const marker = 'verified-' + platform + '.txt';
+  fs.writeFileSync(path.join(directory, marker), tag + '\n');
+  if (!uploaded.has(marker)) gh(['release', 'upload', tag, '--repo', repo, path.join(directory, marker)]);
+  const complete = new Set(
+    list()
+      .filter(a => a.state === 'uploaded')
+      .map(a => a.name)
+  );
+  if (release.draft && !Object.keys(targets).every(key => complete.has('verified-' + key + '.txt'))) {
+    console.log('Verified ' + platform + '. Waiting for the other platforms before publishing.');
+    return;
+  }
   if (release.draft)
     gh([
       'release',

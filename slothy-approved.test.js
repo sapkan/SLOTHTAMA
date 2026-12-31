@@ -248,7 +248,11 @@ test('floor gestures keep both wrists compact and clickable in either profile', 
         const rest = index === 1 ? 31.1 : 18.1;
         assert.ok(Math.abs(wrist.x / APPROVED_ZOOM - side * rest) <= 3.801);
         const contact = { point: { x, y: 0 }, normal: { x: 0, y: 1 } };
-        const planted = approvedPaws(limbs.map(() => ({ contact })), center, view);
+        const planted = approvedPaws(
+          limbs.map(() => ({ contact })),
+          center,
+          view
+        );
         const toe = index === 1 ? 1.22 : 1.32;
         assert.ok(Math.abs(center.y + APPROVED_ZOOM * (toe + planted[index * 2 + 1] - 12.5) - 0.75) < 1e-8);
       }

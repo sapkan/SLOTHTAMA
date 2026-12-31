@@ -375,10 +375,7 @@
         if (!item || !Number.isSafeInteger(item.price) || item.price < 0) {
           throw new Error('This item is unavailable.');
         }
-        if (
-          item.slot &&
-          (next.inventory[item.id] || next.equipped[item.slot] === item.id)
-        ) {
+        if (item.slot && (next.inventory[item.id] || next.equipped[item.slot] === item.id)) {
           throw new Error('This item is already in your collection.');
         }
         if (next.stats.coins < item.price) throw new Error('You need more coins for this item.');

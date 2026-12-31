@@ -79,7 +79,7 @@ function soften(delta, free, limit) {
 
 export function visibleWrist(pose, index) {
   const [x, y, z] = APPROVED_WRISTS[index];
-  const angle = pose.yaw * Math.PI / 180;
+  const angle = (pose.yaw * Math.PI) / 180;
   const { paws } = pose.game;
   return {
     x: APPROVED_ZOOM * (x * Math.cos(angle) + y * Math.sin(angle) + paws[index * 2]),

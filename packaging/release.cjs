@@ -10,7 +10,9 @@ function required(name) {
 const config = {
   extraMetadata: {
     slothyBuild: {
-      commit: require('node:child_process').execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+      commit: require('node:child_process')
+        .execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' })
+        .trim(),
       builtAt: new Date().toISOString(),
     },
   },

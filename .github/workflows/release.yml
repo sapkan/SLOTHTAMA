@@ -136,9 +136,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.mac_only && '[{"os":"macos-15-intel","platform":"mac"}]' || '[{"os":"ubuntu-latest","platform":"linux"},{"os":"windows-latest","platform":"win"},{"os":"macos-latest","platform":"mac"}]') }}
+        include: ${{ fromJSON(inputs.mac_only && '[{"os":"macos-15-intel","platform":"mac"}]' || '[{"os":"ubuntu-latest","platform":"linux"},{"os":"windows-latest","platform":"win"},{"os":"macos-15-intel","platform":"mac"}]') }}
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.platform == 'mac' }}
     timeout-minutes: 45
     environment: ${{ needs.prepare.outputs.tag != '' && !inputs.publish_beta && 'distribution-signing' || 'distribution-check' }}
     env:

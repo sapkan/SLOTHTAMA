@@ -54,8 +54,13 @@
           ? 'Updates are checked in the background.'
           : 'Updates are unavailable in this build.');
     const label = $('release-status');
-    if ($('build-identity')) $('build-identity').textContent = 'Slothy! ' + (state.shellVersion || state.version) +
-      (state.build ? ' · ' + state.build.commit.slice(0, 10) + ' · Built ' + state.build.builtAt.slice(0, 10) + ' UTC' : '');
+    if ($('build-identity'))
+      $('build-identity').textContent =
+        'Slothy! ' +
+        (state.shellVersion || state.version) +
+        (state.build
+          ? ' · ' + state.build.commit.slice(0, 10) + ' · Built ' + state.build.builtAt.slice(0, 10) + ' UTC'
+          : '');
     const text = 'Content ' + state.version + ' · ' + state.channel + '. ' + notice;
     if (label.textContent !== text) label.textContent = text;
     $('check-update').hidden = !state.configured || state.testing;

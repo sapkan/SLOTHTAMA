@@ -29,7 +29,14 @@ async function run() {
   openSave(file, { items }).importState(golden);
   const args = ['--user-data-dir=' + profile, '--remote-debugging-port=0', '--disable-gpu'];
   if (process.env.SLOTH_QA_SOFTWARE === '1') {
-    args.splice(args.indexOf('--disable-gpu'), 1, '--use-gl=angle', '--use-angle=gl', '--ignore-gpu-blocklist', '--disable-gpu-compositing');
+    args.splice(
+      args.indexOf('--disable-gpu'),
+      1,
+      '--use-gl=angle',
+      '--use-angle=gl',
+      '--ignore-gpu-blocklist',
+      '--disable-gpu-compositing'
+    );
   }
   if (process.platform === 'linux') args.push('--no-sandbox', '--ozone-platform=x11');
   const linux = process.platform === 'linux';

@@ -638,37 +638,41 @@ export async function coatRenderer(canvas, surface, { approved = false, direct =
   // Software WebGL benefits from one indexed draw instead of thousands of instanced strips.
   const batch = approved && software && direct;
   const count = batch ? Math.ceil(locks * 0.06) : locks;
-  const shader = batch ? hairShader.replace('gl_VertexID/2', '(gl_VertexID%4)/2')
-    .replace('gl_InstanceID%16','(gl_VertexID/4)%16').replace('axis * width','axis * width * 2.1') : hairShader;
+  const shader = batch
+    ? hairShader
+        .replace('gl_VertexID/2', '(gl_VertexID%4)/2')
+        .replace('gl_InstanceID%16', '(gl_VertexID/4)%16')
+        .replace('axis * width', 'axis * width * 2.1')
+    : hairShader;
   const coat = program(gl, approvedLight(shader), hairPixel, approved);
-  function cards(input,stride) {
+  function cards(input, stride) {
     if (!batch) return input;
-    const data = new Uint8Array(count*4*stride);
-    for(let i=0;i<count;i++){
-      const root=input.subarray(i*stride,(i+1)*stride);
-      for(let j=0;j<4;j++) data.set(root,(i*4+j)*stride);
+    const data = new Uint8Array(count * 4 * stride);
+    for (let i = 0; i < count; i++) {
+      const root = input.subarray(i * stride, (i + 1) * stride);
+      for (let j = 0; j < 4; j++) data.set(root, (i * 4 + j) * stride);
     }
     return data;
   }
-  upload(gl.ARRAY_BUFFER,cards(new Uint8Array(hair.buffer,8),20));
+  upload(gl.ARRAY_BUFFER, cards(new Uint8Array(hair.buffer, 8), 20));
   attribute(0, 3, gl.SHORT, 0, false, true);
   attribute(1, 3, gl.BYTE, 6, true, true);
   attribute(2, 1, gl.UNSIGNED_BYTE, 9, true, true);
   attribute(3, 3, gl.SHORT, 10, false, true);
   attribute(4, 4, gl.UNSIGNED_BYTE, 16, true, true);
   if (approved) {
-    upload(gl.ARRAY_BUFFER, cards(approvedGroomMasks(hair, count),1));
+    upload(gl.ARRAY_BUFFER, cards(approvedGroomMasks(hair, count), 1));
     gl.enableVertexAttribArray(5);
     gl.vertexAttribPointer(5, 1, gl.UNSIGNED_BYTE, false, 1, 0);
     gl.vertexAttribDivisor(5, 1);
-    if(batch){
-      for(let j=0;j<6;j++)gl.vertexAttribDivisor(j,0);
-      const triangles=new Uint32Array(count*6);
-      for(let i=0;i<count;i++){
-        const v=4*i;
-        triangles.set([v,v+1,v+2,v+2,v+1,v+3],i*6);
+    if (batch) {
+      for (let j = 0; j < 6; j++) gl.vertexAttribDivisor(j, 0);
+      const triangles = new Uint32Array(count * 6);
+      for (let i = 0; i < count; i++) {
+        const v = 4 * i;
+        triangles.set([v, v + 1, v + 2, v + 2, v + 1, v + 3], i * 6);
       }
-      upload(gl.ELEMENT_ARRAY_BUFFER,triangles);
+      upload(gl.ELEMENT_ARRAY_BUFFER, triangles);
     }
     const { width, height, depth, data } = approvedSkinWeights();
     gl.activeTexture(gl.TEXTURE1);
@@ -731,7 +735,9 @@ export async function coatRenderer(canvas, surface, { approved = false, direct =
     const pixelRatio = view.pixelRatio ?? globalThis.devicePixelRatio ?? 1;
     const ratio = moving
       ? software
-        ? batch ? .5 : .66
+        ? batch
+          ? 0.5
+          : 0.66
         : Math.min(1.25, pixelRatio)
       : software
         ? 1
@@ -762,7 +768,9 @@ export async function coatRenderer(canvas, surface, { approved = false, direct =
     camera.game = view.game;
     camera.guideSegments = approved && software ? 1 : 3;
     camera.dressed =
-      !batch && canCast && Object.entries(view.game?.equipped ?? {}).some(([slot, id]) => id && slot !== 'aura');
+      !batch &&
+      canCast &&
+      Object.entries(view.game?.equipped ?? {}).some(([slot, id]) => id && slot !== 'aura');
     if (camera.dressed) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, shadows);
       gl.viewport(0, 0, shadowSize, shadowSize);
@@ -785,17 +793,18 @@ export async function coatRenderer(canvas, surface, { approved = false, direct =
       gl.ONE,
       gl.ONE_MINUS_SRC_ALPHA
     );
-    if(batch)gl.drawElements(gl.TRIANGLES,count*6,gl.UNSIGNED_INT,0);
-    else gl.drawArraysInstanced(
-      gl.TRIANGLE_STRIP,
-      0,
-      2 * (camera.guideSegments + 1),
-      view.game && software
-        ? Math.ceil(locks * (approved ? 0.24 : 0.18))
-        : moving && software
-          ? Math.ceil(locks * 0.26)
-          : locks
-    );
+    if (batch) gl.drawElements(gl.TRIANGLES, count * 6, gl.UNSIGNED_INT, 0);
+    else
+      gl.drawArraysInstanced(
+        gl.TRIANGLE_STRIP,
+        0,
+        2 * (camera.guideSegments + 1),
+        view.game && software
+          ? Math.ceil(locks * (approved ? 0.24 : 0.18))
+          : moving && software
+            ? Math.ceil(locks * 0.26)
+            : locks
+      );
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.disable(gl.BLEND);
     if (direct && !software) return { bitmap: surface.transferToImageBitmap() };

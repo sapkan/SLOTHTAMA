@@ -28,7 +28,8 @@ function card(key, platform, asset, version) {
     ? `<p>This is an earlier build. Version ${html(version)} is not yet available for Mac.</p>`
     : '';
   const instructions = {
-    windows: 'Open the downloaded .exe and follow the installer. Look for the little portrait in the upper left.',
+    windows:
+      'Open the downloaded .exe and follow the installer. Look for the little portrait in the upper left.',
     macos: 'Open the .dmg, drag Slothy! into Applications, then open it from there.',
     linux: 'In file properties, allow the AppImage to run as a program. Double-click it to start Slothy!',
   };
@@ -114,7 +115,7 @@ async function run() {
     )
     .replace(
       '<!-- hero media -->',
-      '<video controls muted playsinline loop preload="none" poster="screenshots/slothy-3d.webp" width="304" height="228" aria-label="Slothy with and without a striped tee in the upcoming 3D desktop app"><source src="screenshots/slothy-3d.webm" type="video/webm"></video>'
+      '<video controls muted playsinline loop preload="none" poster="screenshots/slothy-3d.webp" width="304" height="228" aria-label="Slothy with and without a striped tee in the 3D desktop app"><source src="screenshots/slothy-3d.webm" type="video/webm"></video>'
     )
     .replace('<!-- release status -->', status)
     .replace('<!-- footer version -->', html(published ? 'Version ' + manifest.version : 'Release pending'))

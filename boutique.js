@@ -16,9 +16,21 @@
     habitat: 'Background',
   };
   const outerwear = new Set(['raincoat', 'trail', 'berry', 'star-cloak', 'royal']);
-  const typeOf = item => outerwear.has(item.id) ? 'Outerwear' : typeBySlot[item.slot];
-  const categories = ['All items', 'Hat', 'Glasses', 'Neckwear', 'Top', 'Bottoms', 'Outerwear',
-    'Shoes', 'Accessory', 'Aura', 'Background', 'My collection'];
+  const typeOf = item => (outerwear.has(item.id) ? 'Outerwear' : typeBySlot[item.slot]);
+  const categories = [
+    'All items',
+    'Hat',
+    'Glasses',
+    'Neckwear',
+    'Top',
+    'Bottoms',
+    'Outerwear',
+    'Shoes',
+    'Accessory',
+    'Aura',
+    'Background',
+    'My collection',
+  ];
 
   const { colors, furs, rooms } = typeof module === 'object' ? require('./wellness') : SlothWellness;
   function create({ root, items, dispatch, preview }) {
@@ -313,7 +325,9 @@
         if (have) collected++;
         card.hidden =
           (current && !current.catalog.includes(item.id)) ||
-          (filter.value === 'My collection' ? !have : filter.value !== 'All items' && filter.value !== typeOf(item));
+          (filter.value === 'My collection'
+            ? !have
+            : filter.value !== 'All items' && filter.value !== typeOf(item));
         const showcase = in3D && animated.has(item.id);
         card.classList.toggle('bt-showcase', showcase);
         card.classList.toggle('bt-locked', locked && !trying && !showcase);
