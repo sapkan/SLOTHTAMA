@@ -33,6 +33,8 @@ process.on('uncaughtException', err => {
 });
 const list = () => JSON.parse(run('d1', 'list', '--json')).find(row => row.name === name);
 if (!list()) console.log(run('d1', 'create', name));
+const database = list();
+if (!database?.uuid) throw Error('D1 database UUID missing');
 const config = 'social/wrangler.json';
 writeFileSync(
   config,
@@ -41,10 +43,24 @@ writeFileSync(
     main: 'worker.mjs',
     compatibility_date: '2026-05-01',
     workers_dev: true,
-    d1_databases: [{ binding: 'DB', database_name: name, database_id: list().uuid }],
+    previews_enabled: false,
+    routes: [],
+    d1_databases: [{ binding: 'DB', database_name: name, database_id: database.uuid }],
   })
 );
 console.log(
   run('d1', 'execute', name, '--config', config, '--remote', '--file', 'social/schema.sql', '--yes')
 );
 console.log(run('deploy', '--config', config));
+
+const endpoint = 'https://' + name + '.jcarkana.workers.dev/friends';
+const result = await fetch(endpoint, {
+  method: 'POST',
+  headers: { Authorization: 'Bearer invalid-credential', 'Content-Type': 'application/json' },
+  body: JSON.stringify({ op: 'sync' }),
+});
+if (result.status !== 401 || (await result.json()).error !== 'Invalid credential') {
+  console.log('::error::Friends endpoint returned unexpected HTTP ' + result.status);
+  process.exit(1);
+}
+console.log('::notice::D1 ' + name + ' ' + database.uuid + ' | POST ' + endpoint + ' | HTTP 401');

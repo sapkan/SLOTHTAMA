@@ -2,6 +2,7 @@
 const minute = 60000,
   day = 1440 * minute,
   alphabet = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const codeLength = 10;
 const reply = (error, status = 400) => Response.json({ error }, { status });
 const digest = async value =>
   Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))), v =>
@@ -10,16 +11,17 @@ const digest = async value =>
 function code() {
   const bytes = new Uint8Array(8);
   let s = '';
-  while (s.length < 4)
+  const cutoff = 256 - (256 % alphabet.length);
+  while (s.length < codeLength)
     for (const n of crypto.getRandomValues(bytes))
-      if (n < 248 && s.length < 4) s += alphabet[n % alphabet.length];
+      if (n < cutoff && s.length < codeLength) s += alphabet[n % alphabet.length];
   return s;
 }
 export async function handle(req, { DB }, now = Date.now()) {
   if (req.method !== 'POST' || new URL(req.url).pathname !== '/friends') return reply('Unknown route', 404);
   const key = req.headers.get('Authorization');
-  if (!/^Bearer [a-f0-9]{64}$/.test(key) || Number(req.headers.get('content-length')) > 2048)
-    return reply('Invalid request');
+  if (!/^Bearer [a-f0-9]{64}$/.test(key)) return reply('Invalid credential', 401);
+  if (Number(req.headers.get('content-length')) > 2048) return reply('Invalid request');
   const sql = (s, ...params) => DB.prepare(s).bind(...params);
   const ip = await digest(Math.floor(now / day) + ':' + req.headers.get('CF-Connecting-IP'));
   async function limited(id, max) {
@@ -143,8 +145,8 @@ export async function handle(req, { DB }, now = Date.now()) {
   if (!['restart', 'sync'].includes(op)) {
     if (['add', 'visit'].includes(op) && ((await limited('ask' + me, 20)) || (await limited('ask' + ip, 60))))
       return reply('Request limit reached. Try tomorrow.', 429);
-    if (me === other || other.length !== 4 || [...other].some(x => !alphabet.includes(x)))
-      return reply('Check the four characters.');
+    if (me === other || other.length !== codeLength || [...other].some(x => !alphabet.includes(x)))
+      return reply('Check the ten characters.');
     const change = (set, condition, ...args) =>
       sql('UPDATE pairs SET ' + set + ' WHERE a=? AND b=? AND ' + condition, a, b, ...args);
     const free = 'NOT EXISTS(SELECT 1 FROM pairs WHERE (a IN (?,?) OR b IN (?,?)) AND ' + busy + ')';

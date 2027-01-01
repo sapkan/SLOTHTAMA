@@ -152,7 +152,7 @@ export function friends({ root, scene, save, refresh, open }) {
       },
       'soft'
     );
-    const code = input('Friend code', 4);
+    const code = input('Friend code', 10);
     const add = button('Add friend', () => {
       const id = code.value.trim();
       code.blur();

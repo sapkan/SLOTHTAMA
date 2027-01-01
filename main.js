@@ -647,7 +647,7 @@ function registerIpc() {
       ].includes(input?.op)
     )
       return;
-    if (input.code !== undefined && (typeof input.code !== 'string' || input.code.length > 4)) return;
+    if (input.code !== undefined && (typeof input.code !== 'string' || input.code.length > 10)) return;
     if (input.op === 'view') return social.request(input);
     return friendsRequest(input);
   });

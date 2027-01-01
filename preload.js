@@ -17,7 +17,7 @@ contextBridge.exposeInMainWorld('petHost', {
   friends: input => ipcRenderer.invoke('friends:action', input),
   onFriends: callback => subscribe('friends:state', callback),
   copyFriendCode: code => {
-    if (/^[A-Z2-9]{4}$/.test(code)) require('electron').clipboard.writeText(code);
+    if (/^[A-Z2-9]{10}$/.test(code)) require('electron').clipboard.writeText(code);
   },
   onObstacles: callback => subscribe('obstacles:update', callback),
   onIdle: callback => subscribe('pet:idle', callback),

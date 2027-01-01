@@ -40,6 +40,15 @@ test('two installations, consent, cancellation, leases, bond, decline, blocks an
   const A = (await a('restart')).code,
     B = (await b('restart')).code;
   assert.notEqual(A, B);
+  assert.match(A, /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{10}$/);
+  const denied = await handle(
+    new Request('https://test/friends', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer invalid-credential' },
+    }),
+    { DB }
+  );
+  assert.equal(denied.status, 401);
   assert.ok((await user('c', 'Pip')('home', A)).error);
   assert.equal((await a('add', B.toLowerCase())).people[0].status, 'pending');
   assert.ok((await a('accept', B)).error);
