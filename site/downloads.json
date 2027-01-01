@@ -1,32 +1,32 @@
 {
-  "version": "1.0.0-beta.8",
+  "version": "1.0.0-beta.9",
   "status": "unsigned-beta",
   "downloads": {
     "windows": {
-      "version": "1.0.0-beta.8",
-      "name": "Slothy-1.0.0-beta.8-win-x64.exe",
-      "url": "https://github.com/sapkan/SLOTHTAMA/releases/download/v1.0.0-beta.8/Slothy-1.0.0-beta.8-win-x64.exe",
-      "bytes": 122815783,
-      "date": "2026-12-26T23:29:57Z",
-      "sha256": "691b2bcdb3e56ff55959be9318286a8cc9e5d996684b9eb0f06525d59f157320",
+      "version": "1.0.0-beta.9",
+      "name": "Slothy-1.0.0-beta.9-win-x64.exe",
+      "url": "https://github.com/sapkan/SLOTHTAMA/releases/download/v1.0.0-beta.9/Slothy-1.0.0-beta.9-win-x64.exe",
+      "bytes": 129152301,
+      "date": "2027-01-01T00:03:47Z",
+      "sha256": "2de417c024357fd75916793f6ea0411e04cd8ab4077df07f3d0815897cde8906",
       "status": "unsigned-beta"
     },
     "macos": {
-      "version": "1.0.0-beta.8",
-      "name": "Slothy-1.0.0-beta.8-mac-universal.dmg",
-      "url": "https://github.com/sapkan/SLOTHTAMA/releases/download/v1.0.0-beta.8/Slothy-1.0.0-beta.8-mac-universal.dmg",
-      "bytes": 229670189,
-      "date": "2026-12-26T23:29:57Z",
-      "sha256": "fecadfcd221b6ca76aaab3ab3d0d17f544de97d19b0cb12a7d5d91bd3946e71c",
+      "version": "1.0.0-beta.9",
+      "name": "Slothy-1.0.0-beta.9-mac-universal.dmg",
+      "url": "https://github.com/sapkan/SLOTHTAMA/releases/download/v1.0.0-beta.9/Slothy-1.0.0-beta.9-mac-universal.dmg",
+      "bytes": 235602337,
+      "date": "2027-01-01T00:03:47Z",
+      "sha256": "81dbd4785bab1d1700128bd275975a4175b302708ee47b4aa5a18fea1dcf4256",
       "status": "unsigned-beta"
     },
     "linux": {
-      "version": "1.0.0-beta.8",
-      "name": "Slothy-1.0.0-beta.8-linux-x64.AppImage",
-      "url": "https://github.com/sapkan/SLOTHTAMA/releases/download/v1.0.0-beta.8/Slothy-1.0.0-beta.8-linux-x64.AppImage",
-      "bytes": 129159753,
-      "date": "2026-12-26T23:29:57Z",
-      "sha256": "f5aa0f592468cb590ef7be05250d25f992c0f4b7b77322e2470120ab574f7eb5",
+      "version": "1.0.0-beta.9",
+      "name": "Slothy-1.0.0-beta.9-linux-x64.AppImage",
+      "url": "https://github.com/sapkan/SLOTHTAMA/releases/download/v1.0.0-beta.9/Slothy-1.0.0-beta.9-linux-x64.AppImage",
+      "bytes": 135018833,
+      "date": "2027-01-01T00:03:47Z",
+      "sha256": "9bcd70945c11166e035951968cdc1f6d5716927478197a2af2e36601e845365b",
       "status": "unsigned-beta"
     }
   }
