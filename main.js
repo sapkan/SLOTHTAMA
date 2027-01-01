@@ -86,7 +86,7 @@ if (process.platform === 'win32') app.setAppUserModelId('com.slothdesktop.pet');
 if (isLinux) app.commandLine.appendSwitch('ozone-platform', 'x11');
 
 function setInteractive(overlay, interactive) {
-  if (isLinux || overlay.interactive === interactive) return;
+  if (overlay.interactive === interactive) return;
   overlay.interactive = interactive;
   overlay.win.setIgnoreMouseEvents(!interactive, { forward: true });
 }
@@ -100,10 +100,18 @@ function setShape(overlay, rectangles, passThrough = false) {
     overlay.win.setShape(shape);
     overlay.shapeKey = key;
   }
+  // Ignore clicks outside the pet/UI so XFCE dialogs (logout Restart/Shut Down)
+  // stay clickable. forward keeps hover tracking so the sloth can still be grabbed.
   if ((changed && passThrough) || passThrough !== !!overlay.ignoringLight) {
-    overlay.win.setIgnoreMouseEvents(passThrough);
+    overlay.win.setIgnoreMouseEvents(passThrough, { forward: true });
     overlay.ignoringLight = passThrough;
   }
+}
+
+function pinOverlay(win) {
+  // floating stays above apps but below session dialogs. screen-saver sat on top
+  // of xfce4-session-logout and ate Restart/Shut Down clicks.
+  win.setAlwaysOnTop(true, 'floating');
 }
 
 function clearInput(overlay) {
@@ -402,7 +410,7 @@ function createOverlay(display) {
   clearInput(overlay);
 
   win.on('show', () => {
-    win.setAlwaysOnTop(true, 'screen-saver');
+    pinOverlay(win);
     sendLayout(overlay);
   });
   win.on('focus', () => sendObstacles());
@@ -489,7 +497,7 @@ function syncDisplays() {
     overlay.display = display;
     if (!hidden && activeDisplay !== display.id) overlay.pendingTab = null;
     overlay.win.setBounds(windowBoundsFor(display, isLinux));
-    overlay.win.setAlwaysOnTop(true, 'screen-saver');
+    pinOverlay(overlay.win);
     if (process.platform === 'darwin') {
       overlay.win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     }

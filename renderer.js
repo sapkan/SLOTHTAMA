@@ -397,23 +397,21 @@
     if (layout?.restorePortrait) {
       const rect = visibleRect(launcher);
       if (!rect) return;
+      const inside =
+        !!pointer &&
+        pointer.x >= rect.x &&
+        pointer.x < rect.x + rect.width &&
+        pointer.y >= rect.y &&
+        pointer.y < rect.y + rect.height;
       if (petHost.linux) {
-        const shape = JSON.stringify([rect]);
+        const shape = JSON.stringify([rect, !inside]);
         if (shape !== lastShape) {
           lastShape = shape;
-          petHost.shape([rect]);
+          petHost.shape([rect], !inside);
         }
-      } else {
-        const inside =
-          !!pointer &&
-          pointer.x >= rect.x &&
-          pointer.x < rect.x + rect.width &&
-          pointer.y >= rect.y &&
-          pointer.y < rect.y + rect.height;
-        if (inside !== interactive) {
-          interactive = inside;
-          petHost.interactive(inside);
-        }
+      } else if (inside !== interactive) {
+        interactive = inside;
+        petHost.interactive(inside);
       }
       return;
     }
@@ -481,7 +479,7 @@
       const pair = social && visibleRect(social.playdate || social.stage);
       if (pair) rectangles.push(pair);
       if (lightRegion) rectangles.push(lightRegion);
-      const passThrough = !inside && !!(lightRegion || gap || pair);
+      const passThrough = !inside;
       const shape = JSON.stringify([rectangles, passThrough]);
       if (shape !== lastShape) {
         lastShape = shape;
