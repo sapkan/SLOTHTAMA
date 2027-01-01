@@ -1,0 +1,28 @@
+name: Friends service
+on:
+  push:
+    branches: [feature/friends-playdates]
+    paths: ['social/**', '.github/workflows/friends.yml']
+  workflow_dispatch:
+    inputs:
+      production:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: node --test social/*.test.mjs
+      - name: Check D1 access and deploy isolated service
+        run: node social/deploy.mjs
+        env:
+          TARGET: ${{ inputs.production && github.ref == 'refs/heads/main' && 'slothy-friends' || 'slothy-friends-test' }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
