@@ -47,9 +47,6 @@ mkdirSync(path.join(target, model), { recursive: true });
 for (const file of ['animal.bin', 'animal-lite.bin', 'groom.bin', 'textiles.webp'])
   copyFileSync(path.join(root, model, file), path.join(target, model, file));
 copyFileSync(path.join(root, 'site/showcase/icon.png'), path.join(target, 'tray.png'));
-const hammock = 'assets/accessories/hammock-3d.webp';
-mkdirSync(path.dirname(path.join(target, hammock)), { recursive: true });
-copyFileSync(path.join(root, hammock), path.join(target, hammock));
 const html = readFileSync(path.join(__dirname, 'preview/index.html'), 'utf8');
 writeFileSync(
   path.join(target, 'index.html'),

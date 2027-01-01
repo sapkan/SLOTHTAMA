@@ -327,17 +327,6 @@
     shape(c, 'M-8 13 L-8 15', '#ffefcb', 1.4);
   }
 
-  function hammock(c) {
-    shape(
-      c,
-      'M-96 -33 Q0 31 96 -33 Q0 87 -96 -33',
-      ramp(c, 90, ['#481b36', '#a64362', '#ce8296', '#912e57', '#4b1936'])
-    );
-    shape(c, 'M-95 -33 Q0 33 95 -33', ramp(c, 96, gold), 3);
-    shape(c, 'M-73 -16 Q0 42 73 -16', '#f9b8bd90', 2);
-    for (const x of [-95, 95]) oval(c, x, -33, 6, 6, '#ecc679', 3);
-  }
-
   function sparkle(c, x, y, size) {
     c.save();
     c.translate(x, y);
@@ -454,7 +443,6 @@
     headphones: [96, 68, headphones],
     glasses: [56, 32, glasses],
     coffee: [35, 59, coffee],
-    'velvet-hammock': [216, 95, hammock],
     halo: [67, 35, halo],
     aurora: [237, 145, aurora],
   };
@@ -549,17 +537,12 @@
       return;
     }
     if (layer === 'back') {
-      if (equipped.aura === 'aurora' || equipped.aura === 'fireflies' || equipped.habitat) {
+      if (equipped.aura === 'aurora' || equipped.aura === 'fireflies') {
         c.save();
         c.translate((shoulder.x + hips.x) / 2, (shoulder.y + hips.y) / 2);
         c.transform(d.x, n.x, d.y, n.y, 0, 0);
         c.scale(0.49 + 0.51 * profile, 1);
-        if (equipped.aura === 'aurora' || equipped.aura === 'fireflies')
-          paintItem(c, equipped.aura, reducedMotion ? 0 : time);
-        if (equipped.habitat) {
-          c.translate(0, 32 + n.y * 9);
-          paintItem(c, equipped.habitat);
-        }
+        paintItem(c, equipped.aura, reducedMotion ? 0 : time);
         c.restore();
       }
       return;

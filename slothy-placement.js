@@ -4,7 +4,7 @@
 export const PAINT_WIDTH = 364;
 export const PAINT_HEIGHT = 256;
 
-// Alpha is sampled before the room, lights or hammock are painted. Both
+// Alpha is sampled before the room or lights are painted. Both
 // software frames and the worker's small WebGL readback use the same grid.
 export const HIT_WIDTH = 64;
 export const HIT_HEIGHT = 45;
@@ -87,18 +87,6 @@ export function paintFootprint(matrix, x, y, width, height, clip) {
   const right = Math.ceil(cx + dx) + 2;
   const bottom = Math.ceil(cy + dy) + 2;
   return { x: left, y: top, width: right - left, height: bottom - top };
-}
-
-export function joinFootprints(a, b) {
-  if (!a || !b) return a ?? b;
-  const x = Math.min(a.x, b.x);
-  const y = Math.min(a.y, b.y);
-  return {
-    x,
-    y,
-    width: Math.max(a.x + a.width, b.x + b.width) - x,
-    height: Math.max(a.y + a.height, b.y + b.height) - y,
-  };
 }
 
 export function pointInFrame(point, frame) {

@@ -13,7 +13,6 @@
     shoes: 'Shoes',
     held: 'Accessory',
     aura: 'Aura',
-    habitat: 'Background',
   };
   const outerwear = new Set(['raincoat', 'trail', 'berry', 'star-cloak', 'royal']);
   const typeOf = item => (outerwear.has(item.id) ? 'Outerwear' : typeBySlot[item.slot]);
@@ -28,7 +27,6 @@
     'Shoes',
     'Accessory',
     'Aura',
-    'Background',
     'My collection',
   ];
 

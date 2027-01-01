@@ -1019,45 +1019,6 @@ function held(id, approved) {
   return part;
 }
 
-function hammock() {
-  const part = mesh(10);
-  function hem(t, u) {
-    const a = 2 * t - 1,
-      b = 1 - a * a;
-    return [15.75 * u * b, 31 * a - 2.5, -0.86 + 14 * a * a + 6.46 * u * u * b];
-  }
-  const idx = [];
-  for (let i = 0; i <= 32; i++) {
-    const row = [];
-    for (let j = 0; j <= 16; j++) {
-      const t = i / 32,
-        u = j / 8 - 1;
-      row.push(part.vertex(hem(t, u), unit([u, t - 0.5, -1]), '#a64362', 0.8 + Math.abs(u) * 0.26));
-      if (i && j) part.quad(idx[i - 1][j - 1], idx[i - 1][j], row[j], row[j - 1]);
-    }
-    idx.push(row);
-  }
-  for (const side of [-1, 1]) {
-    part.pipe(
-      curve(32, t => hem(t, side)),
-      0.46,
-      gold,
-      up
-    );
-    const [x, y, z] = hem(side < 0 ? 0 : 1, side);
-    part.oval([x, y, z], [1.14, 1.14, 1.14], gold);
-    part.pipe(
-      [
-        [x, y, z],
-        [x, y + side * 3.5, 43],
-      ],
-      0.39,
-      '#9f6b39'
-    );
-  }
-  return part;
-}
-
 function halo() {
   const part = mesh(8);
   const ring = orbit(0, -2, 15.7, 9.4, 6.52).map(([x, y, z]) => [x, y, z + 0.22 * y]);
@@ -1236,7 +1197,6 @@ export function createClothes(gl, body, { approved = false } = {}) {
         else if (slot === 'eyes' && ['kelp', 'cranberry', 'glasses', 'goggles'].includes(id))
           part = eyewear(id);
         else if (slot === 'held' && ['coffee', 'lantern'].includes(id)) part = held(id, approved);
-        else if (slot === 'habitat' && id === 'velvet-hammock') part = hammock();
         else if (slot === 'aura' && id === 'halo') part = halo();
         if (!part) continue;
         buffers = upload(slot, key, part);

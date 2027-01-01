@@ -224,7 +224,7 @@ test('cosmetics cover each slot and meet the price bands', () => {
   }
   assert.deepEqual(
     new Set(catalog.map(item => item.slot)),
-    new Set(['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura', 'outfit', 'pants', 'shoes'])
+    new Set(['hat', 'scarf', 'eyes', 'held', 'aura', 'outfit', 'pants', 'shoes'])
   );
   assert.deepEqual(new Set(catalog.map(item => item.rarity)), new Set(Object.keys(bands)));
   for (const item of catalog) {

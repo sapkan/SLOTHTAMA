@@ -27,7 +27,7 @@ async function run() {
   const file = path.join(profile, 'sloth-save.json');
   const fixture = fs.readFileSync(path.join(__dirname, 'fixtures/pre-slothy.sloth'), 'utf8');
   const golden = readBundle(fixture).state;
-  // Provide the two purchases only in this disposable copy.
+  // Keep the retired purchase in this fixture to test upgrades.
   golden.inventory = { ...golden.inventory, fireflies: 1, 'velvet-hammock': 1 };
   openSave(file, { items }).importState(golden);
   const linux = process.platform === 'linux';
@@ -144,6 +144,7 @@ async function run() {
     await action.waitFor();
     assert.equal(await page.locator('#pin').getAttribute('aria-pressed'), 'true');
     await page.locator('#boutique-tab').click();
+    assert.equal(await page.getByText('Velvet hammock', { exact: true }).count(), 0);
     const background = page.getByLabel('Preview background');
     const viewport = page.getByLabel('Live outfit preview');
     const rooms = [];

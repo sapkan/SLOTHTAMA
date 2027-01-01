@@ -186,7 +186,7 @@ test('duplicate purchases are atomic and flipped items round-trip in a v1 save',
 });
 
 test('all wardrobe slots can be worn simultaneously and survive a reload', () => {
-  const slots = ['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura', 'outfit', 'pants', 'shoes'];
+  const slots = ['hat', 'scarf', 'eyes', 'held', 'aura', 'outfit', 'pants', 'shoes'];
   const catalog = slots.map(slot => ({ id: 'test-' + slot, slot, price: 1 }));
   let save = initialSave(0);
   for (const { id } of catalog) {
@@ -267,4 +267,31 @@ test('the free Harbor tee is collected once and all new clothes can swap, dye an
   assert.deepEqual(save.equipped, { outfit: 'koi', hat: 'boater' });
   assert.equal(save.inventory.harbor, 1);
   assert.equal(save.inventory['watch-cap'], 1);
+});
+
+test('retiring the hammock keeps ownership and leaves saved outfits wearable', () => {
+  const catalog = require('./items.json');
+  const id = 'velvet-hammock';
+  const raw = initialSave(0);
+  raw.equipped = { habitat: id, outfit: 'harbor', aura: 'fireflies' };
+  raw.looks = [{ name: 'Night', equipped: { ...raw.equipped } }];
+  assert.equal(
+    catalog.some(item => item.id === id),
+    false
+  );
+  for (const keepUnavailable of [false, true]) {
+    const save = normalizeSave(raw, 0, catalog, { keepUnavailable });
+    assert.equal(save.inventory[id], 1);
+    assert.equal(save.stats.coins, raw.stats.coins);
+    assert.deepEqual(save.equipped, { outfit: 'harbor', aura: 'fireflies' });
+    assert.deepEqual(save.looks[0].equipped, save.equipped);
+    const again = normalizeSave(save, 0, catalog, { keepUnavailable });
+    assert.equal(again.inventory[id], 1);
+    assert.throws(() => applyAction(again, { type: 'buy', itemId: id }, catalog));
+    assert.throws(() => applyAction(again, { type: 'equip', itemId: id }, catalog));
+    const changed = applyAction(again, { type: 'unequip', slot: 'aura' }, catalog);
+    const restored = applyAction(changed, { type: 'wear-look', name: 'Night' }, catalog);
+    assert.deepEqual(restored.equipped, save.equipped);
+    assert.equal(restored.inventory[id], 1);
+  }
 });

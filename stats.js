@@ -6,7 +6,7 @@
   const economy = require('./economy');
   const wellness = require('./wellness');
   const HOUR_MS = 3600000;
-  const WEARABLE_SLOTS = ['hat', 'scarf', 'eyes', 'held', 'habitat', 'aura', 'outfit', 'pants', 'shoes'];
+  const WEARABLE_SLOTS = ['hat', 'scarf', 'eyes', 'held', 'aura', 'outfit', 'pants', 'shoes'];
 
   function validSetting(key, value) {
     if (key === 'personality') return typeof value === 'string' && Object.hasOwn(presets, value);
@@ -107,6 +107,12 @@
         if (catalog.get(itemId)?.slot === slot || unavailable(itemId)) equipped[slot] = itemId;
       }
       return equipped;
+    }
+    // Preserve the retired purchase for older backups. It has no active
+    // slot, so loading a saved outfit cannot try to put it back on.
+    const retired = 'velvet-hammock';
+    if (raw.equipped?.habitat === retired || count(raw.inventory?.[retired])) {
+      save.inventory[retired] = count(raw.inventory?.[retired]) || 1;
     }
     save.equipped = outfit(raw.equipped);
     if (wellness.furs.includes(raw.fur)) save.fur = raw.fur;

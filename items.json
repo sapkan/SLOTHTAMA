@@ -428,17 +428,6 @@
     "slot": "aura"
   },
   {
-    "id": "velvet-hammock",
-    "name": "Velvet hammock",
-    "description": "An upright velvet sling with softly fading ropes. It tucks away while Slothy is lifted.",
-    "rarity": "Epic",
-    "price": 3200,
-    "width": 165,
-    "height": 68,
-    "appearance": "velvet-hammock",
-    "slot": "habitat"
-  },
-  {
     "id": "crown",
     "name": "Golden crown",
     "description": "A little royal finery.",

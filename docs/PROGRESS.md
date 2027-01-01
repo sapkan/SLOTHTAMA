@@ -265,3 +265,9 @@ The [fit check](fashion/fit-check.png) shows the actual 3D renderer with sampled
 - Done. The 3D carrier now follows the grabbed pet through the last pointer sample. The visible fur and paws stay in the work area on handoff. The pressed portrait retains its 44-pixel hit area. A six-drop Linux replay kept all measured corners within the display.
 - Failed checks on c0ac600. Windows launched the installed 3D app. Linux lost the pet on a fast ceiling drop. The Intel macOS runner mounted the DMG and timed out waiting for 3D. Headless Firefox reported WebGL 2 disabled in the local reproduction.
 - Next. Repeat installer checks on the updated branch. The macOS runner requests software ANGLE for the isolated test. Physical GPUs and native click delivery on Windows and macOS remain separate checks.
+
+### Velvet hammock retirement and Friends design review
+
+- Removed the Velvet hammock from the catalog, outfit slots, rendering and browser preview. The original image is archived outside the runtime assets. Existing ownership stays in inventory for save compatibility. Restoring an old look skips the retired item and keeps the other pieces.
+- Tested 183 cases plus lint, formatting, site checks and packaged Linux overlay checks. Reopened a copied desktop profile with Aurora and the hammock equipped. The next save retained the same purchases and only Aurora in the active outfit. Windows and macOS were not tested in this pass.
+- Next, review the [Friends list](mockups/friends.png) and [Playdate](mockups/playdate.png) concepts. These are static mockups with sample names, codes and outfits. Friends would be off by default. No social code or online resources have been added.

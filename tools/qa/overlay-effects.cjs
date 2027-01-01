@@ -118,16 +118,11 @@ module.exports = async function verifyEffects(page) {
     assert.ok(pixels.visible > 100, '3D pet must still be visible');
     assert.equal(pixels.stale, 0, 'pixels left on the vacated edge');
   }
-  for (const [itemId, slot] of [
-    ['velvet-hammock', 'habitat'],
-    ['fireflies', 'aura'],
-  ]) {
-    await change({ type: 'equip', itemId });
-    await page.waitForFunction(() => !!window.overlaySample.lights);
-    console.log('Checking', itemId);
-    await drag(true);
-    await drag(false);
-    await change({ type: 'unequip', slot });
-    await page.waitForFunction(() => !window.overlaySample.lights);
-  }
+  await change({ type: 'equip', itemId: 'fireflies' });
+  await page.waitForFunction(() => !!window.overlaySample.lights);
+  console.log('Checking fireflies');
+  await drag(true);
+  await drag(false);
+  await change({ type: 'unequip', slot: 'aura' });
+  await page.waitForFunction(() => !window.overlaySample.lights);
 };

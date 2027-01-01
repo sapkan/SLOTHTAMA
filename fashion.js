@@ -22,7 +22,7 @@
       'Dark Romance Goth',
       'Briar Hour',
       ['Rose blouse', 'Laced velvet', 'Wine bloomers', 'Button boots', 'Lace bonnet', 'Pearl drop'],
-      ['berry', 'witch', 'velvet-hammock', 'tiara'],
+      ['berry', 'witch', 'tiara'],
     ],
     [
       'plum',

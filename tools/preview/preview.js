@@ -388,7 +388,6 @@ function previewUnavailable() {
     scarf: 'Neckwear',
     held: 'Held items',
     aura: 'Auras',
-    habitat: 'Habitats',
   })) {
     $('category').add(new Option(label, id));
   }
