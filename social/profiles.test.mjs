@@ -18,7 +18,7 @@ test('two desktop profiles use the Worker and isolated D1, including offline and
       pip: { dna: { name: 'Pip' }, equipped: { hat: 'tide-cap', outfit: 'harbor' }, fur: 'Honey', dye: 'Rose' },
       fig: {
         dna: { name: 'Fig' },
-        equipped: { pants: 'plum-quilt', shoes: 'deck-shoes', layer: 'star-cloak' },
+        equipped: { pants: 'plum-quilt', shoes: 'deck-shoes', outfit: 'star-cloak', held: 'coffee' },
         fur: 'Ash',
         dye: 'Original',
       },
@@ -80,9 +80,11 @@ test('two desktop profiles use the Worker and isolated D1, including offline and
     await ask(b, 'welcome', A);
     await ask(a);
     offline = true;
-    assert.equal((await a.request({ op: 'sync' })).people.length, 0);
+    const down = await a.request({ op: 'sync' });
+    assert.match(down.error, /offline/);
+    assert.equal(down.people[0].status, 'active');
     offline = false;
-    assert.equal((await ask(a)).people[0].status, 'friends');
+    assert.equal((await ask(a)).people[0].status, 'active');
     await ask(a, 'off');
     const n = requests;
     await ask(a);

@@ -94,9 +94,14 @@ function client(file, vault, profile, transport = fetch) {
       body: JSON.stringify({ op: command, code, name: dna.name, equipped, fur, dye }),
     });
     if (op === 'off') return cache;
-    const result = await res.json();
+    let result;
+    try {
+      result = await res.json();
+    } catch {
+      return { ...view(), enabled: true, error: 'Friends is offline. Try again later.' };
+    }
     if (!res.ok) {
-      if (res.status >= 500 || ['home', 'sync'].includes(op)) throw Error();
+      if (res.status === 401) restart = true;
       return { ...view(), enabled: true, error: result.error || 'Request unavailable.' };
     }
     if (!Array.isArray(result.people)) throw Error();
@@ -117,10 +122,10 @@ function client(file, vault, profile, transport = fetch) {
       tail = tail
         .then(() => run(input))
         .catch(() => {
-          restart = true;
           cache = {
+            ...cache,
             enabled: data.enabled,
-            error: data.enabled ? 'Friends is offline. Your sloth is home. Try again later.' : '',
+            error: data.enabled ? 'Friends is offline. Try again later.' : '',
           };
           return view();
         });

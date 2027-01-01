@@ -65,7 +65,9 @@ export function friends({ root, scene, save, refresh, open }) {
     untilTimer,
     lookTimer,
     paint,
-    loading;
+    loading,
+    paintQueue = Promise.resolve();
+  const visiting = () => (state.people || []).some(p => ['visit', 'ready', 'active'].includes(p.status));
   const hidePlaydate = () => {
     playdate.hidden = true;
     stage.hidden = true;
@@ -82,8 +84,9 @@ export function friends({ root, scene, save, refresh, open }) {
   };
   const act = (label, op, p, css) => button(label, () => calls(op, p.code), css);
   function dropOff(p) {
-    const b = act('Drop Off', 'visit', p, p.online ? '' : 'soft');
-    if (!p.online) {
+    const blocked = !p.online || visiting();
+    const b = act('Drop Off', 'visit', p, blocked ? 'soft' : '');
+    if (blocked) {
       b.disabled = true;
       b.onclick = null;
     }
@@ -92,7 +95,8 @@ export function friends({ root, scene, save, refresh, open }) {
   function visitBar(p) {
     const wrap = el('div', '', 'friend-timer');
     const fill = el('div', '', 'friend-timer-fill');
-    fill.style.width = Math.min(100, (Math.max(0, p.expires - Date.now()) / 1_800_000) * 100) + '%';
+    const left = Number(p.expires) - Date.now();
+    fill.style.width = (Number.isFinite(left) ? Math.min(100, Math.max(0, left) / 1_800_000) * 100 : 0) + '%';
     wrap.append(fill);
     wrap.setAttribute('aria-hidden', 'true');
     return wrap;
@@ -128,6 +132,11 @@ export function friends({ root, scene, save, refresh, open }) {
     };
   }
   async function drawPet(ctx, p, left, t, activity, progress, w) {
+    const job = paintQueue.catch(() => {}).then(() => drawPetNow(ctx, p, left, t, activity, progress, w));
+    paintQueue = job;
+    return job;
+  }
+  async function drawPetNow(ctx, p, left, t, activity, progress, w) {
     loading ??= Promise.all([import('./slothy-fur.js'), import('./slothy-motion.js')]);
     const [{ coatRenderer }, { gamePose }] = await loading;
     const canvas = el('canvas');
@@ -238,7 +247,11 @@ export function friends({ root, scene, save, refresh, open }) {
     const incoming = state.people.filter(p => (p.status === 'pending' || p.status === 'visit') && !p.sent);
     const invited = state.people.filter(p => p.status === 'pending' && p.sent);
     const roster = state.people.filter(
-      p => p.status === 'friends' || p.status === 'active' || (p.status === 'visit' && p.sent)
+      p =>
+        p.status === 'friends' ||
+        p.status === 'ready' ||
+        p.status === 'active' ||
+        (p.status === 'visit' && p.sent)
     );
     if (!state.people.length)
       root.append(
@@ -300,6 +313,8 @@ export function friends({ root, scene, save, refresh, open }) {
       else actions.append(more);
       box.append(line(portrait(p), title, actions), menu);
       if (p.status === 'visit' && p.sent) box.append(el('p', 'Your sloth stays home until accepted.'));
+      if (p.status === 'ready')
+        box.append(el('p', p.sent ? 'Waiting for the visit to start.' : 'Waiting for arrival.'));
       if (p.status === 'active') {
         box.append(
           el(
@@ -368,8 +383,6 @@ export function friends({ root, scene, save, refresh, open }) {
       }
     } catch {
       hidePlaydate();
-      scene.style.visibility = '';
-      if (!p.sent) calls('home', p.code);
     }
   }
   function update(value) {
@@ -378,7 +391,9 @@ export function friends({ root, scene, save, refresh, open }) {
     clearTimeout(sceneTimer);
     clearTimeout(untilTimer);
     clearTimeout(lookTimer);
-    const people = (state.people || []).filter(p => p.status === 'friends' || p.expires > Date.now());
+    const people = (state.people || []).filter(
+      p => ['friends', 'ready', 'active'].includes(p.status) || p.expires > Date.now()
+    );
     state.people = people;
     render();
     current = people.find(p => p.status === 'active');
@@ -420,7 +435,7 @@ export function friends({ root, scene, save, refresh, open }) {
         ...controls(alert)
       );
     }
-    scene.style.visibility = current && active ? 'hidden' : '';
+    scene.style.visibility = '';
     if (!current || !active) hidePlaydate();
     if (current && active) void animate();
     if (state.enabled && people.some(p => ['visit', 'ready', 'active'].includes(p.status)))
@@ -457,6 +472,6 @@ export function friends({ root, scene, save, refresh, open }) {
     notice,
     stage,
     playdate,
-    away: () => !!current,
+    away: () => false,
   };
 }

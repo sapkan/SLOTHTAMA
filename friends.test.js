@@ -196,3 +196,68 @@ test('Friends panel groups codes, rejects incomplete paste, and disables Drop Of
   assert.deepEqual(sent.at(-1), { op: 'add', code: 'FGHJKMNPQR', note: undefined });
   social.layout(true);
 });
+
+test('Accept keeps a ready visit on the roster and blocks a second Drop Off', async () => {
+  const { friends } = await model;
+  const { root, scene } = mockDom();
+  const sent = [];
+  let push;
+  const ready = {
+    enabled: true,
+    code: '3D7JKMNPQR',
+    people: [
+      {
+        code: 'FGHJKMNPQR',
+        name: 'Fig',
+        status: 'ready',
+        sent: false,
+        online: true,
+        bond: 1,
+        note: '',
+        expires: Date.now() + 1_800_000,
+      },
+      {
+        code: 'MNPRSTUVWX',
+        name: 'Moss',
+        status: 'friends',
+        online: true,
+        bond: 2,
+        note: '',
+      },
+    ],
+  };
+  window.petHost = {
+    friends: async input => {
+      sent.push(input);
+      return ready;
+    },
+    onFriends: fn => {
+      push = fn;
+    },
+    copyFriendCode() {},
+  };
+  friends({
+    root,
+    scene,
+    save: () => ({ dna: { name: 'Pip' }, equipped: { outfit: 'harbor' } }),
+    refresh: () => {},
+    open: () => {},
+  });
+  await Promise.resolve();
+  assert.match(textOf(root), /Waiting for arrival/);
+  assert.match(textOf(root), /Fig/);
+  const drops = findAll(root, node => node.tagName === 'BUTTON' && node.textContent === 'Drop Off');
+  assert.equal(drops.length, 1);
+  assert.equal(drops[0].disabled, true);
+  const before = sent.length;
+  drops[0].onclick?.();
+  assert.equal(sent.length, before);
+  push({
+    ...ready,
+    people: [{ ...ready.people[0], status: 'active', expires: Number.NaN }, ready.people[1]],
+  });
+  const fill = find(root, node => node.className === 'friend-timer-fill');
+  assert.equal(fill.style.width, '0%');
+  assert.match(textOf(root), /0 min left/);
+  push({ enabled: false });
+});

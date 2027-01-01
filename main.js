@@ -660,7 +660,7 @@ function registerIpc() {
         'home',
       ].includes(input?.op)
     )
-      return;
+      return { enabled: true, error: 'Request unavailable.' };
     if (input.code !== undefined && (typeof input.code !== 'string' || input.code.length > 16))
       return { enabled: false, error: 'Check the ten characters.' };
     if (input.op === 'view') return social.request(input);

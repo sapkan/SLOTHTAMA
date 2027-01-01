@@ -70,7 +70,8 @@ test('two installations, consent, cancellation, leases, bond, decline, blocks an
   assert.equal((await state()).status, 'friends');
   const play = async () => {
     await a('visit', B);
-    await b('welcome', A);
+    const host = await b('welcome', A);
+    assert.equal(host.people[0].status, 'ready');
     assert.equal((await state()).status, 'active');
   };
   await play();
