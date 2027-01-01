@@ -43,7 +43,6 @@ writeFileSync(
     main: 'worker.mjs',
     compatibility_date: '2026-05-01',
     workers_dev: true,
-    previews_enabled: false,
     routes: [],
     d1_databases: [{ binding: 'DB', database_name: name, database_id: database.uuid }],
   })
@@ -51,7 +50,14 @@ writeFileSync(
 console.log(
   run('d1', 'execute', name, '--config', config, '--remote', '--file', 'social/schema.sql', '--yes')
 );
-console.log(run('deploy', '--config', config));
+try {
+  console.log(run('deploy', '--config', config));
+} catch {
+  console.log(
+    '::error::Workers Scripts deploy was refused. Grant account-scoped Workers Scripts Edit on CLOUDFLARE_API_TOKEN (D1 already succeeded).'
+  );
+  process.exit(1);
+}
 
 const endpoint = 'https://' + name + '.jcarkana.workers.dev/friends';
 const result = await fetch(endpoint, {

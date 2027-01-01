@@ -1,4 +1,14 @@
 // Copyright (c) 2026 sapkan. All rights reserved.
+export function groupedCode(code) {
+  const id = String(code || '').toUpperCase();
+  return id.length === 10 ? id.slice(0, 5) + ' ' + id.slice(5) : id;
+}
+export function minutesLeft(expires, now = Date.now()) {
+  return Math.max(0, Math.ceil((expires - now) / 60000));
+}
+export function hoursLeft(expires, now = Date.now()) {
+  return Math.max(0, Math.ceil((expires - now) / 3600000));
+}
 export function friends({ root, scene, save, refresh, open }) {
   const el = (tag, text = '', css = '') => {
     const e = document.createElement(tag);
@@ -24,13 +34,16 @@ export function friends({ root, scene, save, refresh, open }) {
     box.maxLength = length;
     return box;
   };
-  const notice = el('aside', '', 'friend-alert'),
-    stage = el('canvas', '', 'friend-stage');
+  const notice = el('aside', '', 'friend-alert');
+  const playdate = el('div', '', 'friend-playdate');
+  const playTitle = el('h2');
+  const stage = el('canvas', '', 'friend-stage');
   stage.width = 680;
   stage.height = 238;
+  playdate.append(playTitle, el('p', 'A little leaf for two', 'friend-playdate-line'), stage);
   const ui = root.closest('#pet-ui');
-  ui.append(notice, stage);
-  notice.hidden = stage.hidden = true;
+  ui.append(notice, playdate);
+  notice.hidden = playdate.hidden = true;
   let ready,
     state = {},
     active = false,
@@ -41,37 +54,51 @@ export function friends({ root, scene, save, refresh, open }) {
     untilTimer,
     paint,
     loading;
+  const hidePlaydate = () => {
+    playdate.hidden = true;
+    stage.hidden = true;
+  };
   const calls = async (op, code, note) => {
     if (busy && op === 'sync') return;
     busy = true;
     try {
       const result = await window.petHost.friends({ op, code, note });
-      if (op === 'view' || result?.enabled === false) update(result);
+      if (result) update(result);
     } finally {
       busy = false;
     }
   };
   const act = (label, op, p, css) => button(label, () => calls(op, p.code), css);
+  function visitBar(p) {
+    const wrap = el('div', '', 'friend-timer');
+    const fill = el('div', '', 'friend-timer-fill');
+    fill.style.width = Math.min(100, (Math.max(0, p.expires - Date.now()) / 1_800_000) * 100) + '%';
+    wrap.append(fill);
+    wrap.setAttribute('aria-hidden', 'true');
+    return wrap;
+  }
   function controls(p) {
     if (p.status === 'pending')
-      return p.sent
-        ? line(el('span', 'Request sent'), act('Cancel', 'remove', p, 'soft'))
-        : line(act('Accept', 'accept', p), act('Not Now', 'decline', p, 'soft'));
+      return [
+        p.sent
+          ? line(el('span', 'Request sent'), act('Cancel', 'remove', p, 'soft'))
+          : line(act('Accept', 'accept', p), act('Not Now', 'decline', p, 'soft')),
+      ];
     if (p.status === 'visit' && !p.sent)
-      return line(act('Accept', 'welcome', p), act('Not Now', 'later', p, 'soft'));
-    if (p.status === 'friends') return act('Drop Off', 'visit', p, p.online ? '' : 'soft');
+      return [line(act('Accept', 'welcome', p), act('Not Now', 'later', p, 'soft'))];
+    if (p.status === 'friends') return [act('Drop Off', 'visit', p, p.online ? '' : 'soft')];
     const visiting = p.status === 'active';
-    return line(
+    const row = line(
       el(
         'span',
-        visiting
-          ? Math.max(0, Math.ceil((p.expires - Date.now()) / 60000)) + ' min left'
-          : p.sent
-            ? 'Waiting for visit'
-            : 'Waiting for arrival'
+        visiting ? minutesLeft(p.expires) + ' min left' : p.sent ? 'Waiting for visit' : 'Waiting for arrival'
       ),
       act(visiting ? (p.sent ? 'Call Home' : 'End visit') : 'Cancel', 'home', p)
     );
+    return visiting ? [row, visitBar(p)] : [row];
+  }
+  function appendControls(box, p) {
+    box.append(...controls(p));
   }
   async function drawPet(ctx, p, left, t, activity, progress, w) {
     loading ??= Promise.all([import('./slothy-fur.js'), import('./slothy-motion.js')]);
@@ -116,19 +143,29 @@ export function friends({ root, scene, save, refresh, open }) {
       });
     return c;
   }
+  function bondMeter(p) {
+    const wrap = el('div', '', 'friend-bond');
+    wrap.append(el('span', '♥ Bond ' + (p.bond || 0)));
+    const bar = el('div', '', 'friend-bond-bar');
+    bar.setAttribute('aria-hidden', 'true');
+    for (let n = 0; n < 5; n++) {
+      const tick = el('span', '', n < (p.bond || 0) ? 'on' : '');
+      bar.append(tick);
+    }
+    wrap.append(bar);
+    return wrap;
+  }
+  function header() {
+    const toggle = button('', () => calls(state.enabled ? 'off' : 'enable'), 'friend-switch');
+    toggle.setAttribute('role', 'switch');
+    toggle.setAttribute('aria-checked', String(!!state.enabled));
+    toggle.setAttribute('aria-label', state.enabled ? 'Friends on' : 'Friends off');
+    return line(el('h2', 'Friends'), el('span', state.enabled ? 'On' : 'Off', 'friend-switch-label'), toggle);
+  }
   function render() {
     if (document.activeElement?.matches('#friends-panel input') && root.contains(document.activeElement))
       return;
-    root.replaceChildren(
-      line(
-        el('h2', 'Friends'),
-        button(
-          state.enabled ? 'Turn off' : 'Turn on',
-          () => calls(state.enabled ? 'off' : 'enable'),
-          state.enabled ? 'soft' : ''
-        )
-      )
-    );
+    root.replaceChildren(header());
     if (state.error)
       root.append(
         el('p', state.error),
@@ -144,6 +181,7 @@ export function friends({ root, scene, save, refresh, open }) {
       return;
     }
     if (!state.code) return;
+    const mine = save();
     const copy = button(
       'Copy',
       () => {
@@ -152,7 +190,11 @@ export function friends({ root, scene, save, refresh, open }) {
       },
       'soft'
     );
-    const code = input('Friend code', 10);
+    const card = el('div', '', 'friend-code');
+    const who = el('div', '', 'friend-code-copy');
+    who.append(el('div', mine.dna.name + '’s friend code', 'status'), el('strong', groupedCode(state.code)));
+    card.append(portrait(mine), who, copy);
+    const code = input('Enter a friend’s code', 10);
     const add = button('Add friend', () => {
       const id = code.value.trim();
       code.blur();
@@ -161,30 +203,59 @@ export function friends({ root, scene, save, refresh, open }) {
     code.onkeydown = e => {
       if (e.key === 'Enter') add.click();
     };
-    root.append(line(portrait(save()), el('strong', 'Your code · ' + state.code), copy), line(code, add));
+    root.append(card, line(code, add));
+    const incoming = state.people.filter(p => (p.status === 'pending' || p.status === 'visit') && !p.sent);
+    const invited = state.people.filter(p => p.status === 'pending' && p.sent);
+    const roster = state.people.filter(
+      p => p.status === 'friends' || p.status === 'active' || (p.status === 'visit' && p.sent)
+    );
     if (!state.people.length)
       root.append(
         el('p', 'Share your code with someone you know. They’ll need to accept before you can visit.')
       );
-    for (const p of state.people) {
-      const box = el('article'),
-        pending = p.status === 'pending',
-        menu = el('div', '', 'friend-row');
-      menu.hidden = true;
-      menu.append(act('Remove', 'remove', p, 'soft'), act('Block', 'block', p, 'soft'));
+    for (const p of incoming) {
+      const box = el('article', '', 'friend-request');
       const title = el('div');
       title.append(
-        el('strong', p.name),
+        el(
+          'strong',
+          p.status === 'visit' ? 'Can ' + p.name + ' come over?' : p.name + ' wants to be friends'
+        ),
         el(
           'div',
-          pending
-            ? p.sent
-              ? 'Invited'
-              : 'Friend request'
-            : (p.online ? '● Online' : 'Away') + ' · ♥ Bond ' + p.bond,
+          p.status === 'visit'
+            ? '30-minute playdate · Expires in ' + hoursLeft(p.expires) + 'h'
+            : 'You can visit once you accept.',
           'status'
         )
       );
+      box.append(line(portrait(p), title));
+      appendControls(box, p);
+      root.append(box);
+    }
+    for (const p of invited) {
+      const box = el('article');
+      box.append(line(portrait(p), el('strong', p.name), act('Cancel', 'remove', p, 'soft')));
+      box.append(el('p', 'Request sent'));
+      root.append(box);
+    }
+    if (roster.length) {
+      const online = roster.filter(p => p.online).length;
+      const heading = el('div', '', 'friend-list-head');
+      heading.append(
+        el('h3', mine.dna.name + '’s friends'),
+        el('span', online ? online + ' online' : 'None online', 'status')
+      );
+      root.append(heading);
+    }
+    for (const p of roster) {
+      const box = el('article'),
+        menu = el('div', '', 'friend-row');
+      menu.hidden = true;
+      menu.append(act('Remove', 'remove', p, 'soft'), act('Block', 'block', p, 'soft'));
+      const title = el('div', '', 'friend-identity');
+      title.append(el('strong', p.name), el('div', p.online ? '● Online' : '○ Away', 'status'));
+      if (p.status === 'friends') title.append(bondMeter(p));
       const more = button(
         '•••',
         () => {
@@ -193,51 +264,48 @@ export function friends({ root, scene, save, refresh, open }) {
         'soft'
       );
       more.setAttribute('aria-label', 'Manage ' + p.name);
-      box.append(line(portrait(p), title, more), menu);
-      if (p.status === 'visit')
+      const actions = el('div', '', 'friend-actions');
+      if (p.status === 'friends') actions.append(act('Drop Off', 'visit', p, p.online ? '' : 'soft'), more);
+      else actions.append(more);
+      box.append(line(portrait(p), title, actions), menu);
+      if (p.status === 'visit' && p.sent) box.append(el('p', 'Your sloth stays home until accepted.'));
+      if (p.status === 'active') {
         box.append(
           el(
             'p',
-            p.sent
-              ? 'Your sloth stays home until accepted.'
-              : '30-minute playdate · Expires in ' + Math.ceil((p.expires - Date.now()) / 3600000) + 'h'
+            p.sent ? mine.dna.name + ' is visiting ' + p.name : p.name + ' is visiting ' + mine.dna.name
           )
         );
-      box.append(controls(p));
-      if (!pending) {
-        const note = input('Add a private note', 80);
-        note.value = p.note;
-        const commit = () => {
-          note.blur();
-          calls('note', p.code, note.value);
-        };
-        note.onkeydown = e => {
-          if (e.key === 'Enter') commit();
-        };
-        box.append(line(note, button('Save note', commit, 'soft')));
-      }
+        appendControls(box, p);
+      } else if (p.status !== 'friends') appendControls(box, p);
+      const note = input('Add a private note', 80);
+      note.value = p.note;
+      const commit = () => {
+        note.blur();
+        calls('note', p.code, note.value);
+      };
+      note.onkeydown = e => {
+        if (e.key === 'Enter') commit();
+      };
+      box.append(line(el('span', '🔒', 'friend-lock'), note, button('Save note', commit, 'soft')));
       root.append(box);
     }
-    root.append(
-      el(
-        'small',
-        'Notes stay here. Finish a visit for one bond point per friend each day. Bond 1 unlocks matching heart pins. Bond 3 adds a duet.'
-      )
-    );
+    root.append(el('small', '🔒 Private notes stay on this computer.'));
   }
   const buffer = stage.cloneNode();
   async function animate() {
     const p = current;
     if (!p || p.sent || !active) return;
     try {
-      const t = (1800000 - (p.expires - Date.now())) / 1000;
+      const t = (1_800_000 - (p.expires - Date.now())) / 1000;
       const step = Math.floor(Math.max(0, t) / 16) % (p.bond >= 3 ? 4 : 3);
       const progress = (t % 16) / 16,
         activity = ['feed', 'reach', 'sleep', 'happy'][step];
       const c = buffer.getContext('2d');
       c.clearRect(0, 0, 680, 238);
+      const host = save();
       for (const left of [true, false]) {
-        await drawPet(c, left ? p : save(), left, t, activity, progress, 330);
+        await drawPet(c, left ? host : p, left, t, activity, progress, 330);
         if (current !== p) return;
         if (p.bond >= 1) {
           c.font = 'bold 24px sans-serif';
@@ -259,12 +327,14 @@ export function friends({ root, scene, save, refresh, open }) {
         const out = stage.getContext('2d');
         out.globalCompositeOperation = 'copy';
         out.drawImage(buffer, 0, 0);
+        playTitle.textContent = host.dna.name + ' & ' + p.name;
+        playdate.hidden = false;
         stage.hidden = false;
         sceneTimer = setTimeout(animate, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1500 : 125);
         refresh();
       }
     } catch {
-      stage.hidden = true;
+      hidePlaydate();
       scene.style.visibility = '';
       calls('home', p.code);
     }
@@ -284,14 +354,24 @@ export function friends({ root, scene, save, refresh, open }) {
       const title =
         alert === current
           ? alert.sent
-            ? 'Visiting ' + alert.name
-            : alert.name + ' is here'
+            ? save().dna.name + ' is visiting ' + alert.name
+            : alert.name + ' is visiting ' + save().dna.name
           : alert.status === 'visit'
-            ? alert.name + ' wants to visit for 30 minutes'
+            ? 'Can ' + alert.name + ' come over?'
             : alert.name + ' wants to be friends';
+      const body =
+        alert === current
+          ? alert.sent
+            ? alert.name + ' will come home automatically.'
+            : minutesLeft(alert.expires) + ' min left'
+          : alert.status === 'visit'
+            ? '30-minute playdate · Expires in ' + hoursLeft(alert.expires) + 'h'
+            : 'You can visit once you accept.';
+      const heading = button(title, open, 'soft');
+      heading.className = 'friend-alert-title';
       notice.replaceChildren(
         line(
-          button(title, open, 'soft'),
+          heading,
           button(
             '×',
             () => {
@@ -302,12 +382,13 @@ export function friends({ root, scene, save, refresh, open }) {
             'soft'
           )
         ),
-        controls(alert)
+        el('p', body),
+        ...controls(alert)
       );
     }
-    scene.style.visibility = current ? 'hidden' : '';
-    if (!current || current.sent || !active) stage.hidden = true;
-    if (current && active) void animate();
+    scene.style.visibility = current && !current.sent ? 'hidden' : '';
+    if (!current || current.sent || !active) hidePlaydate();
+    if (current && !current.sent && active) void animate();
     const next = people.filter(p => p.expires > Date.now()).map(p => p.expires);
     if (next.length)
       untilTimer = setTimeout(
@@ -339,6 +420,7 @@ export function friends({ root, scene, save, refresh, open }) {
     },
     notice,
     stage,
+    playdate,
     away: () => !!current,
   };
 }

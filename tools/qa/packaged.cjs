@@ -39,7 +39,12 @@ async function run() {
   if (process.platform === 'darwin' && process.env.CI) {
     // Hosted Intel Macs can lack a Metal device. Exercise the shipped shaders
     // with ANGLE software rendering only in the isolated package test.
-    args.push('--use-gl=angle', '--use-angle=swiftshader');
+    args.push(
+      '--use-gl=angle',
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+      '--ignore-gpu-blocklist'
+    );
     console.log('macOS CI requested ANGLE SwiftShader');
   }
   const child = spawn(executable, args, {

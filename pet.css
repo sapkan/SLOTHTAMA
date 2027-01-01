@@ -230,7 +230,8 @@ body:not(.is-editing) #pet-ui :is(#undo,#redo),
 
 #friends-panel { padding: 12px; overflow: auto; }
 #friends-panel article { padding: 12px 0; border-top: 1px solid #d9e7de; }
-#friends-panel h2 { font-size: 20px; margin: 0; }
+#friends-panel h2, #friends-panel h3 { font-size: 20px; margin: 0; }
+#friends-panel h3 { font-size: 16px; }
 #friends-panel strong, .friend-alert button { overflow-wrap: anywhere; }
 #friends-panel .status { color: #436c57; font-size: 13px; }
 .friend-row { display: flex; justify-content: space-between; align-items: center; gap: 7px; margin: 6px 0; }
@@ -239,5 +240,41 @@ body:not(.is-editing) #pet-ui :is(#undo,#redo),
 #pet-ui :is(#friends-panel,.friend-alert) button { background: #19664f; color: white; border: 0; padding: 8px 11px; border-radius: 12px; font-weight: 600; }
 #pet-ui :is(#friends-panel,.friend-alert) .soft { background: #eaf4ee; color: #225c49; }
 #friends-panel input { flex: 1; border: 1px solid #becfc5; border-radius: 11px; padding: 11px 8px; color: #203f36; font: inherit; }
-.friend-alert { position:absolute; pointer-events:auto; right:14px; top:14px; max-width: min(302px, 90vw); font-size:14px; padding: 8px 14px; border-radius: 18px; background:white; box-shadow:0 6px 24px #193b302e; }
-.friend-stage { pointer-events:none; position:absolute; width:min(340px,95vw); bottom:0; left:50%; transform:translateX(-50%); z-index:-1; }
+.friend-switch-label { margin-left: auto; font-size: 13px; color: #436c57; }
+#pet-ui .friend-switch {
+  width: 48px; min-width: 48px; height: 28px; min-height: 28px; padding: 0;
+  border-radius: 99px; background: #c5d5cc; position: relative;
+}
+#pet-ui .friend-switch::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px;
+  border-radius: 50%; background: white; box-shadow: 0 1px 4px #193b3026;
+}
+#pet-ui .friend-switch[aria-checked='true'] { background: #19664f; }
+#pet-ui .friend-switch[aria-checked='true']::after { left: 23px; }
+.friend-code {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border-radius: 16px; background: #eef6f0; margin: 8px 0;
+}
+.friend-code-copy { flex: 1; min-width: 0; }
+.friend-code strong { font-size: 22px; letter-spacing: .06em; }
+.friend-request { background: #f7f1dc; margin: 8px -12px; padding: 12px !important; border: 0 !important; }
+.friend-list-head { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0 4px; }
+.friend-identity { flex: 1; }
+.friend-actions { display: flex; gap: 6px; flex: none; }
+.friend-bond { display: flex; align-items: center; gap: 8px; color: #c45d3b; font-size: 13px; margin-top: 2px; }
+.friend-bond-bar { display: flex; gap: 3px; flex: 1; max-width: 72px; }
+.friend-bond-bar span { flex: 1; height: 6px; border-radius: 99px; background: #ead9d1; }
+.friend-bond-bar span.on { background: #e27a55; }
+.friend-lock { flex: none; opacity: .55; }
+.friend-timer { height: 6px; border-radius: 99px; background: #d9e7de; overflow: hidden; margin: 4px 0 8px; }
+.friend-timer-fill { height: 100%; background: #19664f; border-radius: inherit; }
+.friend-alert { position:absolute; pointer-events:auto; right:14px; top:14px; max-width: min(302px, 90vw); font-size:14px; padding: 12px 14px; border-radius: 18px; background:white; box-shadow:0 6px 24px #193b302e; }
+.friend-alert p { margin: 4px 0 8px; color: #436c57; }
+#pet-ui .friend-alert-title { background: transparent; color: #203f36; padding: 0; text-align: left; min-height: 0; min-width: 0; }
+.friend-playdate {
+  pointer-events: none; position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
+  width: min(360px, 95vw); text-align: center; z-index: 0;
+}
+.friend-playdate h2 { margin: 0; color: #21654f; font-size: 22px; text-shadow: 0 1px 0 #fff8; }
+.friend-playdate-line { margin: 0 0 4px; color: #436c57; font-size: 13px; }
+.friend-stage { display: block; width: 100%; height: auto; }

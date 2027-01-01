@@ -478,7 +478,7 @@
       // additional pixels while the window ignores clicks over the light.
       const rectangles = [...regions, ...debugRegions];
       if (gap && slothRect && !social?.away()) rectangles.push(slothRect);
-      const pair = social && visibleRect(social.stage);
+      const pair = social && visibleRect(social.playdate || social.stage);
       if (pair) rectangles.push(pair);
       if (lightRegion) rectangles.push(lightRegion);
       const passThrough = !inside && !!(lightRegion || gap || pair);
