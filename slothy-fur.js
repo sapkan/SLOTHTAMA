@@ -807,11 +807,15 @@ export async function coatRenderer(canvas, surface, { approved = false, direct =
       );
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.disable(gl.BLEND);
+    // A lost context returns transparent pixels before its DOM event arrives.
+    // Never replace the last valid pet or its input mask with such a frame.
+    if (gl.isContextLost()) throw Error('WebGL context lost.');
     if (direct && !software) return { bitmap: surface.transferToImageBitmap() };
     let visible;
     if (software) {
       const pixels = new Uint8Array(x * y * 4);
       gl.readPixels(0, 0, x, y, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      if (gl.isContextLost()) throw Error('WebGL context lost.');
       const frame = new ImageData(x, y);
       const row = x * 4;
       for (let line = 0; line < y; line++) {

@@ -1,13 +1,13 @@
 // Copyright (c) 2026 sapkan. All rights reserved.
 import './wellness.js';
 import { coatRenderer } from './slothy-fur.js';
+import { HIT_WIDTH as width, HIT_HEIGHT as height, sampleHitMask } from './slothy-placement.js';
 
 const surface = new OffscreenCanvas(1, 1);
-const width = 40;
-const height = 28;
+
 const mask = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true });
 let sampleAt = 0;
-let alphaBounds;
+let silhouette;
 
 function measure(bitmap) {
   mask.clearRect(0, 0, width, height);
@@ -28,7 +28,10 @@ function measure(bitmap) {
   }
   if (right < 0) return;
   // A cell is only a few screen pixels. Include its neighbors for wisps.
-  return [(left - 1) / width, (top - 1) / height, (right + 2) / width, (bottom + 2) / height];
+  return {
+    visible: [(left - 1) / width, (top - 1) / height, (right + 2) / width, (bottom + 2) / height],
+    alpha: sampleHitMask(data, width, height),
+  };
 }
 
 try {
@@ -45,10 +48,10 @@ try {
       const { bitmap } = result;
       const now = performance.now();
       if (now >= sampleAt) {
-        alphaBounds = measure(bitmap) ?? alphaBounds;
-        sampleAt = now + 130;
+        silhouette = measure(bitmap) ?? silhouette;
+        sampleAt = now + 90;
       }
-      postMessage({ bitmap, visible: alphaBounds, epoch }, [bitmap]);
+      postMessage({ bitmap, ...silhouette, epoch }, [bitmap]);
     } catch (error) {
       postMessage({ error: error.message });
     }

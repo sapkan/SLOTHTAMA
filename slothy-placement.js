@@ -4,6 +4,28 @@
 export const PAINT_WIDTH = 364;
 export const PAINT_HEIGHT = 256;
 
+// Alpha is sampled before the room, lights or hammock are painted. Both
+// software frames and the worker's small WebGL readback use the same grid.
+export const HIT_WIDTH = 64;
+export const HIT_HEIGHT = 45;
+export function sampleHitMask(pixels, width, height) {
+  const mask = new Uint8Array(HIT_WIDTH * HIT_HEIGHT);
+  for (let y = 0; y < HIT_HEIGHT; y++) {
+    const row = Math.floor(((y + 0.5) * height) / HIT_HEIGHT) * width;
+    for (let x = 0; x < HIT_WIDTH; x++) {
+      const col = Math.floor(((x + 0.5) * width) / HIT_WIDTH);
+      mask[y * HIT_WIDTH + x] = pixels[(row + col) * 4 + 3];
+    }
+  }
+  return mask;
+}
+
+export function hitAt(mask, x, y) {
+  const col = Math.floor(HIT_WIDTH * (x / PAINT_WIDTH + 0.5));
+  const row = Math.floor(HIT_HEIGHT * (y / PAINT_HEIGHT + 0.5));
+  return col >= 0 && col < HIT_WIDTH && row >= 0 && row < HIT_HEIGHT && mask[row * HIT_WIDTH + col] > 18;
+}
+
 // Project the whole texture, including low-alpha pixels outside a sampled silhouette.
 export function paintFootprint(matrix, x, y, width, height, clip) {
   const ax = matrix.a / clip.rx;

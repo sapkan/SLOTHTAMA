@@ -9,6 +9,7 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { chromium } = require('playwright');
 const { openSave, readBundle } = require('../../save');
 const items = require('../../items.json');
+const verifyEffects = require('./overlay-effects.cjs');
 
 function terminateGroup(pid) {
   try {
@@ -26,20 +27,15 @@ async function run() {
   const file = path.join(profile, 'sloth-save.json');
   const fixture = fs.readFileSync(path.join(__dirname, 'fixtures/pre-slothy.sloth'), 'utf8');
   const golden = readBundle(fixture).state;
+  // Provide the two purchases only in this disposable copy.
+  golden.inventory = { ...golden.inventory, fireflies: 1, 'velvet-hammock': 1 };
   openSave(file, { items }).importState(golden);
-  const args = ['--user-data-dir=' + profile, '--remote-debugging-port=0', '--disable-gpu'];
-  if (process.env.SLOTH_QA_SOFTWARE === '1') {
-    args.splice(
-      args.indexOf('--disable-gpu'),
-      1,
-      '--use-gl=angle',
-      '--use-angle=gl',
-      '--ignore-gpu-blocklist',
-      '--disable-gpu-compositing'
-    );
-  }
-  if (process.platform === 'linux') args.push('--no-sandbox', '--ozone-platform=x11');
   const linux = process.platform === 'linux';
+  const args = ['--user-data-dir=' + profile, '--remote-debugging-port=0'];
+  if (linux) args.push('--no-sandbox', '--ozone-platform=x11');
+  if (process.env.SLOTH_QA_SOFTWARE === '1' || (linux && process.env.CI)) {
+    args.push('--use-gl=angle', '--use-angle=gl', '--ignore-gpu-blocklist', '--disable-gpu-compositing');
+  }
   const child = spawn(executable, args, {
     detached: linux,
     env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: '1', XDG_CONFIG_HOME: root, TMPDIR: root },
@@ -80,10 +76,11 @@ async function run() {
     assert.deepEqual(state.save.inventory, golden.inventory);
     assert.equal(state.status.readOnly, false);
     assert.equal(await page.locator('#playtest-controls, .bt-code, #open-3d').count(), 0);
-    if (process.env.SLOTH_QA_SOFTWARE === '1') {
-      await page.waitForFunction(() => window.SlothyPlayable?.isReady(), null, { timeout: 60000 });
-      console.log('3D renderer ready');
-    }
+    await page.waitForFunction(() => window.SlothyPlayable?.isReady(), null, { timeout: 60000 });
+    console.log(
+      '3D renderer ready',
+      await page.evaluate(() => document.documentElement.dataset.slothyBackend)
+    );
     assert.equal(state.release.version, require('../../package.json').version);
     const launcher = page.locator('#pet-launcher');
     const box = await launcher.boundingBox();
@@ -130,7 +127,13 @@ async function run() {
     for (const name of ['Seaside', 'Sunset', 'Starlight', 'Glade']) {
       await background.selectOption(name);
       await page.waitForFunction(room => document.querySelector('#pet-ui').dataset.room === room, name);
-      rooms.push(await viewport.evaluate(canvas => getComputedStyle(canvas).backgroundImage));
+      const scenery = await viewport.evaluate(canvas => getComputedStyle(canvas).backgroundImage);
+      assert.notEqual(scenery, 'none');
+      assert.equal(
+        await page.locator('.care-view').evaluate(view => getComputedStyle(view).backgroundImage),
+        scenery
+      );
+      rooms.push(scenery);
       assert.equal(await page.evaluate(() => window.petHost.getData().then(data => data.save.room)), name);
       assert.equal(await page.locator('.bt-notice').textContent(), name + ' background applied.');
     }
@@ -149,6 +152,11 @@ async function run() {
     await launcher.click();
     await page.waitForFunction(() => document.querySelector('body > canvas').width > 1);
     console.log('Hiding released the overlay backing store. The portrait restored the canvas.');
+    await verifyEffects(page);
+    const after = await page.evaluate(() => petHost.getData().then(data => data.save));
+    assert.deepEqual(after.inventory, state.save.inventory);
+    assert.deepEqual(after.equipped, state.save.equipped);
+    assert.equal(after.stats.coins, state.save.stats.coins);
     assert.deepEqual(errors, []);
     console.log(
       'Packaged overlay painted on transparent canvas, closed and reopened the pinned dock and retained the golden profile.'

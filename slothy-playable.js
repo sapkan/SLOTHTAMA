@@ -13,6 +13,10 @@ import {
 import {
   PAINT_WIDTH,
   PAINT_HEIGHT,
+  HIT_WIDTH,
+  HIT_HEIGHT,
+  sampleHitMask,
+  hitAt,
   joinFootprints,
   paintFootprint,
   pointInFrame,
@@ -36,6 +40,7 @@ let visible = [0.05, 0.08, 0.95, 0.92];
 let failed = false;
 let enabled = false;
 let loading = false;
+let resets = [];
 let displayed;
 let heldCenter;
 let releasedAt;
@@ -44,7 +49,7 @@ let gripInset, lastPaint;
 
 // The transparent texture travels in the same rotated desktop frame as the
 // rendered mesh. It never enters the worker's silhouette / pickup bounds.
-let feather, hitMask;
+let feather, hitMask, maskTransform, fallbackMask;
 export function paintLights(context, pose, time, area) {
   const m = context.getTransform();
   const sky = globalThis.SlothAccessories.sky(time, !!area && Math.hypot(m.a, m.b) < 0.65);
@@ -243,7 +248,21 @@ export function paintFinery(context, pose, bounds) {
   }
 }
 
-function readyFrame(bounds, nextBitmap, pose) {
+function readyFrame(bounds, nextBitmap, pose, mask) {
+  if (!mask && !nextBitmap) {
+    // Only needed when OffscreenCanvas is unavailable. The worker supplies
+    // alpha from the readback it already uses for the visible bounds.
+    if (!fallbackMask) {
+      const surface = document.createElement('canvas');
+      surface.width = HIT_WIDTH;
+      surface.height = HIT_HEIGHT;
+      fallbackMask = surface.getContext('2d', { willReadFrequently: true });
+      fallbackMask.globalCompositeOperation = 'copy';
+    }
+    fallbackMask.drawImage(image, 0, 0, HIT_WIDTH, HIT_HEIGHT);
+    mask = sampleHitMask(fallbackMask.getImageData(0, 0, HIT_WIDTH, HIT_HEIGHT).data, HIT_WIDTH, HIT_HEIGHT);
+  }
+  hitMask = mask;
   painted = pose;
   if (nextBitmap) {
     bitmap?.close();
@@ -265,17 +284,52 @@ function discardPending() {
   epoch++;
 }
 
+function startRenderer() {
+  if (!enabled || worker || loading || draw || failed) return;
+  if (typeof OffscreenCanvas === 'function' && typeof Worker === 'function') {
+    try {
+      startWorker();
+      return;
+    } catch {}
+  }
+  startFallback();
+}
+
+// Keep painting the last good pose during a graphics reset. A broken
+// driver must never cause an unbounded worker / context creation loop.
+function recoverGraphics(reason) {
+  window.petHost?.rendererError?.('3D renderer: ' + reason);
+  draw = undefined;
+  const now = performance.now();
+  resets = resets.filter(at => now - at < 60000);
+  if (resets.length >= 2) {
+    failed = true;
+    document.documentElement.dataset.slothy3d = 'unavailable';
+    displayed = maskTransform = undefined;
+    return;
+  }
+  resets.push(now);
+  document.documentElement.dataset.slothyBackend = 'recovering';
+  nextFrame = 0;
+  startRenderer();
+}
+
 function startFallback() {
-  if (loading || draw || failed) return;
+  if (!enabled || loading || draw || failed) return;
   loading = true;
-  coatRenderer(image, document.createElement('canvas'), { approved: true })
+  const surface = document.createElement('canvas');
+  coatRenderer(image, surface, { approved: true })
     .then(render => {
       draw = render;
+      surface.addEventListener('webglcontextlost', () => {
+        if (draw === render) recoverGraphics('WebGL context lost.');
+      });
       document.documentElement.dataset.slothyBackend = 'canvas';
     })
     .catch(error => {
       failed = true;
-      window.petHost.rendererError('3D renderer: ' + error.message);
+      document.documentElement.dataset.slothy3d = 'unavailable';
+      window.petHost?.rendererError?.('3D renderer: ' + error.message);
     })
     .finally(() => {
       loading = false;
@@ -290,7 +344,11 @@ function startWorker() {
     if (worker !== renderer) return;
     worker = undefined;
     workerReady = pending = false;
-    if (reason) window.petHost.rendererError('3D worker: ' + reason);
+    if (ready && reason === 'WebGL context lost.') {
+      recoverGraphics(reason);
+      return;
+    }
+    if (reason) window.petHost?.rendererError?.('3D worker: ' + reason);
     startFallback();
   }
   renderer.onerror = event => {
@@ -298,6 +356,10 @@ function startWorker() {
     fallback(event.message);
   };
   renderer.onmessage = ({ data }) => {
+    if (worker !== renderer) {
+      data.bitmap?.close();
+      return;
+    }
     if (data.error) {
       fallback(data.error);
     } else if (data.ready) {
@@ -311,16 +373,17 @@ function startWorker() {
         data.bitmap?.close();
         return;
       }
+      let mask = data.alpha;
       if (data.pixels) {
         if (image.width !== data.width || image.height !== data.height) {
           image.width = data.width;
           image.height = data.height;
         }
-        image
-          .getContext('2d', { willReadFrequently: true })
-          .putImageData(new ImageData(new Uint8ClampedArray(data.pixels), data.width, data.height), 0, 0);
+        const pixels = new Uint8ClampedArray(data.pixels);
+        mask = sampleHitMask(pixels, data.width, data.height);
+        image.getContext('2d').putImageData(new ImageData(pixels, data.width, data.height), 0, 0);
       }
-      readyFrame(data.visible, data.bitmap, pose);
+      readyFrame(data.visible, data.bitmap, pose, mask);
       if (software) nextFrame = performance.now() + Math.min(24, Math.max(8, data.renderMs * 0.45));
     }
   };
@@ -333,19 +396,12 @@ window.SlothyPlayable = {
       discardPending();
       holding = false;
       carry = releasePose = undefined;
-      displayed = heldCenter = releasedAt = gripInset = lastPaint = hitMask = undefined;
+      displayed = heldCenter = releasedAt = gripInset = lastPaint = maskTransform = undefined;
       lightKind = lightTime = hammockEquipped = undefined;
       revision++;
       return;
     }
-    if (worker || loading || draw || failed) return;
-    if (typeof OffscreenCanvas === 'function' && typeof Worker === 'function') {
-      try {
-        startWorker();
-        return;
-      } catch {}
-    }
-    startFallback();
+    startRenderer();
   },
   isReady() {
     return enabled && ready && !failed;
@@ -398,12 +454,9 @@ window.SlothyPlayable = {
   // Sample only the pet, before the aura and the desktop are composited.
   // A point above the back or in the gap between the legs must pass through.
   hit(point) {
-    if (!displayed || !ready || !hitMask) return true;
-    const { toImage, alpha } = hitMask;
-    const { x, y } = toImage.transformPoint(point);
-    const col = Math.floor(48 * (x / PAINT_WIDTH + 0.5));
-    const row = Math.floor(34 * (y / PAINT_HEIGHT + 0.5));
-    return col >= 0 && col < 48 && row >= 0 && row < 34 && alpha[(row * 48 + col) * 4 + 3] > 18;
+    if (!displayed || !ready || !maskTransform || !hitMask) return false;
+    const { x, y } = maskTransform.transformPoint(point);
+    return hitAt(hitMask, x, y);
   },
   wrist(index, scale) {
     if (!displayed || !ready || !painted?.game?.paws || failed || !enabled) return;
@@ -508,15 +561,19 @@ window.SlothyPlayable = {
       const frameView = { yaw, pitch: 0, size: 145, game, pixelRatio: window.devicePixelRatio };
       if (request) submit(frameView);
       else {
-        const bounds = draw(frameView, true);
-        bitmap?.close();
-        bitmap = undefined;
-        readyFrame(bounds, undefined, frameView);
-        nextFrame = performance.now() + Math.max(8, performance.now() - now);
+        try {
+          const bounds = draw(frameView, true);
+          bitmap?.close();
+          bitmap = undefined;
+          readyFrame(bounds, undefined, frameView);
+          nextFrame = performance.now() + Math.max(8, performance.now() - now);
+        } catch (error) {
+          recoverGraphics(error.message);
+        }
       }
       renderedSupport = support;
     }
-    if (!ready) return false;
+    if (!ready || failed) return false;
 
     // Image X follows the support tangent. The camera selects the direction of travel.
     const flip = -1;
@@ -559,20 +616,10 @@ window.SlothyPlayable = {
       Math.abs(frame.n.y) > 0.92;
     const furnishedArea = furnished && supported ? paintHammock(context, painted, area) : undefined;
     options.lightRegion = joinFootprints(ambient, furnishedArea);
-    if (options.lightRegion) {
-      if (!hitMask || (hitMask.pose !== painted && now - hitMask.at >= 90)) {
-        const mask = hitMask?.canvas ?? document.createElement('canvas');
-        if (!hitMask) {
-          mask.width = 48;
-          mask.height = 34;
-        }
-        const ctx = mask.getContext('2d', { willReadFrequently: true });
-        ctx.globalCompositeOperation = 'copy';
-        ctx.drawImage(bitmap ?? image, 0, 0, 48, 34);
-        hitMask = { canvas: mask, pose: painted, at: now, alpha: ctx.getImageData(0, 0, 48, 34).data };
-      }
-      hitMask.toImage = context.getTransform().inverse().scaleSelf(area.rx, area.ry);
-    } else hitMask = undefined;
+    if (area) {
+      maskTransform = context.getTransform().inverse().scaleSelf(area.rx, area.ry);
+      options.inputMask = hitMask;
+    }
     paintFinery(context, painted, visible);
     context.drawImage(bitmap ?? image, -PAINT_WIDTH / 2, -PAINT_HEIGHT / 2, PAINT_WIDTH, PAINT_HEIGHT);
     context.restore();

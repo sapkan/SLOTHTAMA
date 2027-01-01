@@ -93,6 +93,7 @@
     let obstacles = [];
     let debug = false;
     let dirtyKey = '';
+    let previousMask;
     let dirty = [];
     let elapsed = 0;
     let lastActivity;
@@ -408,7 +409,8 @@
       dirty = [options.paintRegion ?? sprite, ...debugRegions];
       if (options.lightRegion) dirty.push(options.lightRegion);
       const key = JSON.stringify([sprite, debugRegions, options.lightRegion]);
-      if (key !== dirtyKey) {
+      if (key !== dirtyKey || previousMask !== options.inputMask) {
+        previousMask = options.inputMask;
         dirtyKey = key;
         setRect(sprite, debugRegions, options.lightRegion);
       }

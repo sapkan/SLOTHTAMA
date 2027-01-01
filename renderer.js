@@ -440,7 +440,15 @@
       lastPanelReport = reportKey;
       petHost.reportPanel(shopRect);
     }
-    const gap = pointer && globalThis.SlothyPlayable?.isReady() && !globalThis.SlothyPlayable.hit(pointer);
+    const gap =
+      pointer &&
+      slothRect &&
+      pointer.x >= slothRect.x &&
+      pointer.x < slothRect.x + slothRect.width &&
+      pointer.y >= slothRect.y &&
+      pointer.y < slothRect.y + slothRect.height &&
+      globalThis.SlothyPlayable?.isReady() &&
+      !globalThis.SlothyPlayable.hit(pointer);
     const regions = layout?.active
       ? [
           bubbleRect,

@@ -259,3 +259,29 @@ test('floor gestures keep both wrists compact and clickable in either profile', 
     }
   }
 });
+
+test('transparent space around the 3D pet stays click-through without an aura', async () => {
+  const placement = readFileSync(require.resolve('./slothy-placement.js'), 'utf8');
+  const { HIT_WIDTH, HIT_HEIGHT, PAINT_WIDTH, PAINT_HEIGHT, hitAt, sampleHitMask } = await import(
+    'data:text/javascript;base64,' + Buffer.from(placement).toString('base64')
+  );
+  for (const [width, height] of [
+    [HIT_WIDTH, HIT_HEIGHT],
+    [280, 197],
+    [700, 493],
+  ]) {
+    const pixels = new Uint8ClampedArray(width * height * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        pixels[(y * width + x) * 4 + 3] = Math.hypot(x / width - 0.5, y / height - 0.5) < 0.35 ? 255 : 7;
+      }
+    }
+    const mask = sampleHitMask(pixels, width, height);
+    assert.equal(hitAt(mask, 0, 0), true);
+    for (const sign of [-1, 1]) {
+      assert.equal(hitAt(mask, sign * PAINT_WIDTH * 0.32, sign * PAINT_HEIGHT * 0.32), false);
+      assert.equal(hitAt(mask, sign * PAINT_WIDTH, 0), false);
+      assert.equal(hitAt(mask, 0, sign * PAINT_HEIGHT), false);
+    }
+  }
+});

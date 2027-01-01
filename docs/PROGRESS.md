@@ -253,3 +253,9 @@ The [fit check](fashion/fit-check.png) shows the actual 3D renderer with sampled
 - Fireflies now use four softly moving lights close to the pet. The lights and hammock have separate paint and input bounds, and the desktop clears the entire previous model frame in device pixels. The new regression check simulates a delayed silhouette sample and fails on the Beta 9 source.
 - Moved the Preview background selector next to its result. All four rooms applied in Wardrobe, with the selection saved and inventory and coins unchanged. Hiding frees the large scene canvas and leaves the portrait available.
 - The isolated Linux VM reproduced the hammock rotation and verified the changes with packaged software WebGL. The original long desktop trails did not recur in the Linux baseline. Native Windows, macOS and hardware GPU confirmation are still open. See [the beta report](BETA_REPORT.md).
+
+### Graphics reset and transparent hit areas
+
+- Done. The worker supplies a sloth-only alpha grid with or without effects. A lost WebGL context no longer replaces the last visible pose with transparent pixels. Automatic recovery is limited to two restarts in a minute to avoid a loop.
+- Reproduced a blocked native click over a clear corner and a blank pet after simulated graphics losses. Rechecked the click and recovery in Linux. Packaged smoke now requires visible 3D motion through the effects tests. See [Beta report](BETA_REPORT.md).
+- Next. Verify the packages on other operating systems and separately test native desktop compositors and graphics hardware.
