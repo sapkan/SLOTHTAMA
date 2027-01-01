@@ -20,7 +20,7 @@ Set `SLOTHY_SITE_URL` to the approved HTTPS destination with its trailing slash.
 
 The landing page uses canopy ink (`#143f34`), leaf green (`#397653`), sunlight (`#ffd66b`), sky (`#ddf2f7`), oat paper (`#fffbee`) and bark (`#73472f`). A darker canopy follows the system theme. Georgia headings and system UI text use installed fonts. The foliage and care illustrations are inline SVG. The footage shows the running preview rig, includes no audio track, and pauses for reduced motion. The poster and social still come from the same capture.
 
-The second video and gallery show Electron overlay captures using a temporary Linux X11 profile. The test harness positioned the sloth via its regular patrol checkpoints, then opened the dock and activated the care and inventory controls. The desktop and window ledge are neutral test backdrops. The video combines cropped screen recordings, with the controls sampled at a lower frame rate. No private desktop content is shown. The 114 px header image comes from the app's portrait renderer.
+The hero reel uses the desktop 3D renderer with the approved mesh, groom and textiles. It starts bare, followed by Harbor, Stargazer and royal outfits. The 3840 × 2880 master and a 1600 × 1200 web encode share a 4:3 frame. Only site/showcase is copied to the public media directory. The browser sample uses the desktop WebGL modules with isolated local state. If rendering fails it keeps a still of the same model visible.
 
 ## Private desktop website
 

@@ -43,23 +43,76 @@ function previewUnavailable() {
       // The preview still works when browser storage is disabled.
     }
   }
-  const logo = $('logo').getContext('2d');
-  logo.setTransform(1.52, 0, 0, -1.52, 60, 60);
-  SlothPortrait.draw(
-    logo,
-    {
-      view: { yaw: 0, pitch: 0, blink: 0, curl: 0, yawn: 0 },
-      spine: Array.from({ length: 6 }, () => ({ position: { x: 0, y: 0 } })),
+  const light = navigator.hardwareConcurrency <= 4;
+  let unavailable = false;
+  window.petHost = {
+    rendererError(message) {
+      if (message.startsWith('3D worker:')) return;
+      unavailable = true;
+      $('preview-loading').hidden = false;
+      previewUnavailable();
     },
-    { d: { x: 1, y: 0 }, n: { x: 0, y: -1 }, reducedMotion: true }
-  );
+  };
+  await import('./slothy-playable.js');
+  window.SlothyPlayable.configure(true);
+  function line(ctx, a, b, width, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
 
+  function skeleton(ctx, rig) {
+    ctx.lineCap = 'round';
+    function marker(p, size, color) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, size, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    }
+    function arc(start, joint, angle) {
+      const direction = Math.atan2(joint.y - start.y, joint.x - start.x);
+      ctx.beginPath();
+      ctx.arc(joint.x, joint.y, 17, direction - angle, direction + angle);
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = '#fed484';
+      ctx.stroke();
+    }
+    for (let i = 1; i < rig.spine.length; i++) {
+      const a = rig.spine[i - 1].position;
+      const b = rig.spine[i].position;
+      line(ctx, a, b, 3, '#8bffe1');
+      marker(b, 3, '#e3fff2');
+    }
+    arc(rig.spine[3].position, rig.spine[4].position, 29 * SlothRig.RAD);
+    for (const limb of rig.limbs) {
+      const root = limb.shoulder.position;
+      const joint = limb.hinge.position;
+      const end = limb.end.position;
+      for (const [a, b] of [
+        [limb.root.position, root],
+        [root, joint],
+        [joint, end],
+      ]) {
+        line(ctx, a, b, 2.6, limb.planted ? '#78efd1' : '#ffcf80');
+      }
+      for (const p of [root, joint, end]) marker(p, 3.2, '#edffe8');
+      if (limb.contact) marker(limb.contact.point, 4.5, '#afffdc');
+      const t = limb.target;
+      line(ctx, { x: t.x - 6, y: t.y }, { x: t.x + 6, y: t.y }, 1.8, '#ffe193');
+      line(ctx, { x: t.x, y: t.y - 6 }, { x: t.x, y: t.y + 6 }, 1.8, '#ffe193');
+      arc(root, joint, limb.limits[1]);
+      arc(joint, end, limb.wristLimit);
+    }
+  }
   // The web preview borrows the desktop simulation, with an enlarged
   // logical viewport. No purchases, disk writes or desktop IPC occur.
   function resize() {
     const width = canvas.clientWidth,
       height = canvas.clientHeight;
-    const ratio = Math.min(devicePixelRatio || 1, SlothCoat.light ? 1.25 : 2);
+    const ratio = Math.min(devicePixelRatio || 1, light ? 1.25 : 2);
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     scale = Math.min(width / 300, height / 220);
@@ -113,7 +166,7 @@ function previewUnavailable() {
     }
   }
   function render(now) {
-    if (now - previous < (motion.matches || SlothCoat.light ? 32 : 15)) return schedule();
+    if (now - previous < (motion.matches || light ? 32 : 15)) return schedule();
     const seconds = Math.min((now - previous) / 1000, 0.12);
     previous = now;
     unattended += seconds;
@@ -148,7 +201,8 @@ function previewUnavailable() {
     ctx.translate(origin.x, origin.y);
     const size = SlothDesktopRig.SCALE;
     ctx.transform(d.x * size, d.y * size, n.x * size, n.y * size, 0, 0);
-    SlothArt.draw(ctx, rig, {
+    const options = {
+      surface: route.edge.id,
       n,
       d,
       debug,
@@ -161,7 +215,13 @@ function previewUnavailable() {
       dye,
       wellness,
       feedback,
-    });
+    };
+    if (!window.SlothyPlayable.paint(ctx, rig, options, point?.x ?? 0, pose, null)) {
+      if (!unavailable) schedule();
+      return;
+    }
+    SlothTending.paint(ctx, rig, options);
+    if (debug) skeleton(ctx, rig);
     if (!$('preview-loading').hidden) {
       clearTimeout(previewTimeout);
       $('preview-loading').hidden = true;

@@ -16,9 +16,6 @@ const scripts = [
   'patrol',
   'shop',
   'study-rig',
-  'coat',
-  'portrait',
-  'study-art',
   'desktop-rig',
   'wellness',
   'wardrobe',
@@ -27,15 +24,29 @@ const scripts = [
   'audio',
 ];
 mkdirSync(path.join(target, 'assets'), { recursive: true });
-for (const file of ['assets/glade.svg', 'tray.png', 'items.json', ...scripts.map(name => name + '.js')]) {
+for (const file of ['assets/glade.svg', 'items.json', ...scripts.map(name => name + '.js')]) {
   copyFileSync(path.join(root, file), path.join(target, file));
 }
 for (const name of ['preview.css', 'preview.js'])
   copyFileSync(path.join(__dirname, 'preview', name), path.join(target, name));
-copyFileSync(
-  path.join(root, 'site/screenshots/slothy-poster.webp'),
-  path.join(target, 'preview-poster.webp')
-);
+copyFileSync(path.join(root, 'site/showcase/bare.webp'), path.join(target, 'preview-poster.webp'));
+for (const file of [
+  'fashion',
+  'slothy-playable',
+  'slothy-fur',
+  'slothy-clothes',
+  'slothy-placement',
+  'slothy-motion',
+  'slothy-approved',
+  'slothy-render-worker',
+]) {
+  copyFileSync(path.join(root, file + '.js'), path.join(target, file + '.js'));
+}
+const model = 'assets/slothy3d/approved';
+mkdirSync(path.join(target, model), { recursive: true });
+for (const file of ['animal.bin', 'animal-lite.bin', 'groom.bin', 'textiles.webp'])
+  copyFileSync(path.join(root, model, file), path.join(target, model, file));
+copyFileSync(path.join(root, 'site/showcase/icon.png'), path.join(target, 'tray.png'));
 const html = readFileSync(path.join(__dirname, 'preview/index.html'), 'utf8');
 writeFileSync(
   path.join(target, 'index.html'),

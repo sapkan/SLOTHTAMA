@@ -12,7 +12,7 @@ h1,h2 {margin:0;font-family:Georgia,serif;font-weight:700;letter-spacing:-.045em
 header {margin-bottom:22px;}
 h1 {font-size:35px;margin-right:8px;}
 h2 {font-size:27px;}
-#logo {width:52px; border-radius:50%;background:#e5ebcf;}
+#logo {width:52px;height:auto; border-radius:50%;background:#e5ebcf;}
 .label {background:var(--mint);color:#24503a;font-size:12px;font-weight:600;padding:5px 10px;border-radius:20px;}
 button,select {font:inherit; font-weight:600; font-size:14px; cursor:pointer; border:0; color:inherit; background:transparent; min-height:44px; min-width:44px; border-radius:22px; justify-content:center; transition:background .22s,transform .22s;}
 button:hover:enabled {background:#d4e9de;}

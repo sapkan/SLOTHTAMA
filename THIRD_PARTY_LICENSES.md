@@ -18,13 +18,13 @@ The packaging check writes `THIRD-PARTY-NOTICES.txt` to the app's resources dire
 
 | Asset | Evidence | Release disposition |
 | --- | --- | --- |
-| Tray images, installer icon and landing-page favicon | Rendered from this project's `SlothPortrait.draw` on a green disk using the same expression as the upper-left portrait. The earlier PNG files of unknown origin were replaced. | Project artwork. Sizes are 20, 40 and 512 pixels. |
+| Tray images and installer icon | Rendered from this project's `SlothPortrait.draw` on a green disk using the same expression as the upper-left portrait. The earlier PNG files of unknown origin were replaced. | Project artwork. Sizes are 20, 40 and 512 pixels. |
 | `assets/glade.svg` | Original landscape made from local SVG gradients, foliage paths and hills for this release. | Project artwork, with no external textures, photo sources or fonts. |
 | Sloth, rig, fur, clothes, furniture, patches, and UI symbols | Drawn in the tracked JavaScript, CSS and inline SVG paths. No external texture or model file was found. | Included in the project's own source. The owner decides the distribution license. |
-| `site/screenshots/` | Desktop video and stills from the Electron overlay in an isolated Linux test profile. Loop, poster and social still from the browser renderer. See [site/README.md](site/README.md). | Project artwork with a neutral test desktop and simulated window. No reference photos or user documents. |
+| Website media and favicon | Rendered from the desktop model using project shaders, groom and clothing on neutral backgrounds. | Project artwork. No private desktop content. |
 | Audio | Synthesized by the app using Web Audio. The optional WAV paths can be used by the owner in future builds. No WAV, OGG or MP3 files were found in this checkout. | Record the source and grant for each supplied audio file before bundling it. |
 | Fonts | System families are referenced by CSS. No font file or external font request is part of the app or landing page. | Include notices for any later distributed font file. |
-| Blender model, fur, textures and clip renders | Render configuration and tools are checked in. No production Blender project, model file, texture set or rendered WebM clips were found in the checkout. | Review rights for the source model, materials, textures, motion, and derivative video before bundling or publishing a clip. Scratch renders are test fixtures. |
+| Desktop model and fur | The browser sample uses the same assets under `assets/slothy3d/approved/` as the app. | Check rights before substituting any external model or texture. |
 | Optional content additions | The runtime supports local asset overrides and future content bundles. No additional approved third-party sprite or media was identified. | Add each source URL, copyright holder, license and required attribution to this inventory before release. |
 
 No project-wide redistribution license was found. The owner needs to select the license for the project's own code and art or document the terms under which the binaries will ship.

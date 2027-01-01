@@ -64,15 +64,15 @@ async function run() {
   }
   if (deployment) fs.rmSync(target, { recursive: true, force: true });
   fs.mkdirSync(target, { recursive: true });
-  for (const name of ['screenshots', 'site.js', 'style.css'])
+  for (const name of ['showcase', 'site.js', 'style.css'])
     fs.cpSync(path.join(source, name), path.join(target, name), { recursive: true });
-  fs.copyFileSync(path.join(project, 'tray@2x.png'), path.join(target, 'favicon.png'));
-  fs.copyFileSync(path.join(source, 'apple-touch-icon.png'), path.join(target, 'apple-touch-icon.png'));
+  fs.copyFileSync(path.join(source, 'showcase/icon.png'), path.join(target, 'favicon.png'));
+  fs.copyFileSync(path.join(source, 'showcase/icon.png'), path.join(target, 'apple-touch-icon.png'));
   const relativeMeta =
-    '<meta property="og:image" content="screenshots/slothy-social.jpg"><meta name="twitter:image" content="screenshots/slothy-social.jpg">';
+    '<meta property="og:image" content="showcase/social.jpg"><meta name="twitter:image" content="showcase/social.jpg">';
   const absoluteMeta = canon
     ? `<link rel="canonical" href="${html(canon.href)}"><meta property="og:url" content="${html(canon.href)}">
-<meta property="og:image" content="${html(new URL('screenshots/slothy-social.jpg', canon))}"><meta name="twitter:image" content="${html(new URL('screenshots/slothy-social.jpg', canon))}">`
+<meta property="og:image" content="${html(new URL('showcase/social.jpg', canon))}"><meta name="twitter:image" content="${html(new URL('showcase/social.jpg', canon))}">`
     : relativeMeta;
   const downloadBase = process.env.SLOTHY_DOWNLOAD_BASE_URL
     ? new URL(process.env.SLOTHY_DOWNLOAD_BASE_URL)
@@ -115,7 +115,7 @@ async function run() {
     )
     .replace(
       '<!-- hero media -->',
-      '<video controls muted playsinline loop preload="none" poster="screenshots/slothy-3d.webp" width="304" height="228" aria-label="Slothy with and without a striped tee in the 3D desktop app"><source src="screenshots/slothy-3d.webm" type="video/webm"></video>'
+      '<video controls muted playsinline loop preload="none" poster="showcase/bare.webp" width="3840" height="2880" aria-label="Slothy in 3D, first in natural fur, then in stripes, a starry cloak and royal robes"><source media="(min-width: 1100px) and (min-resolution: 2dppx), (min-width: 1800px)" src="showcase/slothy-4k.mp4" type="video/mp4"><source src="showcase/slothy.mp4" type="video/mp4"><source src="showcase/slothy.webm" type="video/webm"></video>'
     )
     .replace('<!-- release status -->', status)
     .replace('<!-- footer version -->', html(published ? 'Version ' + manifest.version : 'Release pending'))

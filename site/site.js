@@ -46,22 +46,15 @@
     link.hidden = true;
     iframe.focus();
   };
-  const tour = document.querySelector('.tour video');
-  const playTour = document.querySelector('#play-tour');
-  if (tour && playTour) {
-    // Keep the still visible without showing a loading spinner before playback.
-    tour.controls = false;
-    playTour.hidden = false;
-    playTour.onclick = async () => {
-      try {
-        await tour.play();
-        tour.controls = true;
-        playTour.hidden = true;
-        tour.focus({ preventScroll: true });
-      } catch {
-        playTour.textContent = 'Try playing again';
-        document.querySelector('.gallery').open = true;
-      }
+  const looks = document.querySelector('#looks');
+  const photo = document.querySelector('#look');
+  looks.hidden = false;
+  for (const button of looks.querySelectorAll('button')) {
+    button.onclick = () => {
+      for (const choice of looks.children) choice.setAttribute('aria-pressed', String(choice === button));
+      photo.src = 'showcase/' + button.dataset.look + '.webp';
+      photo.alt = 'Slothy · ' + button.textContent;
+      document.querySelector('#look-name').textContent = button.textContent;
     };
   }
   const video = document.querySelector('.hero video');
@@ -92,7 +85,6 @@
   }
   motion.addEventListener('change', updateMotion);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) tour?.pause();
     updateMotion();
   });
   new IntersectionObserver(([entry]) => {

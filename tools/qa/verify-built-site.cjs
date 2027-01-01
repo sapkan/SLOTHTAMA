@@ -19,6 +19,8 @@ const types = {
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
   '.webm': 'video/webm',
+  '.mp4': 'video/mp4',
+  '.bin': 'application/octet-stream',
   '.xml': 'application/xml',
   '.txt': 'text/plain',
 };
@@ -29,6 +31,16 @@ async function verify() {
     readdirSync(root, { recursive: true }).filter(file => statSync(path.join(root, file)).isFile())
   );
   assert.ok(files.size <= 20000);
+  for (const file of files)
+    assert.doesNotMatch(file, /^(screenshots[/\\]|demo[/\\](study-art|coat|portrait)\.js$)/);
+  for (const required of [
+    'demo/slothy-playable.js',
+    'demo/assets/slothy3d/approved/animal.bin',
+    'showcase/slothy-4k.mp4',
+    'showcase/slothy.mp4',
+    'showcase/slothy.webm',
+  ])
+    assert.ok(files.has(required.split('/').join(path.sep)), required);
   const privateSources = /^(main|preload|save|identity|economy|stats|renderer|web-host-shim)\.js$/;
   for (const file of files) {
     const fullPath = path.join(root, file);
@@ -109,6 +121,7 @@ async function verify() {
     await page.locator('#load-demo').click();
     const demo = page.frameLocator('iframe');
     await demo.locator('#preview-loading').waitFor({ state: 'hidden', timeout: 60000 });
+    assert.equal(await demo.locator('html').getAttribute('data-slothy3d'), 'ready');
     await demo.getByRole('button', { name: 'Pet', exact: true }).click();
     assert.equal(await demo.locator('#health').textContent(), 'Bond 1');
     await page.goto(origin + '/demo/');

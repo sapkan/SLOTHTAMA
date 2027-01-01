@@ -18,6 +18,8 @@ const types = {
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
   '.webm': 'video/webm',
+  '.mp4': 'video/mp4',
+  '.bin': 'application/octet-stream',
   '.svg': 'image/svg+xml',
   '.json': 'application/json',
 };
@@ -160,7 +162,7 @@ async function run() {
       assert.equal(
         await page
           .locator('video')
-          .evaluateAll(videos => videos.length === 3 && videos.every(video => video.paused && video.muted)),
+          .evaluateAll(videos => videos.length === 1 && videos.every(video => video.paused && video.muted)),
         true
       );
       const paths = await page
@@ -204,20 +206,24 @@ async function run() {
     }
     assert.equal(await context.cookies().then(cookies => cookies.length), 0);
     assert.equal(await page.locator('iframe').count(), 0);
-    await page.locator('.gallery summary').click();
-    await page.locator('.gallery img').evaluateAll(images =>
+    for (const look of ['harbor', 'stargazer', 'crown', 'bare']) {
+      const button = page.locator('[data-look="' + look + '"]');
+      await button.click();
+      assert.equal(await button.getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('#look').getAttribute('src'), 'showcase/' + look + '.webp');
+      assert.equal(
+        await page.locator('#look').evaluate(async img => {
+          await img.decode();
+          return img.naturalWidth;
+        }),
+        1536
+      );
+    }
+    await page.locator('main img').evaluateAll(images =>
       Promise.all(
-        images.map(async image => {
-          image.loading = 'eager';
-          if (!image.complete)
-            await new Promise((resolve, reject) => {
-              image.addEventListener('load', resolve, { once: true });
-              image.addEventListener('error', () => reject(Error('Image failed: ' + image.src)), {
-                once: true,
-              });
-            });
-          if (!image.naturalWidth) throw Error('Empty image: ' + image.src);
-          await image.decode();
+        images.map(async img => {
+          img.loading = 'eager';
+          await img.decode();
         })
       )
     );
