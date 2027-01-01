@@ -233,6 +233,30 @@ test('carried limbs stay bounded with fast pointer changes and reduced motion su
   }
 });
 
+test('hanging stretch keeps plump forearms and stays off the face', async () => {
+  const { approvedPaws, approvedView, approvedFlex, approvedMotion } = await model;
+  const center = { x: 0, y: 58 };
+  const grip = { x: 12, y: 6 };
+  const planted = { contact: { point: grip, normal: { x: 0, y: 1 } }, planted: true, lift: 0 };
+  const stretched = {
+    end: { position: { x: grip.x + 50, y: grip.y + 27 } },
+    planted: false,
+    lift: 1,
+  };
+  for (const side of [-1, 1]) {
+    const view = approvedView(frame(side), false, false);
+    const paws = approvedPaws([planted, stretched, planted, planted], center, view);
+    assert.ok(Math.abs(paws[2]) <= 1.801, `along ${paws[2]}`);
+    assert.ok(Math.abs(paws[3]) <= 2.401, `lift ${paws[3]}`);
+    assert.ok(Math.hypot(paws[2], paws[3]) < 3.1);
+  }
+  const flex = approvedFlex([planted, stretched, planted, planted], approvedView(frame(1), false, false));
+  assert.ok(flex[1] > 1.5);
+  assert.deepEqual([flex[0], flex[2], flex[3]], [0, 0, 0]);
+  assert.match(approvedMotion, /raised \*= 1\.-smoothstep\(vec2\(1\.4\),vec2\(2\.6\)/);
+  assert.match(approvedMotion, /raised\.x\*5\.2/);
+});
+
 test('floor gestures keep both wrists compact and clickable in either profile', async () => {
   const { approvedPaws, approvedView, visibleWrist, APPROVED_ZOOM } = await model;
   const center = { x: 0, y: 44 };

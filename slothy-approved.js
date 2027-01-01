@@ -123,6 +123,15 @@ export function approvedPaws(limbs, center, view, airborne = false) {
         normal ? dz : dz + profile * (soften(dz, 2.5, 5.6) - dz),
       ];
     }
+    if (!airborne && !normal) {
+      // The 2D rig still aims 50×27 px cartoon stretches. Keep the approved
+      // forearm plump and beside the ribs on hang, wall, and ceiling poses.
+      const front = i % 2;
+      return [
+        soften(dx, front ? 0.85 : 1.1, front ? 1.8 : 2.6),
+        soften(dz, front ? 0.7 : 0.9, front ? 2.4 : 2.8),
+      ];
+    }
     return [dx, dz];
   });
 }
@@ -199,6 +208,11 @@ export function createCarryPose(start, pointer, d, n) {
 export function approvedFlex(limbs, view) {
   const { step } = view;
   return limbs.map((limb, i) => {
+    if (!limb.planted && (limb.lift || 0) > 0.04) {
+      // Stretch and scratch fold the elbow instead of thinning the forearm.
+      const front = i % 2;
+      return (front ? 0.72 : 0.34) + limb.lift * (front ? 1.12 : 0.52);
+    }
     if (!step || step.index !== i || limb.planted) return 0;
     // As the wrist travels, flex the elbow without moving the shoulder or claw.
     const arc = Math.sin(Math.PI * clamp(step.phase / 0.74)) ** 2;
@@ -495,7 +509,9 @@ vec3 movePoint(vec3 p, int material) {
     // axis preserves the target in screen space and the contact point.
     vec2 raised = smoothstep(vec2(3.),vec2(9.),vec2(pawTargets[1].y,pawTargets[3].y));
     raised *= smoothstep(vec2(.45),vec2(.98),vec2(eye.x,-eye.x));
-    vec4 clearance=vec4(0.,raised.x*12.,0.,raised.y*8.);
+    // Stretch travels along the ribs. Keep that paw beside the face.
+    raised *= 1.-smoothstep(vec2(1.4),vec2(2.6),abs(vec2(pawTargets[1].x,pawTargets[3].x)));
+    vec4 clearance=vec4(0.,raised.x*5.2,0.,raised.y*3.6);
     if (material==5 || material==9) {
       int paw=int(legAt(p).z);
       vec2 target = pawTargets[paw];

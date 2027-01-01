@@ -278,6 +278,11 @@ The [fit check](fashion/fit-check.png) shows the actual 3D renderer with sampled
 - Two Linux Electron test profiles connected to the Worker through a local D1 emulator. Verified adding, accepting, requesting a visit, accepting the visit, hiding the sender, both sloths on the host, and Call Home. Rechecked restarts and offline recovery with two clients. Time, expiry, and bond tests use a controlled clock. The desktop receives changes on refresh, so the other side may display stale presence or a departing guest until the next poll.
 - Cloudflare D1 on the staging job now succeeds. Workers Scripts deploy still returns “No access to the specified resource.” The public site and download manifest still point at beta 9. Grant Workers Scripts Edit on the Actions token, verify a real online visit and the operating system keystores, and check all three installers before releasing. Only OS-encrypted keys are included in portable backups. The device’s private key file must stay with the local profile on systems without an OS key store.
 
+### 3D stretch and limb volume
+
+- The desktop 2D rig still aims 50×27 px cartoon stretches. Mapping that onto the approved mesh thinned the forearms and slid a paw across the face. Free hanging, wall, and ceiling paws now stay within 1.8×2.4 cm on the front limbs. Stretch folds the elbow instead of lengthening the arm. View-axis cheek clearance only runs for a short high-five, not a stretch along the ribs.
+- Next: inspect a live hanging stretch on the approved 3D pet after this pass. No deployment.
+
 ### Friends list and playdate layout
 
 - Matched the [Friends list](mockups/friends.png) and [Playdate](mockups/playdate.png) copy and structure: on/off switch, grouped friend code, incoming request cards, online count, bond ticks, private-note lock, visit timer, and a named two-sloth playdate on the host desktop. Host stays on the left of the leaf. Protocol, saves and the isolated Worker tests are unchanged.
