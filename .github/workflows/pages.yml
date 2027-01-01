@@ -1,43 +1,7 @@
 name: Publish Slothy! website
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/pages.yml'
-      - 'site/**'
-      - 'package.json'
-      - 'tools/build-site.cjs'
-      - 'tools/site-downloads.cjs'
-      - 'tools/build-preview.js'
-      - 'tools/preview/**'
-      - 'assets/glade.svg'
-      - 'packaging/icon.png'
-      - 'tray.png'
-      - 'tray@2x.png'
-      - 'items.json'
-      - 'LICENSE'
-      - 'THIRD_PARTY_LICENSES.md'
-      - 'docs/PRIVACY-DRAFT.md'
-      - 'docs/TERMS-DRAFT.md'
-      - 'config.js'
-      - 'behavior.js'
-      - 'item-physics.js'
-      - 'physics.js'
-      - 'surfaces.js'
-      - 'pose.js'
-      - 'patrol.js'
-      - 'shop.js'
-      - 'study-rig.js'
-      - 'coat.js'
-      - 'portrait.js'
-      - 'study-art.js'
-      - 'desktop-rig.js'
-      - 'wellness.js'
-      - 'wardrobe.js'
-      - 'accessories.js'
-      - 'tending.js'
-      - 'audio.js'
+  # Cloudflare handles pushes to main. Keep Pages available for manual use.
   workflow_dispatch:
 
 permissions:
