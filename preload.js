@@ -14,6 +14,11 @@ contextBridge.exposeInMainWorld('petHost', {
   ...(process.argv.includes('--slothy-playtest-renderer')
     ? { playtestTime: minutes => ipcRenderer.invoke('pet:playtest-time', minutes) }
     : {}),
+  friends: input => ipcRenderer.invoke('friends:action', input),
+  onFriends: callback => subscribe('friends:state', callback),
+  copyFriendCode: code => {
+    if (/^[A-Z2-9]{4}$/.test(code)) require('electron').clipboard.writeText(code);
+  },
   onObstacles: callback => subscribe('obstacles:update', callback),
   onIdle: callback => subscribe('pet:idle', callback),
   onCursor: callback => subscribe('pet:cursor', callback),

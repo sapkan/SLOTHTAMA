@@ -59,6 +59,7 @@ const OPTIONAL_CONTENT = Object.freeze({
 // A content update may include the complete desktop renderer. Older signed
 // bundles without this group remain valid.
 const MODEL_CONTENT = Object.freeze([
+  'friends.js',
   'slothy-approved.js',
   'slothy-clothes.js',
   'slothy-fur.js',

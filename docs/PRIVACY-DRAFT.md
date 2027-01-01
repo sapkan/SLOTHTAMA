@@ -39,3 +39,9 @@ The planned deployment retains reported details and the included attachments in 
 The operator must review eligibility, consent requirements and retention before making reporting available to children. Automatic reporting starts off for everyone. Any consent process required by applicable law must be confirmed before launch.
 
 Privacy requests and questions go to **[operator contact to be confirmed before publication]**. The operator needs to confirm which laws apply and how users can exercise their rights.
+
+## Optional Friends and Playdates
+
+Friends starts off. When enabled, the separate Cloudflare Friends service receives your sloth’s name, worn items, fur and dye, a private device credential over HTTPS, and the actions needed to manage friendships and visits. It keeps a verifier for the credential, friend code, last contact time, friendship and block records, visit status and times, and shared bond progress in D1. Short-lived request counters use a daily digest of your network address to limit guessing. Cloudflare processes network requests. The service never needs your private notes or full save.
+
+People you invite see your sloth’s name and appearance. Friends can see recent activity. Online means Slothy checked in recently. The app checks at launch, when you open Friends, during actions and about every five minutes. Turning Friends off stops checks and leaves friendships on file. Removing someone ends visits. Blocking prevents new requests from that code. Never share your backup or profile folder. An encrypted Friends credential in a backup needs access to the same operating system key store. Where secure storage is unavailable, Slothy uses a private local file and omits its key from exported backups.

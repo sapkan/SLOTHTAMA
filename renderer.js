@@ -9,7 +9,7 @@
   const editButton = $('pet-edit');
   const editBanner = $('edit-banner');
   const controls = $('placement-controls');
-  const tabs = ['care', 'boutique', 'dna', 'home', 'stats', 'items', 'build', 'settings'];
+  const tabs = ['care', 'boutique', 'dna', 'friends', 'home', 'stats', 'items', 'build', 'settings'];
   const desktopDock = typeof petHost.open3D === 'function';
   const extraTab = tab => tabs.indexOf(tab) >= (desktopDock ? 4 : 3);
   if (desktopDock) {
@@ -21,7 +21,8 @@
   }
   const fake = $('debug-window');
 
-  let brain;
+  let brain, social;
+  if (!petHost.friends) $('friends-tab').hidden = true;
   let hud;
   let shop;
   let save, saveStatus, recovery;
@@ -455,7 +456,8 @@
           panelRect,
           visibleRect(hint),
           visibleRect(controls),
-          gap ? null : slothRect,
+          gap || social?.away() ? null : slothRect,
+          social && visibleRect(social.notice),
           ...fakeRegions(),
           ...(shop?.getRegions() || []),
         ].filter(Boolean)
@@ -475,9 +477,11 @@
       // setShape clips paint as well as hits on X11. Only expose the
       // additional pixels while the window ignores clicks over the light.
       const rectangles = [...regions, ...debugRegions];
-      if (gap && slothRect) rectangles.push(slothRect);
+      if (gap && slothRect && !social?.away()) rectangles.push(slothRect);
+      const pair = social && visibleRect(social.stage);
+      if (pair) rectangles.push(pair);
       if (lightRegion) rectangles.push(lightRegion);
-      const passThrough = !inside && !!(lightRegion || gap);
+      const passThrough = !inside && !!(lightRegion || gap || pair);
       const shape = JSON.stringify([rectangles, passThrough]);
       if (shape !== lastShape) {
         lastShape = shape;
@@ -516,9 +520,10 @@
       button.tabIndex = name === tab ? 0 : -1;
       button.setAttribute('aria-selected', String(name === tab));
     }
-    for (const name of ['care', 'boutique', 'dna', 'home', 'stats', 'shop', 'settings'])
+    for (const name of ['care', 'boutique', 'dna', 'friends', 'home', 'stats', 'shop', 'settings'])
       $(name + '-panel').hidden = name !== group;
     $(group + '-panel').setAttribute('aria-labelledby', tab + '-tab');
+    if (tab === 'friends') social?.show();
     queueRegions();
   }
 
@@ -557,6 +562,7 @@
     }
     const changed = JSON.stringify(next) !== JSON.stringify(layout);
     layout = next;
+    social?.layout(Boolean(next.active));
     boutique?.set3D(next.desktop3D && next.active);
     layoutUi();
     showFake();
@@ -1110,6 +1116,21 @@
     .getData()
     .then(data => {
       save ??= data.save;
+      if (petHost.friends)
+        import('./friends.js').then(({ friends }) => {
+          social = friends({
+            root: $('friends-panel'),
+            scene,
+            save: () => save,
+            refresh: queueRegions,
+            open: () => {
+              setTab('friends');
+              requestControls('show');
+            },
+          });
+          social.layout(Boolean(layout?.active));
+          if (activeTab === 'friends') social.show();
+        });
       showRelease(data.release);
       if (data.platformNotice) {
         $('platform-notice').textContent = data.platformNotice;

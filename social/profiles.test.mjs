@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { getPlatformProxy } from 'wrangler';
+import worker from './worker.mjs';
+import { readFileSync, mkdtempSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { client } from '../friends-client.js';
+test('two desktop profiles use the Worker and isolated D1, including offline and restart', async () => {
+  const mf = await getPlatformProxy({ configPath: 'social/local.jsonc', persist: false });
+  try {
+    const db = mf.env.DB;
+    await db.exec(readFileSync('social/schema.sql', 'utf8'));
+    const dir = mkdtempSync(join(tmpdir(), 'friends-'));
+    let offline = false,
+      requests = 0;
+    const install = (id, name) =>
+      client(
+        join(dir, id),
+        { isEncryptionAvailable: () => false },
+        () => ({ dna: { name }, equipped: { hat: 'tide-cap' } }),
+        async (url, init) => {
+          requests++;
+          assert.ok(!init.body.includes('Private text'));
+          if (offline) throw Error();
+          return worker.fetch(new Request(url, init), mf.env);
+        }
+      );
+    let a = install('pip', 'Pip');
+    const b = install('fig', 'Fig');
+    const ask = async (c, op = 'sync', code, note) => {
+      const result = await c.request({ op, code, note });
+      assert.ok(!result.error, result.error);
+      return result;
+    };
+    await ask(a);
+    assert.equal(requests, 0);
+    const { code: A } = await ask(a, 'enable'),
+      { code: B } = await ask(b, 'enable');
+    assert.ok(A && B && A !== B);
+    await ask(a, 'add', B.toLowerCase());
+    await ask(b, 'accept', A);
+    await ask(a, 'note', B, 'Private text');
+    assert.equal((await ask(a)).people[0].note, 'Private text');
+    assert.equal((await ask(b)).people[0].note, '');
+    await ask(a, 'visit', B);
+    await ask(b, 'welcome', A);
+    assert.equal((await ask(a)).people[0].status, 'active');
+    assert.equal((await ask(b)).people[0].status, 'active');
+    a = install('pip', 'Pippin');
+    assert.equal((await ask(a)).code, A);
+    const p = (await ask(b)).people[0];
+    assert.equal(p.status, 'friends');
+    assert.equal(p.name, 'Pippin');
+    await ask(a, 'visit', B);
+    await ask(b, 'welcome', A);
+    await ask(a);
+    offline = true;
+    assert.equal((await a.request({ op: 'sync' })).people.length, 0);
+    offline = false;
+    assert.equal((await ask(a)).people[0].status, 'friends');
+    await ask(a, 'off');
+    const n = requests;
+    await ask(a);
+    assert.equal(n, requests);
+    if (process.platform !== 'win32') assert.equal(statSync(join(dir, 'pip')).mode & 0o077, 0);
+  } finally {
+    await mf.dispose();
+  }
+});

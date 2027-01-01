@@ -47,6 +47,13 @@ let preview;
 let tray;
 let quitting = false;
 let store;
+let social;
+async function friendsRequest(input) {
+  const result = await social.request(input);
+  for (const { win } of overlays.values())
+    if (!win.isDestroyed()) win.webContents.send('friends:state', result);
+  return result;
+}
 let clips, contentStore, contentSession, content, updates, reports, releaseTimer;
 let items = bundledItems;
 let updateState = {};
@@ -619,6 +626,31 @@ function reloadContent(checkpoint, { fallback = false } = {}) {
 }
 
 function registerIpc() {
+  ipcMain.handle('friends:action', (event, input) => {
+    if (!activeOverlay(event) || store.status().readOnly) return { enabled: false };
+    if (
+      ![
+        'sync',
+        'off',
+        'enable',
+        'view',
+        'note',
+        'add',
+        'accept',
+        'decline',
+        'block',
+        'remove',
+        'visit',
+        'later',
+        'welcome',
+        'home',
+      ].includes(input?.op)
+    )
+      return;
+    if (input.code !== undefined && (typeof input.code !== 'string' || input.code.length > 4)) return;
+    if (input.op === 'view') return social.request(input);
+    return friendsRequest(input);
+  });
   if (playtest3D) {
     ipcMain.handle('pet:playtest-time', (event, minutes) => {
       if (!activeOverlay(event) || ![15, 60, 720].includes(minutes) || store.status().readOnly) return false;
@@ -723,7 +755,7 @@ function registerIpc() {
           filters: [{ name: 'Sloth backup', extensions: ['sloth'] }],
         });
         if (canceled) return {};
-        writeAtomic(filePath, JSON.parse(store.bundle()));
+        writeAtomic(filePath, JSON.parse(store.bundle(social.backup())));
         return { exported: true };
       }
       if (request?.type === 'import') {
@@ -734,7 +766,7 @@ function registerIpc() {
         });
         if (canceled) return {};
         if (statSync(filePaths[0]).size > MAX_BACKUP_BYTES) throw Error('This sloth file is too large.');
-        const { state } = readBundle(readFileSync(filePaths[0], 'utf8'));
+        const { state, friendsKey } = readBundle(readFileSync(filePaths[0], 'utf8'));
         const days = Math.max(0, Math.floor((Date.now() - state.dna.createdAt) / 86400000));
         const choice = await dialog.showMessageBox({
           type: 'question',
@@ -751,6 +783,7 @@ function registerIpc() {
         });
         if (choice.response !== 1) return {};
         broadcastSave(store.importState(state), true);
+        social.restore(friendsKey);
         publishSaveStatus();
         return { restored: true };
       }
@@ -957,6 +990,15 @@ if (!app.requestSingleInstanceLock()) {
         keepUnavailable: true,
         now: () => Date.now() + playtestOffset,
       });
+      social = require('./friends-client').client(
+        path.join(profilePath, 'friends.json'),
+        require('electron').safeStorage,
+        () => store.get()
+      );
+      if (!store.status().readOnly) void friendsRequest({ op: 'sync' });
+      setInterval(() => {
+        if (!store.status().readOnly) void friendsRequest({ op: 'sync' });
+      }, 300000).unref();
       if (playtest3D) playtestOffset = Math.max(0, (store.get().updatedAt ?? 0) - Date.now());
       clips = loadClips();
       reports = registerReports({

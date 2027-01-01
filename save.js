@@ -319,9 +319,10 @@ function openSave(file, { items = [], now = Date.now, fault, keepUnavailable = f
       throw error;
     }
   }
-  function bundle() {
+  function bundle(friendsKey) {
     if (readOnly) throw Error(issue);
     const body = { type: 'SLOTHTAMA', version: 1, appVersion, state: get(), journal: [] };
+    if (friendsKey) body.friendsKey = friendsKey;
     // Full save states can contain a large Sanctuary. Include as many
     // recent records as will fit, preserving the entire current state.
     let bytes = Buffer.byteLength(JSON.stringify(seal(body))) + 1; // writeAtomic appends a newline
