@@ -145,6 +145,7 @@ async function run() {
     await page.locator('#hide-slothy').click();
     await page.waitForFunction(() => document.querySelector('body > canvas').width === 1);
     assert.equal(await launcher.isVisible(), true);
+    assert.equal(await launcher.evaluate(button => getComputedStyle(button).animationName), 'none');
     await launcher.click();
     await page.waitForFunction(() => document.querySelector('body > canvas').width > 1);
     console.log('Hiding released the overlay backing store. The portrait restored the canvas.');

@@ -252,6 +252,7 @@
     const area = layout?.area;
     stage.hidden = scene.hidden = !layout?.active;
     ui.hidden = !layout?.active && !layout?.restorePortrait;
+    ui.toggleAttribute('data-restore-only', layout?.restorePortrait === true);
     launcher.setAttribute('aria-label', layout?.restorePortrait ? 'Show Slothy' : 'Sloth controls');
     launcher.title = layout?.restorePortrait
       ? 'Show Slothy'
