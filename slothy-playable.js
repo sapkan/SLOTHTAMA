@@ -16,6 +16,8 @@ import {
   HIT_WIDTH,
   HIT_HEIGHT,
   sampleHitMask,
+  maskBounds,
+  fitToArea,
   hitAt,
   joinFootprints,
   paintFootprint,
@@ -261,6 +263,7 @@ function readyFrame(bounds, nextBitmap, pose, mask) {
     }
     fallbackMask.drawImage(image, 0, 0, HIT_WIDTH, HIT_HEIGHT);
     mask = sampleHitMask(fallbackMask.getImageData(0, 0, HIT_WIDTH, HIT_HEIGHT).data, HIT_WIDTH, HIT_HEIGHT);
+    bounds ??= maskBounds(mask);
   }
   hitMask = mask;
   painted = pose;
@@ -475,6 +478,14 @@ window.SlothyPlayable = {
       n: displayed.n,
     };
   },
+  drop(pointer, grab) {
+    // The last move and button-up can both arrive between animation frames.
+    if (!enabled || failed || !ready) return;
+    heldCenter = { x: pointer.x + grab.offset.x, y: pointer.y + grab.offset.y };
+    releasedAt = undefined;
+    releasePose = painted;
+    discardPending();
+  },
   paint(context, rig, options, cursorX, frame, drag) {
     if (!enabled || failed) return false;
     const onFloor = options.kind === 'floor' || options.kind === 'window-top' || options.state === 'fall';
@@ -577,10 +588,19 @@ window.SlothyPlayable = {
 
     // Image X follows the support tangent. The camera selects the direction of travel.
     const flip = -1;
+    const [l, t, r, b] = visible;
+    const corners = [l, r].flatMap(x =>
+      [t, b].map(y => {
+        const along = (x - 0.5) * PAINT_WIDTH;
+        const normal = (y - 0.5) * PAINT_HEIGHT * flip;
+        return { x: along * d.x + normal * n.x, y: along * d.y + normal * n.y };
+      })
+    );
+    const area = options.clipArea;
+    if (area) center = fitToArea(center, corners, frame, area);
     context.save();
     context.translate(center.x, center.y);
     context.transform(d.x, d.y, n.x * flip, n.y * flip, 0, 0);
-    const area = options.clipArea;
     if (area)
       options.paintRegion = paintFootprint(
         context.getTransform(),
@@ -628,13 +648,6 @@ window.SlothyPlayable = {
       d: grabbed ? grabbed.d : { x: frame.d.x * view.side, y: frame.d.y * view.side },
       n: grabbed ? grabbed.n : frame.n,
     };
-    const [l, t, r, b] = visible;
-    return [l, r].flatMap(x =>
-      [t, b].map(y => {
-        const along = (x - 0.5) * PAINT_WIDTH;
-        const normal = (y - 0.5) * PAINT_HEIGHT * flip;
-        return { x: center.x + along * d.x + normal * n.x, y: center.y + along * d.y + normal * n.y };
-      })
-    );
+    return corners.map(offset => ({ x: center.x + offset.x, y: center.y + offset.y }));
   },
 };

@@ -259,3 +259,9 @@ The [fit check](fashion/fit-check.png) shows the actual 3D renderer with sampled
 - Done. The worker supplies a sloth-only alpha grid with or without effects. A lost WebGL context no longer replaces the last visible pose with transparent pixels. Automatic recovery is limited to two restarts in a minute to avoid a loop.
 - Reproduced a blocked native click over a clear corner and a blank pet after simulated graphics losses. Rechecked the click and recovery in Linux. Packaged smoke now requires visible 3D motion through the effects tests. See [Beta report](BETA_REPORT.md).
 - Next. Verify the packages on other operating systems and separately test native desktop compositors and graphics hardware.
+
+### Rapid 3D drops and platform checks
+
+- Done. The 3D carrier now follows the grabbed pet through the last pointer sample. The visible fur and paws stay in the work area on handoff. The pressed portrait retains its 44-pixel hit area. A six-drop Linux replay kept all measured corners within the display.
+- Failed checks on c0ac600. Windows launched the installed 3D app. Linux lost the pet on a fast ceiling drop. The Intel macOS runner mounted the DMG and timed out waiting for 3D. Headless Firefox reported WebGL 2 disabled in the local reproduction.
+- Next. Repeat installer checks on the updated branch. The macOS runner requests software ANGLE for the isolated test. Physical GPUs and native click delivery on Windows and macOS remain separate checks.

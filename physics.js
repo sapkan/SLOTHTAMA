@@ -458,6 +458,17 @@
         reducedMotion: input.reducedMotion,
         sway: clamp(swingBody.angle, -0.25, 0.25) * 49,
       });
+      // In a direct pickup the 3D pet is already at the pointer. Translate both
+      // interpolation samples together, including the tick that consumes the
+      // drop. The free-motion speed limit must not pull it back across the screen.
+      if (held && input.pointerDriven) {
+        follow = carrier(raw.point);
+        if (current)
+          current = {
+            ...current,
+            ...frameAt(raw.point, current.n, side(current.d, current.n), current.scale),
+          };
+      }
       follow ??= carrier(raw.point);
       const { point, velocity } = follow(raw.point);
       // On transfer between a back hold and a hanging grip, the

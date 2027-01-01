@@ -20,10 +20,56 @@ export function sampleHitMask(pixels, width, height) {
   return mask;
 }
 
+// Expand by one cell around the small alpha readback for wisps of fur.
+export function maskBounds(alpha) {
+  const width = HIT_WIDTH,
+    height = HIT_HEIGHT;
+  let left = width,
+    right = -1,
+    top = height,
+    bottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (alpha[y * width + x] < 24) continue;
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y);
+    }
+  }
+  if (right < 0) return;
+  return [(left - 1) / width, (top - 1) / height, (right + 2) / width, (bottom + 2) / height];
+}
+
 export function hitAt(mask, x, y) {
   const col = Math.floor(HIT_WIDTH * (x / PAINT_WIDTH + 0.5));
   const row = Math.floor(HIT_HEIGHT * (y / PAINT_HEIGHT + 0.5));
   return col >= 0 && col < HIT_WIDTH && row >= 0 && row < HIT_HEIGHT && mask[row * HIT_WIDTH + col] > 18;
+}
+
+// Keep the fur and paws inside the work area during a handoff. A grip
+// point on the edge can still put part of the rendered coat beyond it.
+// The corners are offsets in rig space, independent of the light or sling.
+export function fitToArea(center, corners, frame, area) {
+  let left = Infinity,
+    right = -Infinity,
+    top = Infinity,
+    bottom = -Infinity;
+  for (const offset of corners) {
+    const p = frame.toWorld({ x: center.x + offset.x, y: center.y + offset.y });
+    left = Math.min(left, p.x);
+    right = Math.max(right, p.x);
+    top = Math.min(top, p.y);
+    bottom = Math.max(bottom, p.y);
+  }
+  const shift = (min, max) => (min > max ? (min + max) / 2 : Math.max(min, Math.min(0, max)));
+  const x = shift(area.x - left, area.x + area.width - right);
+  const y = shift(area.y - top, area.y + area.height - bottom);
+  if (!x && !y) return center;
+  return {
+    x: center.x + (x * frame.d.x + y * frame.d.y) / frame.scale,
+    y: center.y + (x * frame.n.x + y * frame.n.y) / frame.scale,
+  };
 }
 
 // Project the whole texture, including low-alpha pixels outside a sampled silhouette.

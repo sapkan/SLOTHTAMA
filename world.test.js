@@ -254,3 +254,30 @@ test('floor pickup keeps a compact silhouette, a branch inverts the face and lan
   assert.equal(ceiling.worldUp, false);
   assert.ok(Math.cos(F.faceFrame(ceiling.rig.view, ceiling.d, ceiling.n).angle) < -0.96);
 });
+
+test('a rapid 3D pickup hands the visible pet to the drop surface without crossing the desktop again', () => {
+  for (const [width, height] of [
+    [1280, 1024],
+    [1920, 1080],
+    [3840, 2160],
+  ]) {
+    const save = initialSave(13);
+    const world = F.createWorld({ area: { x: 0, y: 0, width, height }, save, random: seeded(42) });
+    const input = { save, windowPickup: true, scale: 0.5, pointerDriven: true };
+    world.advance(0.3, input);
+    for (const ceiling of [true, false]) {
+      const spot = { x: width * (ceiling ? 0.65 : 0.43), y: ceiling ? 12 : height - 18 };
+      world.hold({ x: spot.x, y: height / 2 });
+      world.advance(0.016, input);
+      world.hold(spot);
+      world.release(spot);
+      for (let i = 0; i < 72; i++) {
+        const pose = world.advance(1 / 60, input);
+        const torso = pose.toWorld(pose.rig.spine[2].position);
+        assert.ok(Math.abs(torso.x - spot.x) < 85, `lost horizontal contact at ${width}: ${torso.x}`);
+        assert.ok(Math.abs(torso.y - spot.y) < 85, `lost vertical contact at ${height}: ${torso.y}`);
+      }
+      assert.equal(world.snapshot().route.edge.kind, ceiling ? 'ceiling' : 'floor');
+    }
+  }
+});

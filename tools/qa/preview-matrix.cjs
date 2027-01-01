@@ -6,6 +6,7 @@ async function check() {
   const engine = process.env.PREVIEW_ENGINE || 'chromium';
   const browser = await playwright[engine].launch({
     executablePath: process.env.PREVIEW_BROWSER || undefined,
+    headless: process.env.PREVIEW_HEADED !== '1',
   });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });

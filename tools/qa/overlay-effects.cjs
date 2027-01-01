@@ -54,7 +54,9 @@ module.exports = async function verifyEffects(page) {
         .find(p => SlothyPlayable.hit(p));
     });
     assert.ok(body, 'a visible 3D torso is grabbable');
-    const x = start.x + start.width * (ceiling ? 0.65 : 0.43);
+    // Keep the shaped X11 window away from the native cursor parked at
+    // the middle of the display. It can cancel a separate CDP pointer.
+    const x = start.x + start.width * (ceiling ? 0.72 : 0.3);
     const y = start.y + (ceiling ? 12 : start.height - 16);
     await page.mouse.move(body.x, body.y);
     await page.mouse.down();
@@ -82,7 +84,7 @@ module.exports = async function verifyEffects(page) {
     }, kind);
     await delay(350);
     const pixels = await page.evaluate(ceiling => {
-      const { footprint, lights } = window.overlaySample;
+      const { footprint, lights, corners, area } = window.overlaySample;
       const canvas = document.querySelector('body > canvas');
       const { width, height } = canvas;
       const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
@@ -98,12 +100,20 @@ module.exports = async function verifyEffects(page) {
       return {
         visible,
         stale,
+        enclosed: corners.every(
+          p =>
+            p.x >= area.x - 0.01 &&
+            p.x <= area.x + area.width + 0.01 &&
+            p.y >= area.y - 0.01 &&
+            p.y <= area.y + area.height + 0.01
+        ),
         bounds: [footprint, lights].every(
           rect => rect && Object.values(rect).every(Number.isFinite) && rect.width > 0 && rect.height > 0
         ),
       };
     }, ceiling);
     console.log(kind, pixels);
+    assert.ok(pixels.enclosed, '3D paws must stay inside the work area');
     assert.ok(pixels.bounds, 'full paint and effect footprints required');
     assert.ok(pixels.visible > 100, '3D pet must still be visible');
     assert.equal(pixels.stale, 0, 'pixels left on the vacated edge');

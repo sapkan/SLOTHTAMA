@@ -169,7 +169,8 @@ body:not(.is-editing) #pet-ui :is(#undo,#redo),
 #pet-ui .pet-tabs .extra { flex:1 0 19%; font-size:12px; }
 #pet-ui :not(.expanded) > .pet-tabs .extra { display:none; }
 #pet-ui button { transition: background-color .18s, transform .18s; }
-#pet-ui:not(.reduced) button:enabled:active { transform:scale(.96); }
+/* A moving launcher is also the input region and dock anchor. Keep its bounds stable. */
+#pet-ui:not(.reduced) button:enabled:active:not(#pet-launcher) { transform:scale(.96); }
 .fleck { position:absolute; pointer-events:none; color:#ba8529; top:46%; left:50%; font-size:19px; }
 .fleck:nth-child(odd) { color:#49896b; }
 @media (max-width: 360px) {

@@ -36,6 +36,12 @@ async function run() {
   if (process.env.SLOTH_QA_SOFTWARE === '1' || (linux && process.env.CI)) {
     args.push('--use-gl=angle', '--use-angle=gl', '--ignore-gpu-blocklist', '--disable-gpu-compositing');
   }
+  if (process.platform === 'darwin' && process.env.CI) {
+    // Hosted Intel Macs can lack a Metal device. Exercise the shipped shaders
+    // with ANGLE software rendering only in the isolated package test.
+    args.push('--use-gl=angle', '--use-angle=swiftshader');
+    console.log('macOS CI requested ANGLE SwiftShader');
+  }
   const child = spawn(executable, args, {
     detached: linux,
     env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: '1', XDG_CONFIG_HOME: root, TMPDIR: root },
@@ -76,7 +82,24 @@ async function run() {
     assert.deepEqual(state.save.inventory, golden.inventory);
     assert.equal(state.status.readOnly, false);
     assert.equal(await page.locator('#playtest-controls, .bt-code, #open-3d').count(), 0);
-    await page.waitForFunction(() => window.SlothyPlayable?.isReady(), null, { timeout: 60000 });
+    try {
+      await page.waitForFunction(
+        () => window.SlothyPlayable?.isReady() || document.documentElement.dataset.slothy3d === 'unavailable',
+        null,
+        { timeout: 60000 }
+      );
+      assert.equal(await page.evaluate(() => !!window.SlothyPlayable?.isReady()), true);
+    } catch (error) {
+      const status = await page.evaluate(() => ({
+        renderer: document.documentElement.dataset.slothy3d,
+        backend: document.documentElement.dataset.slothyBackend,
+        hidden: document.hidden,
+        canvas: document.querySelector('body > canvas')?.width,
+        webgl2: !!document.createElement('canvas').getContext('webgl2'),
+      }));
+      console.error('Packaged 3D startup failed', status, errors);
+      throw error;
+    }
     console.log(
       '3D renderer ready',
       await page.evaluate(() => document.documentElement.dataset.slothyBackend)

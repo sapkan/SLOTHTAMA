@@ -39,7 +39,12 @@ jobs:
             if curl -fsS http://127.0.0.1:3000/ >/dev/null; then break; fi
             sleep 1
           done
-          node tools/qa/preview-matrix.cjs
+          if [ "$PREVIEW_ENGINE" = firefox ]; then
+            # Headless Firefox disables WebGL 2 on Linux. Give it a real X display.
+            LIBGL_ALWAYS_SOFTWARE=1 PREVIEW_HEADED=1 xvfb-run -a node tools/qa/preview-matrix.cjs
+          else
+            node tools/qa/preview-matrix.cjs
+          fi
           SLOTH_AXE=node_modules/axe-core/axe.min.js node tools/qa/site.cjs
         env:
           PREVIEW_ENGINE: ${{ matrix.engine }}

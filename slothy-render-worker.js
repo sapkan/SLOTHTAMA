@@ -1,7 +1,7 @@
 // Copyright (c) 2026 sapkan. All rights reserved.
 import './wellness.js';
 import { coatRenderer } from './slothy-fur.js';
-import { HIT_WIDTH as width, HIT_HEIGHT as height, sampleHitMask } from './slothy-placement.js';
+import { HIT_WIDTH as width, HIT_HEIGHT as height, maskBounds, sampleHitMask } from './slothy-placement.js';
 
 const surface = new OffscreenCanvas(1, 1);
 
@@ -13,25 +13,9 @@ function measure(bitmap) {
   mask.clearRect(0, 0, width, height);
   mask.drawImage(bitmap, 0, 0, width, height);
   const { data } = mask.getImageData(0, 0, width, height);
-  let left = width,
-    right = -1,
-    top = height,
-    bottom = -1;
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      if (data[(y * width + x) * 4 + 3] < 24) continue;
-      left = Math.min(left, x);
-      right = Math.max(right, x);
-      top = Math.min(top, y);
-      bottom = Math.max(bottom, y);
-    }
-  }
-  if (right < 0) return;
-  // A cell is only a few screen pixels. Include its neighbors for wisps.
-  return {
-    visible: [(left - 1) / width, (top - 1) / height, (right + 2) / width, (bottom + 2) / height],
-    alpha: sampleHitMask(data, width, height),
-  };
+  const alpha = sampleHitMask(data, width, height);
+  const visible = maskBounds(alpha);
+  if (visible) return { visible, alpha };
 }
 
 try {

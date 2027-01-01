@@ -433,6 +433,7 @@
       const reduced = reduceMotion?.() || motionPreference?.matches;
       animation = world.advance(seconds, {
         windowPickup: true,
+        pointerDriven: layout.desktop3D && globalThis.SlothyPlayable?.isReady?.(),
         scale: Math.min(base * getSize(), shortEdge / 320),
         cursor,
         obstacles,
@@ -551,13 +552,17 @@
       const grab = held;
       held = null;
       if (grab.offset && releasedOffset) releasedOffset.at = performance.now();
-      if (grab.dragging) world.release(grab.pointer);
+      if (grab.dragging) {
+        if (grab.visual) globalThis.SlothyPlayable?.drop?.(grab.pointer, grab.visual);
+        world.release(grab.pointer);
+      }
       if (canvas.hasPointerCapture(grab.id)) canvas.releasePointerCapture(grab.id);
       setCapture(false);
     }
 
     function onRelease(event) {
       if (held?.id !== event.pointerId) return;
+      if (held.dragging && event.type === 'pointerup') held.pointer = localPoint(event);
       const pet = !held.dragging && event.type === 'pointerup';
       const hand = held.hand;
       cancelHold();

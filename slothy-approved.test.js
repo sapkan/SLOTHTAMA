@@ -262,7 +262,7 @@ test('floor gestures keep both wrists compact and clickable in either profile', 
 
 test('transparent space around the 3D pet stays click-through without an aura', async () => {
   const placement = readFileSync(require.resolve('./slothy-placement.js'), 'utf8');
-  const { HIT_WIDTH, HIT_HEIGHT, PAINT_WIDTH, PAINT_HEIGHT, hitAt, sampleHitMask } = await import(
+  const { HIT_WIDTH, HIT_HEIGHT, PAINT_WIDTH, PAINT_HEIGHT, hitAt, maskBounds, sampleHitMask } = await import(
     'data:text/javascript;base64,' + Buffer.from(placement).toString('base64')
   );
   for (const [width, height] of [
@@ -277,11 +277,56 @@ test('transparent space around the 3D pet stays click-through without an aura', 
       }
     }
     const mask = sampleHitMask(pixels, width, height);
+    const [left, top, right, bottom] = maskBounds(mask);
+    assert.ok(left < 0.15 && top < 0.15 && right > 0.85 && bottom > 0.85);
+    assert.equal(maskBounds(new Uint8Array(mask.length)), undefined);
     assert.equal(hitAt(mask, 0, 0), true);
     for (const sign of [-1, 1]) {
       assert.equal(hitAt(mask, sign * PAINT_WIDTH * 0.32, sign * PAINT_HEIGHT * 0.32), false);
       assert.equal(hitAt(mask, sign * PAINT_WIDTH, 0), false);
       assert.equal(hitAt(mask, 0, sign * PAINT_HEIGHT), false);
+    }
+  }
+});
+
+test('the measured 3D silhouette stays on screen through grabs, turns and edge handoffs', async () => {
+  const placement = readFileSync(require.resolve('./slothy-placement.js'), 'utf8');
+  const { fitToArea } = await import(
+    'data:text/javascript;base64,' + Buffer.from(placement).toString('base64')
+  );
+  const area = { x: 32, y: 27, width: 1280, height: 960 };
+  // Include the measured ceiling overshoot of a rapid drop, with an offset working area.
+  for (const angle of [0, Math.PI / 2, Math.PI, Math.PI * 1.5, 0.63]) {
+    const d = { x: Math.cos(angle), y: Math.sin(angle) };
+    const n = { x: -d.y, y: d.x };
+    for (const scale of [0.35, 0.49574, 0.75]) {
+      const point = { x: 32, y: 27 };
+      const frame = {
+        d,
+        n,
+        scale,
+        toWorld: p => ({
+          x: point.x + scale * (d.x * p.x + n.x * p.y),
+          y: point.y + scale * (d.y * p.x + n.y * p.y),
+        }),
+      };
+      const original = { x: 0, y: 0 };
+      const corners = [-126, 132].flatMap(x => [-67, 44].map(y => ({ x, y })));
+      for (const [x, y] of [
+        [0, 0],
+        [1277, 959],
+        [640, 480],
+      ]) {
+        point.x = area.x + x;
+        point.y = area.y + y;
+        const result = fitToArea(original, corners, frame, area);
+        if (x === 640) assert.deepEqual(result, original);
+        for (const corner of corners) {
+          const p = frame.toWorld({ x: result.x + corner.x, y: result.y + corner.y });
+          assert.ok(p.x >= area.x - 1e-6 && p.x <= area.x + area.width + 1e-6);
+          assert.ok(p.y >= area.y - 1e-6 && p.y <= area.y + area.height + 1e-6);
+        }
+      }
     }
   }
 });

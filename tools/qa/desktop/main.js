@@ -314,7 +314,16 @@ app
       const endY = win.getContentBounds().height - 65;
       win.webContents.sendInputEvent({ type: 'mouseMove', x, y });
       win.webContents.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 });
-      win.webContents.sendInputEvent({ type: 'mouseMove', x: endX, y: endY, button: 'left' });
+      await until(() => run('document.querySelector("#pet-launcher").matches(":active")'));
+      await delay(210);
+      assert.deepEqual(await portraitBounds(), start, 'pressing the launcher must preserve its input region');
+      win.webContents.sendInputEvent({
+        type: 'mouseMove',
+        x: endX,
+        y: endY,
+        button: 'left',
+        modifiers: ['leftButtonDown'],
+      });
       await until(async () => (await portraitBounds()).x > start.x + 50);
       win.webContents.sendInputEvent({ type: 'mouseUp', x: endX, y: endY, button: 'left', clickCount: 1 });
       await until(() => run('!!JSON.parse(localStorage.getItem("sloth-ui-v1")).portraitPosition'));
