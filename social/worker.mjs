@@ -79,7 +79,7 @@ export async function handle(req, { DB }, now = Date.now()) {
   )
     return reply('Choose a different sloth name for Friends.');
   const outfit = {};
-  for (const k of ['hat', 'outfit', 'pants', 'eyes', 'scarf', 'shoes', 'aura', 'held']) {
+  for (const k of ['hat', 'outfit', 'layer', 'pants', 'eyes', 'scarf', 'shoes', 'aura', 'held', 'accessory']) {
     const v = body.equipped?.[k];
     if (typeof v === 'string' && /^[a-z0-9-]{1,48}$/.test(v)) outfit[k] = v;
   }

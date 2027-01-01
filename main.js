@@ -542,6 +542,12 @@ function dispatch(action) {
   const result = store.dispatch(action);
   if (result.ok) broadcastSave(result.save);
   publishSaveStatus();
+  if (
+    result.ok &&
+    social &&
+    ['equip', 'unequip', 'dye', 'appearance', 'randomize', 'wear-look', 'rename'].includes(action?.type)
+  )
+    void friendsRequest({ op: 'sync' });
   return result;
 }
 
@@ -999,7 +1005,7 @@ if (!app.requestSingleInstanceLock()) {
       if (!store.status().readOnly) void friendsRequest({ op: 'sync' });
       setInterval(() => {
         if (!store.status().readOnly) void friendsRequest({ op: 'sync' });
-      }, 300000).unref();
+      }, 90000).unref();
       if (playtest3D) playtestOffset = Math.max(0, (store.get().updatedAt ?? 0) - Date.now());
       clips = loadClips();
       reports = registerReports({

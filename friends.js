@@ -63,6 +63,7 @@ export function friends({ root, scene, save, refresh, open }) {
     noticeKey,
     sceneTimer,
     untilTimer,
+    lookTimer,
     paint,
     loading;
   const hidePlaydate = () => {
@@ -119,6 +120,13 @@ export function friends({ root, scene, save, refresh, open }) {
   function appendControls(box, p) {
     box.append(...controls(p));
   }
+  function lookOf(source) {
+    return {
+      equipped: source?.equipped && typeof source.equipped === 'object' ? source.equipped : {},
+      fur: source?.fur,
+      dye: source?.dye,
+    };
+  }
   async function drawPet(ctx, p, left, t, activity, progress, w) {
     loading ??= Promise.all([import('./slothy-fur.js'), import('./slothy-motion.js')]);
     const [{ coatRenderer }, { gamePose }] = await loading;
@@ -128,14 +136,14 @@ export function friends({ root, scene, save, refresh, open }) {
     const sleep = activity === 'sleep' ? Math.sin(progress * Math.PI) : 0;
     const game = gamePose(
       { view: { activity, sleepBlend: sleep, blink: Math.max(0, Math.cos(t * 1.23) * 18 - 17) } },
-      { ...p, time: t, intent: { progress } },
+      { ...lookOf(p), time: t, intent: { progress } },
       true,
       0
     );
     game.crawlPose = [left ? 0 : 1, 0, 0, 0];
-    game.limbFlex = [0, 0, 0, 0];
     const reach = activity === 'reach' ? Math.sin(progress * Math.PI) : 0;
-    game.paws = [2 + reach * 2, -1 - 5 * reach, -2, -1.2, -2, -1.6, 1.8, -1.3];
+    game.limbFlex = [0, reach * 1.15, 0, 0];
+    game.paws = [2 + reach * 0.7, -1 - 1.4 * reach, -2, -1.2, -2, -1.6, 1.8, -1.3];
     paint.draw({ yaw: left ? -84 : 82, pitch: 0, size: w > 160 ? 112 : 70, pixelRatio: 2, game }, false);
     if (w === 100) {
       ctx.drawImage(
@@ -318,7 +326,7 @@ export function friends({ root, scene, save, refresh, open }) {
   const buffer = stage.cloneNode();
   async function animate() {
     const p = current;
-    if (!p || p.sent || !active) return;
+    if (!p || !active) return;
     try {
       const t = (1_800_000 - (p.expires - Date.now())) / 1000;
       const step = Math.floor(Math.max(0, t) / 16) % (p.bond >= 3 ? 4 : 3);
@@ -326,9 +334,11 @@ export function friends({ root, scene, save, refresh, open }) {
         activity = ['feed', 'reach', 'sleep', 'happy'][step];
       const c = buffer.getContext('2d');
       c.clearRect(0, 0, 680, 238);
-      const host = save();
+      const mine = save();
+      const host = p.sent ? p : mine;
+      const guest = p.sent ? mine : p;
       for (const left of [true, false]) {
-        await drawPet(c, left ? host : p, left, t, activity, progress, 330);
+        await drawPet(c, left ? host : guest, left, t, activity, progress, 330);
         if (current !== p) return;
         if (p.bond >= 1) {
           c.font = 'bold 24px sans-serif';
@@ -350,7 +360,7 @@ export function friends({ root, scene, save, refresh, open }) {
         const out = stage.getContext('2d');
         out.globalCompositeOperation = 'copy';
         out.drawImage(buffer, 0, 0);
-        playTitle.textContent = host.dna.name + ' & ' + p.name;
+        playTitle.textContent = (host.dna?.name || host.name) + ' & ' + (guest.dna?.name || guest.name);
         playdate.hidden = false;
         stage.hidden = false;
         sceneTimer = setTimeout(animate, matchMedia('(prefers-reduced-motion: reduce)').matches ? 1500 : 125);
@@ -359,7 +369,7 @@ export function friends({ root, scene, save, refresh, open }) {
     } catch {
       hidePlaydate();
       scene.style.visibility = '';
-      calls('home', p.code);
+      if (!p.sent) calls('home', p.code);
     }
   }
   function update(value) {
@@ -367,6 +377,7 @@ export function friends({ root, scene, save, refresh, open }) {
     state = value;
     clearTimeout(sceneTimer);
     clearTimeout(untilTimer);
+    clearTimeout(lookTimer);
     const people = (state.people || []).filter(p => p.status === 'friends' || p.expires > Date.now());
     state.people = people;
     render();
@@ -409,9 +420,11 @@ export function friends({ root, scene, save, refresh, open }) {
         ...controls(alert)
       );
     }
-    scene.style.visibility = current && !current.sent ? 'hidden' : '';
-    if (!current || current.sent || !active) hidePlaydate();
-    if (current && !current.sent && active) void animate();
+    scene.style.visibility = current && active ? 'hidden' : '';
+    if (!current || !active) hidePlaydate();
+    if (current && active) void animate();
+    if (state.enabled && people.some(p => ['visit', 'ready', 'active'].includes(p.status)))
+      lookTimer = setTimeout(() => calls('sync'), 20000);
     const next = people.filter(p => p.expires > Date.now()).map(p => p.expires);
     if (next.length)
       untilTimer = setTimeout(

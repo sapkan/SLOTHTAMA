@@ -14,11 +14,23 @@ test('two desktop profiles use the Worker and isolated D1, including offline and
     const dir = mkdtempSync(join(tmpdir(), 'friends-'));
     let offline = false,
       requests = 0;
+    const looks = {
+      pip: { dna: { name: 'Pip' }, equipped: { hat: 'tide-cap', outfit: 'harbor' }, fur: 'Honey', dye: 'Rose' },
+      fig: {
+        dna: { name: 'Fig' },
+        equipped: { pants: 'plum-quilt', shoes: 'deck-shoes', layer: 'star-cloak' },
+        fur: 'Ash',
+        dye: 'Original',
+      },
+    };
     const install = (id, name) =>
       client(
         join(dir, id),
         { isEncryptionAvailable: () => false },
-        () => ({ dna: { name }, equipped: { hat: 'tide-cap' } }),
+        () => {
+          looks[id].dna.name = name;
+          return looks[id];
+        },
         async (url, init) => {
           requests++;
           assert.ok(!init.body.includes('Private text'));
@@ -40,6 +52,18 @@ test('two desktop profiles use the Worker and isolated D1, including offline and
     assert.ok(A && B && A !== B);
     await ask(a, 'add', B.slice(0, 5).toLowerCase() + ' ' + B.slice(5));
     await ask(b, 'accept', A);
+    const seenByFig = (await ask(b)).people[0];
+    const seenByPip = (await ask(a)).people[0];
+    assert.deepEqual(seenByFig.equipped, looks.pip.equipped);
+    assert.equal(seenByFig.fur, 'Honey');
+    assert.equal(seenByFig.dye, 'Rose');
+    assert.deepEqual(seenByPip.equipped, looks.fig.equipped);
+    assert.equal(seenByPip.fur, 'Ash');
+    looks.pip.equipped = { hat: 'witch', outfit: 'berry' };
+    looks.pip.dye = 'Original';
+    assert.deepEqual((await ask(a)).people[0].equipped, looks.fig.equipped);
+    assert.deepEqual((await ask(b)).people[0].equipped, looks.pip.equipped);
+    assert.equal((await ask(b)).people[0].dye, 'Original');
     await ask(a, 'note', B, 'Private text');
     assert.equal((await ask(a)).people[0].note, 'Private text');
     assert.equal((await ask(b)).people[0].note, '');

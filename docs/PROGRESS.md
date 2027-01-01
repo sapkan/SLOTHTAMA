@@ -283,6 +283,11 @@ The [fit check](fashion/fit-check.png) shows the actual 3D renderer with sampled
 - The desktop 2D rig still aims 50×27 px cartoon stretches. Mapping that onto the approved mesh thinned the forearms and slid a paw across the face. Free hanging, wall, and ceiling paws now stay within 1.8×2.4 cm on the front limbs. Stretch folds the elbow instead of lengthening the arm. View-axis cheek clearance only runs for a short high-five, not a stretch along the ribs.
 - Next: inspect a live hanging stretch on the approved 3D pet after this pass. No deployment.
 
+### Friends outfits both ways
+
+- Each Friends sync now publishes the current wearable look, including outerwear and accessories. Wardrobe, dye, fur and name changes push immediately. An active visit refreshes every 20 seconds so the other desktop is not five minutes behind. Playdate and friend portraits render that look on the approved 3D mesh, with the host on the left of the leaf.
+- Next: grant Workers Scripts Edit so the isolated service can deploy. No website deploy from this pass.
+
 ### Friends list and playdate layout
 
 - Matched the [Friends list](mockups/friends.png) and [Playdate](mockups/playdate.png) copy and structure: on/off switch, grouped friend code, incoming request cards, online count, bond ticks, private-note lock, visit timer, and a named two-sloth playdate on the host desktop. Host stays on the left of the leaf. Protocol, saves and the isolated Worker tests are unchanged.
