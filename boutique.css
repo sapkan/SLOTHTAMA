@@ -166,7 +166,7 @@
   gap:10px; margin-bottom:14px; padding-bottom:14px; border-bottom:1px solid var(--line);
 }
 .bt-wardrobe h2 {font-size:19px; font-weight:650; line-height:1.2; margin:0; overflow-wrap:anywhere;}
-.bt-wardrobe :is(.look-preview,.bt-colors,.bt-looks,.bt-notice) {grid-column:1/-1;}
+.bt-wardrobe :is(.look-preview,.bt-colors,.bt-looks,.bt-scene-note,.bt-notice) {grid-column:1/-1;}
 .bt-colors {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr)); gap:10px;}
 .bt-colors label {font-size:12px; font-weight:600;}
 .bt-colors .bt-filter {margin-top:4px; padding:0 6px; font-size:14px; font-weight:500;}
@@ -176,6 +176,7 @@
 .bt-look {margin-top:6px;}
 .bt-look .bt-fast {flex:1; overflow-wrap:anywhere; text-align:left;}
 .bt-remove {background:transparent; border:none; color:#8a493c;}
+.bt-scene-note {margin:0;color:#335949;font-size:12px;}
 .bt-notice {margin:0; color:#335949; overflow-wrap:anywhere;}
 .bt-notice:empty {display:none;}
 .bt-palette {flex-wrap:wrap;}
@@ -208,7 +209,7 @@
     radial-gradient(circle at 54% 61%,#c7ecec 1px,transparent 1.4px) 0 0/98px 78px,
     linear-gradient(#203951,#6b8f9a);
 }
-#pet-ui .care-scene .care-view, #pet-ui .look-preview {background:var(--scenery);}
+#pet-ui .care-scene .care-view, #pet-ui :is(.look-preview,.bt-preview canvas.fitting) {background:var(--scenery);}
 
 .bt-studio {
   display: grid;

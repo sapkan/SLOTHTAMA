@@ -246,3 +246,10 @@ The [fit check](fashion/fit-check.png) shows the actual 3D renderer with sampled
 - Softened forepaw travel in floor and window-top profiles. The wrist core now carries the coat and sleeve. Project the high-five hit point from the rendered wrist. The same bare profile replay stayed within 3.8 cm horizontally. Height of planted toes is preserved.
 - Inspected both new Linux Electron recordings and the combined 22-second clip, including 24 samples of the first three seconds. Tested both facing directions numerically. 179 unit tests, lint, desktop smoke and built-site verification passed.
 - Next: check live high-five taps on other hardware and rebuild installers from this branch before release. The previous AppImage predates this correction.
+
+### Desktop overlay repair after Beta 9 feedback
+
+- Reproduced the flipped hammock in the released Linux AppImage. The same texture as the sloth contained the hammock, so the pet's ceiling rotation flipped both. The hammock now uses its own upright render of the existing 3D mesh. Its rope tips fade and the sling stays out of pickup, fall and wall poses.
+- Fireflies now use four softly moving lights close to the pet. The lights and hammock have separate paint and input bounds, and the desktop clears the entire previous model frame in device pixels. The new regression check simulates a delayed silhouette sample and fails on the Beta 9 source.
+- Moved the Preview background selector next to its result. All four rooms applied in Wardrobe, with the selection saved and inventory and coins unchanged. Hiding frees the large scene canvas and leaves the portrait available.
+- The isolated Linux VM reproduced the hammock rotation and verified the changes with packaged software WebGL. The original long desktop trails did not recur in the Linux baseline. Native Windows, macOS and hardware GPU confirmation are still open. See [the beta report](BETA_REPORT.md).

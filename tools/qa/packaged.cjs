@@ -123,6 +123,31 @@ async function run() {
     await launcher.click();
     await action.waitFor();
     assert.equal(await page.locator('#pin').getAttribute('aria-pressed'), 'true');
+    await page.locator('#boutique-tab').click();
+    const background = page.getByLabel('Preview background');
+    const viewport = page.getByLabel('Live outfit preview');
+    const rooms = [];
+    for (const name of ['Seaside', 'Sunset', 'Starlight', 'Glade']) {
+      await background.selectOption(name);
+      await page.waitForFunction(room => document.querySelector('#pet-ui').dataset.room === room, name);
+      rooms.push(await viewport.evaluate(canvas => getComputedStyle(canvas).backgroundImage));
+      assert.equal(await page.evaluate(() => window.petHost.getData().then(data => data.save.room)), name);
+      assert.equal(await page.locator('.bt-notice').textContent(), name + ' background applied.');
+    }
+    assert.equal(new Set(rooms).size, rooms.length, 'each saved background must paint differently');
+    const dressed = await page.evaluate(() => window.petHost.getData().then(data => data.save));
+    assert.deepEqual(dressed.equipped, state.save.equipped);
+    assert.deepEqual(dressed.inventory, state.save.inventory);
+    assert.equal(dressed.stats.coins, state.save.stats.coins);
+    console.log(
+      'All four preview backgrounds changed and saved without changing inventory, outfits or coins.'
+    );
+    await page.locator('#hide-slothy').click();
+    await page.waitForFunction(() => document.querySelector('body > canvas').width === 1);
+    assert.equal(await launcher.isVisible(), true);
+    await launcher.click();
+    await page.waitForFunction(() => document.querySelector('body > canvas').width > 1);
+    console.log('Hiding released the overlay backing store. The portrait restored the canvas.');
     assert.deepEqual(errors, []);
     console.log(
       'Packaged overlay painted on transparent canvas, closed and reopened the pinned dock and retained the golden profile.'

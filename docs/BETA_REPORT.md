@@ -35,3 +35,18 @@ Fetched all three beta 8 installers directly from the public R2 download origin 
 - Browser matrix uses synthetic installers to check the button destinations and download events. Public installer checks above are separate. Chromium passed the four-width matrix including keyboard, fallback, JavaScript off, mobile and six fixture downloads. The final two-shot video replaced the first cut during this matrix. Built-site verification ran again after the replacement.
 - Firefox also passed all four widths (360, 768, 1280 and 1920 px), keyboard, fallback, JS off, mobile and six fixture downloads. Desktop and phone screenshots were inspected. Playwright browsers on Linux do not certify native Safari, iOS or physical phones.
 - WebKitGTK passed the same four-width and six-download matrix on X11 with screenshots disabled. Headless WPE failed in this VM. Local GTK libraries were supplied through the runtime environment. A separate GTK capture produced four screenshots but failed the console check because Playwright injects an inline stylesheet during WebKit screenshots. The site policy rejected it. No CSP exceptions were added, and the interaction-only run passed all assertions. Lighthouse scores and native Safari are unverified.
+
+## Desktop effects follow-up to public Beta 9
+
+| Report | Evidence and change |
+| --- | --- |
+| Velvet hammock flips and ropes end in open air | Reproduced the inversion in the public Linux AppImage. The uploaded mesh was composited in the pet frame. The independent render now stays upright, fades the rope tips and disappears while held or falling and on walls. Its velvet and hardware come from the existing 3D mesh. |
+| Trails after moving or rotating near an edge | The clear path used the estimated silhouette for both pointer input and repainting. The fix tracks the full paint footprint and clears its pixels with outward rounding at fractional DPI. A simulated stale-silhouette regression fails on Beta 9 and passes on this branch. The VM did not reproduce the reported persistent marks in its baseline software-rendered runs. |
+| Fireflies scatter | The old effect welded 13 luminous points into the rotating WebGL model. There are now four local lights on a separately bounded paint layer, with edge fading and a pause during pickup or a drop. |
+| Background selection is easy to miss | All four room gradients were present before the fix. The control is now directly above the live preview and confirms the choice. Backgrounds appear in the dock previews. Selecting a room leaves saves, outfits and inventory compatible. |
+| Concern about blocking or hanging | The hidden desktop canvas drops to one pixel and background rendering stops. Software WebGL waits briefly after a completed frame, leaving time for input. |
+
+- Public Linux baseline AppImage SHA-256 matched the site's Beta 9 manifest.
+- All 179 unit tests, lint, format, desktop smoke, packaged Linux smoke, Chromium site QA and built-site verification passed. The desktop smoke explicitly forced one renderer crash and then verified recovery of the name, wardrobe, painted portrait position and size.
+- Native X11 drag and release from floor to ceiling and back at 100% and 150% on the packaged build left zero alpha in the vacated top region for both Velvet hammock and Fireflies. Checked the hammock visually in both orientations and while held.
+- This is a Linux validation. Native Windows, macOS, hardware compositing, multi-monitor and long-running stability still need separate checks. Public downloads have not been replaced.

@@ -72,13 +72,23 @@
       const select = element('select', 'bt-filter');
       select.setAttribute('aria-label', label);
       for (const value of values) select.append(element('option', '', value));
-      select.addEventListener('change', () => changeLook({ type: 'appearance', [key]: select.value }));
+      select.addEventListener('change', () => {
+        const value = select.value;
+        void changeLook(
+          { type: 'appearance', [key]: value },
+          key === 'room' ? value + ' background applied.' : ''
+        );
+      });
       field.append(select);
       options.append(field);
       return select;
     }
     const fur = choice('Fur color', 'fur', furs);
-    const room = choice('Background', 'room', rooms);
+    const room = choice('Preview background', 'room', rooms);
+    const sceneNote = element('p', 'bt-scene-note', 'Backgrounds appear here and in Care.');
+    room.setAttribute('aria-describedby', 'wardrobe-scene-note');
+    sceneNote.id = 'wardrobe-scene-note';
+    display.setAttribute('aria-describedby', sceneNote.id);
     const looks = element('details', 'bt-looks');
     const summary = element('summary', '', 'Saved outfits');
     const form = element('form', 'bt-save-form');
@@ -92,7 +102,7 @@
     form.append(name, submit);
     const saved = element('div', 'bt-saved');
     looks.append(summary, form, saved);
-    dressing.append(title, random, display);
+    dressing.append(title, random, options, display, sceneNote, notice);
     random.addEventListener('click', () => changeLook({ type: 'randomize' }, 'New look · no coins spent'));
     form.addEventListener('submit', async event => {
       event.preventDefault();
@@ -268,7 +278,7 @@
     });
     restore.addEventListener('click', () => showTrial(null));
     studio.append(collection, tryLook, fitting, help, restore);
-    dressing.append(studio, options, looks, notice);
+    dressing.append(studio, looks);
     function set3D(active) {
       in3D = !!active;
       if (!in3D && trial) clear();
