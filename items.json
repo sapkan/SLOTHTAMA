@@ -430,7 +430,7 @@
   {
     "id": "velvet-hammock",
     "name": "Velvet hammock",
-    "description": "A plush sling for hanging from a branch.",
+    "description": "An upright velvet sling with softly fading ropes. It tucks away while Slothy is lifted.",
     "rarity": "Epic",
     "price": 3200,
     "width": 165,

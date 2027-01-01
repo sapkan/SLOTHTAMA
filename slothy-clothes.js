@@ -1058,26 +1058,16 @@ function hammock() {
   return part;
 }
 
-function aura(id) {
-  if (id === 'halo') {
-    const part = mesh(8);
-    const halo = orbit(0, -2, 15.7, 9.4, 6.52).map(([x, y, z]) => [x, y, z + 0.22 * y]);
-    part.pipe(halo, 0.63, '#ffd77a', up);
-    part.pipe(
-      halo.map(([x, y, z]) => [x, y, z + 0.43]),
-      0.22,
-      cream,
-      up
-    );
-    return part;
-  }
-  const part = mesh(10);
-  const path = t => [16 * Math.cos(t * tau), 36 * Math.sin(t * tau), 21 + 14 * Math.cos(t * tau + 0.85)];
-  for (let i = 0; i < 13; i++) {
-    const point = path(i / 13);
-    const r = 0.52 + 0.37 * Math.sin(i * 4) ** 2;
-    part.oval(point, [r, r, r], '#ffdf78');
-  }
+function halo() {
+  const part = mesh(8);
+  const ring = orbit(0, -2, 15.7, 9.4, 6.52).map(([x, y, z]) => [x, y, z + 0.22 * y]);
+  part.pipe(ring, 0.63, '#ffd77a', up);
+  part.pipe(
+    ring.map(([x, y, z]) => [x, y, z + 0.43]),
+    0.22,
+    cream,
+    up
+  );
   return part;
 }
 
@@ -1247,7 +1237,7 @@ export function createClothes(gl, body, { approved = false } = {}) {
           part = eyewear(id);
         else if (slot === 'held' && ['coffee', 'lantern'].includes(id)) part = held(id, approved);
         else if (slot === 'habitat' && id === 'velvet-hammock') part = hammock();
-        else if (slot === 'aura' && ['halo', 'fireflies'].includes(id)) part = aura(id);
+        else if (slot === 'aura' && id === 'halo') part = halo();
         if (!part) continue;
         buffers = upload(slot, key, part);
       }

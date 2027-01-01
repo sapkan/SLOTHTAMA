@@ -140,10 +140,8 @@
       dirty = [];
       dirtyKey = '';
       if (!layout.active) {
-        ctx.save();
-        ctx.resetTransform();
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.restore();
+        // Release the desktop-sized backing store while only the portrait is shown.
+        canvas.width = canvas.height = 1;
         setRect(null, []);
         return;
       }
@@ -294,7 +292,24 @@
 
     function draw(view) {
       if (!animation) return;
-      for (const area of dirty) ctx.clearRect(area.x, area.y, area.width, area.height);
+      if (dirty.length) {
+        const rx = canvas.width / innerWidth;
+        const ry = canvas.height / innerHeight;
+        ctx.save();
+        ctx.resetTransform();
+        // Clear whole device pixels. A fractional clear can leave translucent edges.
+        for (const rect of dirty) {
+          const x = Math.floor(rect.x * rx);
+          const y = Math.floor(rect.y * ry);
+          ctx.clearRect(
+            x,
+            y,
+            Math.ceil((rect.x + rect.width) * rx) - x,
+            Math.ceil((rect.y + rect.height) * ry) - y
+          );
+        }
+        ctx.restore();
+      }
       const area = layout.patrol || layout.area;
       ctx.save();
       ctx.beginPath();
@@ -390,9 +405,9 @@
       const debugRegions = debug ? drawDebug(view, area) : [];
       if (vine) debugRegions.push(vine);
       if (letters) debugRegions.push(letters);
-      dirty = [sprite, ...debugRegions];
+      dirty = [options.paintRegion ?? sprite, ...debugRegions];
       if (options.lightRegion) dirty.push(options.lightRegion);
-      const key = JSON.stringify(dirty);
+      const key = JSON.stringify([sprite, debugRegions, options.lightRegion]);
       if (key !== dirtyKey) {
         dirtyKey = key;
         setRect(sprite, debugRegions, options.lightRegion);

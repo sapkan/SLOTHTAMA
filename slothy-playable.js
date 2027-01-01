@@ -10,17 +10,24 @@ import {
   approvedView,
   visibleWrist,
 } from './slothy-approved.js';
-import { PAINT_WIDTH, PAINT_HEIGHT, pointInFrame } from './slothy-placement.js';
+import {
+  PAINT_WIDTH,
+  PAINT_HEIGHT,
+  joinFootprints,
+  paintFootprint,
+  pointInFrame,
+} from './slothy-placement.js';
 
 const image = document.createElement('canvas');
 const closeups = new WeakMap();
 let bitmap;
-let worker, workerReady, pending, latest;
+let worker, workerReady, pending;
 let software = false;
 let epoch = 0;
 let holding = false;
 let painted, carry, releasePose;
-let lightTime;
+let lightTime, lightKind, hammockEquipped;
+let hammock;
 let revision = 0;
 let draw;
 let nextFrame = 0;
@@ -58,18 +65,10 @@ export function paintLights(context, pose, time, area) {
     by = m.d / area.ry;
   const cx = m.e / area.rx - 8 * bx,
     cy = m.f / area.ry - 8 * by;
-  const dx = (Math.abs(ax) * w + Math.abs(bx) * h) / 2,
-    dy = (Math.abs(ay) * w + Math.abs(by) * h) / 2;
   const left = area.x,
     right = left + area.width,
     top = area.y,
     bottom = top + area.height;
-  const rect = {
-    x: Math.floor(cx - dx) - 1,
-    y: Math.floor(cy - dy) - 1,
-    width: Math.ceil(dx * 2) + 3,
-    height: Math.ceil(dy * 2) + 3,
-  };
   let masked;
   function fade(distance, ux, uy) {
     const reach = (Math.abs(ux) * w) / 2 + (Math.abs(uy) * h) / 2;
@@ -107,7 +106,92 @@ export function paintLights(context, pose, time, area) {
   fade(cy - top, ay, by);
   fade(bottom - cy, -ay, -by);
   context.drawImage(masked ? feather : sky, x, y, w, h);
-  return rect;
+  return paintFootprint(m, x, y, w, h, area);
+}
+
+const flies = [
+  { x: -102, y: -38, phase: 0.8 },
+  { x: -58, y: -61, phase: 2.4 },
+  { x: 15, y: -66, phase: 4.9 },
+  { x: 97, y: -44, phase: 6.5 },
+];
+
+export function paintFireflies(context, time, area) {
+  const matrix = context.getTransform();
+  for (const { x, y, phase } of flies) {
+    const px = x + 6 * Math.sin(time * 0.56 + phase);
+    const py = y + 4 * Math.cos(time * 0.7 + phase);
+    const pulse = 0.35 + 0.45 * Math.sin(time * 0.9 + phase) ** 2;
+    let edge = 1;
+    if (area) {
+      const sx = (matrix.a * px + matrix.c * py + matrix.e) / area.rx;
+      const sy = (matrix.b * px + matrix.d * py + matrix.f) / area.ry;
+      edge = Math.max(
+        0,
+        Math.min(
+          1,
+          (Math.min(sx - area.x, sy - area.y, area.x + area.width - sx, area.y + area.height - sy) - 5) / 12
+        )
+      );
+    }
+    if (edge === 0) continue;
+    context.save();
+    context.globalAlpha *= pulse * edge;
+    const glow = context.createRadialGradient(px, py, 0, px, py, 8);
+    glow.addColorStop(0, '#fff6bb');
+    glow.addColorStop(0.23, '#ffe49cbb');
+    glow.addColorStop(1, '#ffe49c00');
+    context.fillStyle = glow;
+    context.fillRect(px - 8, py - 8, 16, 16);
+    context.restore();
+  }
+  if (area) return paintFootprint(matrix, -116, -78, 227, 52, area);
+}
+
+const paintAmbient = (context, pose, kind, time, area) =>
+  kind === 'aurora' ? paintLights(context, pose, time, area) : paintFireflies(context, time, area);
+
+// The velvet is the existing 3D hammock mesh rendered on its own, with
+// faded rope tips. Anchor it in screen coordinates, separate from pet roll.
+function paintHammock(context, pose, area) {
+  if (!hammock?.naturalWidth) return;
+  const m = context.getTransform();
+  const rx = area?.rx ?? 1;
+  const ry = area?.ry ?? 1;
+  const scale = Math.hypot(m.a / rx, m.b / ry);
+  const cx = m.e / rx;
+  const cy = m.f / ry;
+  const profile = Math.abs(Math.sin((pose.yaw * Math.PI) / 180));
+  const width = Math.min(176 + 88 * profile, area ? Math.max(0, area.width - 4) / scale : Infinity);
+  if (width <= 0) return;
+  const basinHeight = 53;
+  const hem = Math.min(0, area ? (area.y + area.height - 1 - cy) / scale - basinHeight : 0);
+  const ropeHeight = Math.max(0, Math.min(104, area ? hem + (cy - area.y - 1) / scale : 104));
+  const left = area
+    ? Math.max(
+        (area.x + 2 - cx) / scale,
+        Math.min(-width / 2, (area.x + area.width - 2 - cx) / scale - width)
+      )
+    : -width / 2;
+  const ropeRows = 174;
+  context.save();
+  context.setTransform(scale * rx, 0, 0, scale * ry, m.e, m.f);
+  const matrix = context.getTransform();
+  if (ropeHeight > 0)
+    context.drawImage(hammock, 0, 0, hammock.width, ropeRows, left, hem - ropeHeight, width, ropeHeight);
+  context.drawImage(
+    hammock,
+    0,
+    ropeRows,
+    hammock.width,
+    hammock.height - ropeRows,
+    left,
+    hem,
+    width,
+    basinHeight
+  );
+  context.restore();
+  if (area) return paintFootprint(matrix, left, hem - ropeHeight, width, ropeHeight + basinHeight, area);
 }
 
 // Both lights stay inside the headpiece's silhouette bounds. The jewel and
@@ -178,7 +262,6 @@ function submit(view) {
   worker.postMessage({ view, epoch });
 }
 function discardPending() {
-  latest = undefined;
   epoch++;
 }
 
@@ -207,7 +290,6 @@ function startWorker() {
     if (worker !== renderer) return;
     worker = undefined;
     workerReady = pending = false;
-    latest = undefined;
     if (reason) window.petHost.rendererError('3D worker: ' + reason);
     startFallback();
   }
@@ -239,8 +321,7 @@ function startWorker() {
           .putImageData(new ImageData(new Uint8ClampedArray(data.pixels), data.width, data.height), 0, 0);
       }
       readyFrame(data.visible, data.bitmap, pose);
-      if (latest && !document.hidden) submit(latest);
-      latest = undefined;
+      if (software) nextFrame = performance.now() + Math.min(24, Math.max(8, data.renderMs * 0.45));
     }
   };
 }
@@ -252,7 +333,9 @@ window.SlothyPlayable = {
       discardPending();
       holding = false;
       carry = releasePose = undefined;
-      displayed = heldCenter = releasedAt = gripInset = lastPaint = undefined;
+      displayed = heldCenter = releasedAt = gripInset = lastPaint = hitMask = undefined;
+      lightKind = lightTime = hammockEquipped = undefined;
+      revision++;
       return;
     }
     if (worker || loading || draw || failed) return;
@@ -289,7 +372,7 @@ window.SlothyPlayable = {
       // preview's requested zoom and other items alone.
       let scale = Math.min(canvas.width / PAINT_WIDTH, canvas.height / PAINT_HEIGHT) * zoom;
       let dy = 0;
-      if (lightTime !== undefined) {
+      if (lightKind === 'aurora' || hammockEquipped) {
         scale = Math.min(scale, canvas.width / 340, canvas.height / 196);
         dy = 8 * scale;
       } else if (fitting) {
@@ -304,7 +387,8 @@ window.SlothyPlayable = {
       context.save();
       context.translate(canvas.width / 2, canvas.height / 2 + dy);
       context.scale(scale, scale);
-      if (lightTime !== undefined) paintLights(context, painted, lightTime);
+      if (lightKind) paintAmbient(context, painted, lightKind, lightTime);
+      if (hammockEquipped) paintHammock(context, painted);
       paintFinery(context, painted, visible);
       context.drawImage(current, -PAINT_WIDTH / 2, -PAINT_HEIGHT / 2, PAINT_WIDTH, PAINT_HEIGHT);
       context.restore();
@@ -392,9 +476,12 @@ window.SlothyPlayable = {
     }
 
     const support = options.surface + ':' + options.state + ':' + view.side;
-    const request = workerReady && (software || !pending);
+    const request = workerReady && !pending && (!software || now >= nextFrame || renderedSupport !== support);
     if (request || (draw && (now > nextFrame || renderedSupport !== support))) {
       const game = gamePose(rig, options, onFloor, cursorX);
+      if (game.equipped?.habitat === 'velvet-hammock') {
+        game.equipped = { ...game.equipped, habitat: undefined };
+      }
       let yaw = view.yaw;
       if (carried) {
         yaw = carried.yaw;
@@ -419,10 +506,8 @@ window.SlothyPlayable = {
         }
       }
       const frameView = { yaw, pitch: 0, size: 145, game, pixelRatio: window.devicePixelRatio };
-      if (request) {
-        if (pending) latest = frameView;
-        else submit(frameView);
-      } else {
+      if (request) submit(frameView);
+      else {
         const bounds = draw(frameView, true);
         bitmap?.close();
         bitmap = undefined;
@@ -438,33 +523,55 @@ window.SlothyPlayable = {
     context.save();
     context.translate(center.x, center.y);
     context.transform(d.x, d.y, n.x * flip, n.y * flip, 0, 0);
-    const glow =
-      options.equipped?.aura === 'aurora'
-        ? options.reducedMotion
-          ? 0
-          : Math.floor(options.time * 20) / 20
-        : undefined;
-    if (glow !== lightTime) {
-      lightTime = glow;
+    const area = options.clipArea;
+    if (area)
+      options.paintRegion = paintFootprint(
+        context.getTransform(),
+        -PAINT_WIDTH / 2,
+        -PAINT_HEIGHT / 2,
+        PAINT_WIDTH,
+        PAINT_HEIGHT,
+        area
+      );
+    const aura = options.equipped?.aura;
+    const kind = aura === 'aurora' || aura === 'fireflies' ? aura : undefined;
+    const time = kind ? (options.reducedMotion ? 0 : Math.floor(options.time * 20) / 20) : undefined;
+    const furnished = options.equipped?.habitat === 'velvet-hammock';
+    if (furnished && !hammock) {
+      hammock = new Image();
+      hammock.onload = () => revision++;
+      hammock.src = new URL('./assets/accessories/hammock-3d.webp', import.meta.url).href;
+    }
+    if (kind !== lightKind || time !== lightTime || furnished !== hammockEquipped) {
+      lightKind = kind;
+      lightTime = time;
+      hammockEquipped = furnished;
       revision++;
     }
-    if (lightTime !== undefined) {
-      const area = options.clipArea;
-      options.lightRegion = paintLights(context, painted, lightTime, area);
-      if (area) {
-        if (!hitMask || (hitMask.pose !== painted && now - hitMask.at >= 90)) {
-          const mask = hitMask?.canvas ?? document.createElement('canvas');
-          if (!hitMask) {
-            mask.width = 48;
-            mask.height = 34;
-          }
-          const ctx = mask.getContext('2d', { willReadFrequently: true });
-          ctx.globalCompositeOperation = 'copy';
-          ctx.drawImage(bitmap ?? image, 0, 0, 48, 34);
-          hitMask = { canvas: mask, pose: painted, at: now, alpha: ctx.getImageData(0, 0, 48, 34).data };
+    let ambient;
+    if (kind && !(kind === 'fireflies' && (grabbed || options.state === 'fall'))) {
+      ambient = paintAmbient(context, painted, kind, time, area);
+    }
+    const supported =
+      !grabbed &&
+      !['held', 'fall'].includes(options.state) &&
+      ['floor', 'window-top', 'ceiling', 'branch'].includes(options.kind) &&
+      Math.abs(frame.n.y) > 0.92;
+    const furnishedArea = furnished && supported ? paintHammock(context, painted, area) : undefined;
+    options.lightRegion = joinFootprints(ambient, furnishedArea);
+    if (options.lightRegion) {
+      if (!hitMask || (hitMask.pose !== painted && now - hitMask.at >= 90)) {
+        const mask = hitMask?.canvas ?? document.createElement('canvas');
+        if (!hitMask) {
+          mask.width = 48;
+          mask.height = 34;
         }
-        hitMask.toImage = context.getTransform().inverse().scaleSelf(area.rx, area.ry);
+        const ctx = mask.getContext('2d', { willReadFrequently: true });
+        ctx.globalCompositeOperation = 'copy';
+        ctx.drawImage(bitmap ?? image, 0, 0, 48, 34);
+        hitMask = { canvas: mask, pose: painted, at: now, alpha: ctx.getImageData(0, 0, 48, 34).data };
       }
+      hitMask.toImage = context.getTransform().inverse().scaleSelf(area.rx, area.ry);
     } else hitMask = undefined;
     paintFinery(context, painted, visible);
     context.drawImage(bitmap ?? image, -PAINT_WIDTH / 2, -PAINT_HEIGHT / 2, PAINT_WIDTH, PAINT_HEIGHT);

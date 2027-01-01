@@ -206,6 +206,29 @@ test('brain mounts procedural art, pets once, climbs a placed branch, then drops
   assert.equal(brain.snapshot().point.y, 320);
   assert.equal(petCount, 1);
 
+  // A stale silhouette (for instance during a pickup) is smaller than the
+  // region the renderer actually painted on its last frame. Exercise that
+  // mismatch at fractional scaling using the normal desktop draw loop.
+  const cleared = [];
+  ctx.clearRect = (...rect) => cleared.push(rect);
+  context.window.devicePixelRatio = 1.25;
+  context.SlothyPlayable = {
+    configure() {},
+    paint(_ctx, _rig, options) {
+      options.paintRegion = { x: 80.5, y: 25.5, width: 149, height: 129 };
+      return [{ x: 0, y: 30 }];
+    },
+  };
+  brain.setLayout({ active: true, desktop3D: true, area: { x: 0, y: 20, width: 400, height: 300 } });
+  advance(125);
+  assert.ok(
+    cleared.some(([x, y, width, height]) => x === 100 && y === 31 && width === 187 && height === 163),
+    'clear the entire previous bitmap footprint, rounded out to device pixels'
+  );
+  assert.ok(rect.width < 149, 'clearing bounds must not enlarge the sloth input region');
+  brain.setLayout({ active: false });
+  assert.equal(canvas.width, 1, 'hiding releases the full-size backing store');
+
   brain.destroy();
   assert.equal(rect, null);
   assert.equal(timers.size, 0);

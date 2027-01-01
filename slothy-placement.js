@@ -4,6 +4,35 @@
 export const PAINT_WIDTH = 364;
 export const PAINT_HEIGHT = 256;
 
+// Project the whole texture, including low-alpha pixels outside a sampled silhouette.
+export function paintFootprint(matrix, x, y, width, height, clip) {
+  const ax = matrix.a / clip.rx;
+  const ay = matrix.b / clip.ry;
+  const bx = matrix.c / clip.rx;
+  const by = matrix.d / clip.ry;
+  const cx = matrix.e / clip.rx + ax * (x + width / 2) + bx * (y + height / 2);
+  const cy = matrix.f / clip.ry + ay * (x + width / 2) + by * (y + height / 2);
+  const dx = (Math.abs(ax) * width + Math.abs(bx) * height) / 2;
+  const dy = (Math.abs(ay) * width + Math.abs(by) * height) / 2;
+  const left = Math.floor(cx - dx) - 2;
+  const top = Math.floor(cy - dy) - 2;
+  const right = Math.ceil(cx + dx) + 2;
+  const bottom = Math.ceil(cy + dy) + 2;
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
+export function joinFootprints(a, b) {
+  if (!a || !b) return a ?? b;
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y,
+  };
+}
+
 export function pointInFrame(point, frame) {
   const x = (point.x - frame.point.x) / frame.scale;
   const y = (point.y - frame.point.y) / frame.scale;
