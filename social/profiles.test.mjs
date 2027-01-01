@@ -38,7 +38,7 @@ test('two desktop profiles use the Worker and isolated D1, including offline and
     const { code: A } = await ask(a, 'enable'),
       { code: B } = await ask(b, 'enable');
     assert.ok(A && B && A !== B);
-    await ask(a, 'add', B.toLowerCase());
+    await ask(a, 'add', B.slice(0, 5).toLowerCase() + ' ' + B.slice(5));
     await ask(b, 'accept', A);
     await ask(a, 'note', B, 'Private text');
     assert.equal((await ask(a)).people[0].note, 'Private text');

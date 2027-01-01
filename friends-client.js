@@ -2,7 +2,27 @@
 const fs = require('node:fs');
 const { randomBytes } = require('node:crypto');
 const { writeAtomic } = require('./save');
-const endpoint = 'https://slothy-friends.jcarkana.workers.dev/friends';
+function friendsEndpoint() {
+  const fallback = 'https://slothy-friends.jcarkana.workers.dev/friends';
+  const value = process.env.SLOTHY_FRIENDS_URL;
+  if (!value) return fallback;
+  try {
+    const url = new URL(value);
+    if (url.protocol === 'https:') return url.href;
+    if (url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === 'localhost'))
+      return url.href;
+  } catch {
+    /* Keep the shipped Friends host when the override is not a URL. */
+  }
+  return fallback;
+}
+const endpoint = friendsEndpoint();
+function normalizeCode(code) {
+  return String(code || '')
+    .toUpperCase()
+    .replace(/[^23456789ABCDEFGHJKMNPQRSTUVWXYZ]/g, '')
+    .slice(0, 10);
+}
 function client(file, vault, profile, transport = fetch) {
   const read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
   const backupFile = file + '.key';
@@ -43,6 +63,7 @@ function client(file, vault, profile, transport = fetch) {
     return { ...cache, people: (cache.people || []).map(p => ({ ...p, note: data.notes[p.code] || '' })) };
   }
   async function run({ op, code, note }) {
+    if (typeof code === 'string') code = normalizeCode(code);
     if (locked)
       return { enabled: false, error: 'Friends data could not be read. Restore your local backup.' };
     if (op === 'view') return view();

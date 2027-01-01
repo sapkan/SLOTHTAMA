@@ -50,7 +50,10 @@ test('two installations, consent, cancellation, leases, bond, decline, blocks an
   );
   assert.equal(denied.status, 401);
   assert.ok((await user('c', 'Pip')('home', A)).error);
-  assert.equal((await a('add', B.toLowerCase())).people[0].status, 'pending');
+  assert.equal(
+    (await a('add', B.slice(0, 5).toLowerCase() + ' ' + B.slice(5))).people[0].status,
+    'pending'
+  );
   assert.ok((await a('accept', B)).error);
   await b('decline', A);
   now += 86400001;

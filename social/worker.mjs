@@ -98,8 +98,9 @@ export async function handle(req, { DB }, now = Date.now()) {
   }
   const me = pet.code,
     other = String(body.code || '')
-      .trim()
-      .toUpperCase(),
+      .toUpperCase()
+      .replace(/[^23456789ABCDEFGHJKMNPQRSTUVWXYZ]/g, '')
+      .slice(0, 10),
     [a, b] = [me, other].sort();
   const mine = '(a=? OR b=?)',
     busy = "status IN ('active','ready')";

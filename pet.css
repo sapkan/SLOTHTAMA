@@ -239,6 +239,7 @@ body:not(.is-editing) #pet-ui :is(#undo,#redo),
 .friend-face { width: 50px; height: 50px; flex: none; border-radius: 50%; background: #f6efda; }
 #pet-ui :is(#friends-panel,.friend-alert) button { background: #19664f; color: white; border: 0; padding: 8px 11px; border-radius: 12px; font-weight: 600; }
 #pet-ui :is(#friends-panel,.friend-alert) .soft { background: #eaf4ee; color: #225c49; }
+#pet-ui :is(#friends-panel,.friend-alert) button:disabled { opacity: .45; cursor: default; }
 #friends-panel input { flex: 1; border: 1px solid #becfc5; border-radius: 11px; padding: 11px 8px; color: #203f36; font: inherit; }
 .friend-switch-label { margin-left: auto; font-size: 13px; color: #436c57; }
 #pet-ui .friend-switch {
