@@ -99,3 +99,46 @@ test('two installations, consent, cancellation, leases, bond, decline, blocks an
   for (let j = 0; j < 22; j++) await a('add', B);
   assert.match((await a('add', B)).error, /limit/);
 });
+
+test('Friends API rejects missing credentials, foreign accepts, and deletes on off', async () => {
+  const DB = local();
+  const post = (secret, body, headers = {}) =>
+    handle(
+      new Request('https://test/friends', {
+        method: 'POST',
+        headers: {
+          ...(secret ? { Authorization: 'Bearer ' + secret } : {}),
+          'Content-Type': 'application/json',
+          ...headers,
+        },
+        body: JSON.stringify(body),
+      }),
+      { DB }
+    );
+  const missing = await post('', { op: 'sync', name: 'Pip' });
+  assert.equal(missing.status, 401);
+  assert.equal((await missing.json()).error, 'Invalid credential');
+  const origin = await post('a'.repeat(64), { op: 'restart', name: 'Pip' }, { Origin: 'https://evil.example' });
+  assert.equal(origin.status, 403);
+  const pip = await (await post('a'.repeat(64), { op: 'restart', name: 'Pip' })).json();
+  const fig = await (await post('b'.repeat(64), { op: 'restart', name: 'Fig' })).json();
+  assert.match(pip.code, /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{10}$/);
+  assert.equal(new Set([pip.code, fig.code]).size, 2);
+  assert.doesNotMatch(pip.code, /[01IOL]/);
+  await post('a'.repeat(64), { op: 'add', name: 'Pip', code: fig.code });
+  const stolen = await post('a'.repeat(64), { op: 'accept', name: 'Pip', code: fig.code });
+  assert.equal(stolen.status, 403);
+  const outsider = await post('c'.repeat(64), { op: 'restart', name: 'Nim' });
+  const outsiderBody = await outsider.json();
+  const foreign = await post('c'.repeat(64), { op: 'accept', name: 'Nim', code: pip.code });
+  assert.equal(foreign.status, 403);
+  assert.equal(outsiderBody.code.length, 10);
+  await post('b'.repeat(64), { op: 'accept', name: 'Fig', code: pip.code });
+  const off = await post('a'.repeat(64), { op: 'off', name: 'Pip' });
+  assert.equal(off.status, 200);
+  assert.equal((await DB.prepare('SELECT count(*) AS n FROM pets WHERE code=?').bind(pip.code).first()).n, 0);
+  assert.equal(
+    (await DB.prepare('SELECT count(*) AS n FROM pairs WHERE a=? OR b=?').bind(pip.code, pip.code).first()).n,
+    0
+  );
+});

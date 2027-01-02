@@ -97,7 +97,9 @@
         return;
       }
       document.body.inert = true;
-      const result = await petHost.update({ type, version: release.available, checkpoint });
+      const result = await petHost.update(
+        type === 'apply' ? { type, version: release.available, checkpoint } : { type }
+      );
       if (!result?.ok && !automatic)
         $('release-status').textContent = result?.error || 'Check for an update again.';
     } catch {

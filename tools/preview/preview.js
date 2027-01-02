@@ -1,4 +1,7 @@
 // Copyright (c) 2026 sapkan. All rights reserved.
+// Sandboxed iframes treat classic scripts as CORS-cross-origin, so import()
+// cannot use a relative specifier. Resolve against this file's own URL.
+const previewScriptUrl = document.currentScript?.src;
 const previewTimeout = setTimeout(previewUnavailable, 12000);
 function previewUnavailable() {
   const message = document.querySelector('#preview-loading span');
@@ -53,7 +56,7 @@ function previewUnavailable() {
       previewUnavailable();
     },
   };
-  await import('./slothy-playable.js');
+  await import(new URL('./slothy-playable.js', previewScriptUrl || location.href).href);
   window.SlothyPlayable.configure(true);
   function line(ctx, a, b, width, color) {
     ctx.strokeStyle = color;

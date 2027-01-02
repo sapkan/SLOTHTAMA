@@ -9,6 +9,7 @@ const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');
 const assert = require('node:assert/strict');
 const { latest, releases, verifyAsset } = require('../site-downloads.cjs');
+const { siteHeaders } = require('../site-headers.cjs');
 const root = path.resolve(__dirname, '../..');
 const types = {
   '.js': 'text/javascript',
@@ -107,7 +108,10 @@ async function run() {
         res.end();
         return;
       }
-      res.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
+      res.writeHead(200, {
+        'content-type': types[path.extname(file)] || 'application/octet-stream',
+        ...siteHeaders(pathname),
+      });
       // Serve fixture bytes over HTTP so browser download managers see a real redirect.
       res.end(
         pathname === '/approved/' && new URL(req.url, 'http://localhost/').searchParams.has('fixtures')
@@ -229,17 +233,14 @@ async function run() {
     );
     await page.evaluate(() => localStorage.setItem('silent', 'true'));
     await page.locator('#load-demo').click();
+    const frame = page.locator('#demo-frame iframe');
+    assert.equal(await frame.getAttribute('sandbox'), 'allow-scripts');
     const demo = page.frameLocator('#demo-frame iframe');
     await demo.getByRole('button', { name: 'Pet', exact: true }).waitFor({ timeout: 60000 });
-    assert.deepEqual(
-      await demo
-        .locator('body')
-        .evaluate(() => [
-          SlothAudio.muted,
-          localStorage.getItem('slothy-demo-muted'),
-          localStorage.getItem('silent'),
-        ]),
-      [true, 'true', 'true']
+    assert.equal(await demo.locator('body').evaluate(() => SlothAudio.muted), true);
+    await assert.rejects(
+      () => demo.locator('body').evaluate(() => localStorage.getItem('silent')),
+      /sandboxed|SecurityError|localStorage/
     );
     assert.deepEqual(errors, []);
     for (const [osName, userAgent] of Object.entries(agents)) {

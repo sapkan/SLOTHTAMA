@@ -6,6 +6,7 @@ const { createReadStream, readdirSync, readFileSync, statSync } = require('node:
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { downloadOffers } = require('../site-downloads.cjs');
+const { siteHeaders } = require('../site-headers.cjs');
 
 const repo = path.resolve(__dirname, '../..');
 const root = path.join(repo, 'dist/site');
@@ -36,6 +37,7 @@ async function verify() {
   for (const required of [
     'demo/slothy-playable.js',
     'demo/assets/slothy3d/approved/animal.bin',
+    '_headers',
     'showcase/slothy-4k.mp4',
     'showcase/slothy.mp4',
     'showcase/slothy.webm',
@@ -45,7 +47,8 @@ async function verify() {
   for (const file of files) {
     const fullPath = path.join(root, file);
     assert.ok(
-      types[path.extname(file)] && !privateSources.test(path.basename(file)),
+      (types[path.extname(file)] || path.basename(file) === '_headers') &&
+        !privateSources.test(path.basename(file)),
       'Unexpected asset: ' + file
     );
     assert.ok(statSync(fullPath).size <= 25 * 1024 * 1024, 'Oversize asset: ' + file);
@@ -59,7 +62,10 @@ async function verify() {
     const pathname = new URL(req.url, 'http://localhost').pathname;
     const file = pathname.slice(1) + (pathname.endsWith('/') ? 'index.html' : '');
     if (!files.has(file)) return res.writeHead(404).end();
-    res.writeHead(200, { 'Content-Type': types[path.extname(file)] });
+    res.writeHead(200, {
+      'Content-Type': types[path.extname(file)] || 'text/plain',
+      ...siteHeaders(pathname),
+    });
     createReadStream(path.join(root, file)).pipe(res);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -126,6 +132,8 @@ async function verify() {
     assert.equal(await demo.locator('#health').textContent(), 'Bond 1');
     await page.goto(origin + '/demo/');
     await page.locator('#preview-loading').waitFor({ state: 'hidden', timeout: 60000 });
+    assert.equal(await page.locator('#health').textContent(), 'Bond 0');
+    await page.getByRole('button', { name: 'Pet', exact: true }).click();
     assert.equal(await page.locator('#health').textContent(), 'Bond 1');
     await page.getByRole('button', { name: 'Reset', exact: true }).click();
     await page.locator('#preview-loading').waitFor({ state: 'hidden', timeout: 60000 });

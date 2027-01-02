@@ -64,7 +64,7 @@ async function run() {
   }
   if (deployment) fs.rmSync(target, { recursive: true, force: true });
   fs.mkdirSync(target, { recursive: true });
-  for (const name of ['showcase', 'site.js', 'style.css', 'privacy.html'])
+  for (const name of ['showcase', 'site.js', 'style.css', 'privacy.html', '_headers'])
     fs.cpSync(path.join(source, name), path.join(target, name), { recursive: true });
   fs.copyFileSync(path.join(source, 'showcase/icon.png'), path.join(target, 'favicon.png'));
   fs.copyFileSync(path.join(source, 'showcase/icon.png'), path.join(target, 'apple-touch-icon.png'));

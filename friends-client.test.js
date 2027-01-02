@@ -113,3 +113,26 @@ test('migrates a leftover plaintext key into the OS keystore and strips it from 
   assert.doesNotMatch(fs.readFileSync(file, 'utf8'), HEX);
   assert.doesNotMatch(fs.readFileSync(file + '.key', 'utf8'), HEX);
 });
+
+test('turning Friends off retries D1 deletion until the API accepts it', async () => {
+  const dir = tmp();
+  const file = path.join(dir, 'friends.json');
+  let attempts = 0;
+  const social = client(file, vault(), profile, async (_url, init) => {
+    const body = JSON.parse(init.body);
+    if (body.op === 'off') {
+      attempts += 1;
+      if (attempts === 1)
+        return { ok: false, status: 503, json: async () => ({ error: 'Friends unavailable' }) };
+      return { ok: true, status: 200, json: async () => ({ off: true }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ code: 'A2XKW6VKQR', now: 1, people: [] }) };
+  });
+  await social.request({ op: 'enable' });
+  const off = await social.request({ op: 'off' });
+  assert.equal(off.enabled, false);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).pendingOff, true);
+  await social.request({ op: 'sync' });
+  assert.equal(attempts, 2);
+  assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).pendingOff, undefined);
+});

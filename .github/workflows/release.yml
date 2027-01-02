@@ -46,11 +46,11 @@ jobs:
       tag: ${{ steps.release.outputs.tag }}
       release_id: ${{ steps.release.outputs.release_id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '24'
       - name: Validate the source and prepare a shared release
@@ -147,11 +147,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ needs.prepare.outputs.source }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '24'
           cache: npm
@@ -240,7 +240,7 @@ jobs:
           image=$(find dist -maxdepth 1 -name 'Slothy-*.AppImage' -print -quit)
           test -n "$image"
           xvfb-run -a timeout 120s node tools/qa/packaged.cjs "$image"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: distribution-${{ matrix.platform }}
           if-no-files-found: error
@@ -255,7 +255,7 @@ jobs:
 
       - name: Load release tooling from the workflow revision
         if: needs.prepare.outputs.release_id != ''
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           path: release-tools
@@ -317,12 +317,12 @@ jobs:
             if [[ "${{ matrix.platform }}" != mac ]]; then exit 1; fi
           fi
           echo "ready=$ready" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: steps.verified.outputs.ready == 'true'
         with:
           ref: ${{ needs.prepare.outputs.source }}
           persist-credentials: false
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: steps.verified.outputs.ready == 'true'
         with:
           ref: ${{ github.sha }}
@@ -330,11 +330,11 @@ jobs:
           sparse-checkout: tools/publish-release.cjs
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         if: steps.verified.outputs.ready == 'true'
         with:
           node-version: '24'
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: steps.verified.outputs.ready == 'true'
         with:
           name: distribution-${{ matrix.platform }}

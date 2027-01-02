@@ -17,3 +17,7 @@ test('redacts Friends install credentials from logs and test output', () => {
   assert.doesNotMatch(cleaned, new RegExp(token));
   assert.equal(redact('Authorization: Bearer ' + token), 'Authorization: Bearer [redacted]');
 });
+
+test('redaction removes a Bearer token from a log line', () => {
+  assert.equal(redact('log Bearer ' + token + ' end'), 'log Bearer [redacted] end');
+});

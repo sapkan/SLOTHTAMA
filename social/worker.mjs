@@ -17,13 +17,21 @@ function code() {
       if (n < cutoff && s.length < codeLength) s += alphabet[n % alphabet.length];
   return s;
 }
+function sameSecret(stored, presented) {
+  if (typeof stored !== 'string' || typeof presented !== 'string' || stored.length !== presented.length)
+    return false;
+  let diff = 0;
+  for (let i = 0; i < stored.length; i++) diff |= stored.charCodeAt(i) ^ presented.charCodeAt(i);
+  return diff === 0;
+}
 export async function handle(req, { DB }, now = Date.now()) {
   if (req.method !== 'POST' || new URL(req.url).pathname !== '/friends') return reply('Unknown route', 404);
+  if (req.headers.get('Origin')) return reply('Invalid request', 403);
   const key = req.headers.get('Authorization');
   if (!/^Bearer [a-f0-9]{64}$/.test(key)) return reply('Invalid credential', 401);
   if (Number(req.headers.get('content-length')) > 2048) return reply('Invalid request');
   const sql = (s, ...params) => DB.prepare(s).bind(...params);
-  const ip = await digest(Math.floor(now / day) + ':' + req.headers.get('CF-Connecting-IP'));
+  const ip = await digest(Math.floor(now / day) + ':' + (req.headers.get('CF-Connecting-IP') || 'unknown'));
   async function limited(id, max) {
     const row = await sql(
       'INSERT INTO limits VALUES(?,?,1) ON CONFLICT(id) DO UPDATE SET n=n+1 RETURNING n',
@@ -35,8 +43,14 @@ export async function handle(req, { DB }, now = Date.now()) {
   const secret = await digest(key);
   const raw = await req.text();
   if (raw.length > 2048) return reply('Too large');
-  const body = JSON.parse(raw),
-    { op } = body;
+  let body;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return reply('Invalid request');
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return reply('Invalid request');
+  const { op } = body;
   if (
     ![
       'sync',
@@ -55,17 +69,16 @@ export async function handle(req, { DB }, now = Date.now()) {
   )
     return reply('Unknown action');
   if (await limited(ip, 1500)) return reply('Daily limit reached', 429);
-  let pet = await sql('SELECT code FROM pets WHERE secret=?', secret).first();
+  let pet = await sql('SELECT code, secret FROM pets WHERE secret=?', secret).first();
+  if (pet && !sameSecret(pet.secret, secret)) pet = null;
   if (!pet && op !== 'restart') return reply('Reconnect Friends first', 401);
   if (op === 'off') {
-    await DB.batch([
-      sql('UPDATE pets SET seen=0 WHERE secret=?', secret),
-      sql(
-        "UPDATE pairs SET status='friends',actor=NULL,until=0 WHERE (a=? OR b=?) AND status IN ('visit','ready','active')",
-        pet.code,
-        pet.code
-      ),
-    ]);
+    if (pet)
+      await DB.batch([
+        sql('DELETE FROM pairs WHERE a=? OR b=?', pet.code, pet.code),
+        sql('DELETE FROM blocks WHERE owner=? OR other=?', pet.code, pet.code),
+        sql('DELETE FROM pets WHERE code=?', pet.code),
+      ]);
     return Response.json({ off: true });
   }
   const name = String(body.name || '')
@@ -83,11 +96,12 @@ export async function handle(req, { DB }, now = Date.now()) {
     const v = body.equipped?.[k];
     if (typeof v === 'string' && /^[a-z0-9-]{1,48}$/.test(v)) outfit[k] = v;
   }
-  const look = JSON.stringify({
-    equipped: outfit,
-    fur: String(body.fur || 'Natural').slice(0, 24),
-    dye: String(body.dye || 'Original').slice(0, 24),
-  });
+  const fur = String(body.fur || 'Natural');
+  const dye = String(body.dye || 'Original');
+  if (!/^[A-Za-z][A-Za-z0-9 -]{0,23}$/.test(fur) || !/^[A-Za-z][A-Za-z0-9 -]{0,23}$/.test(dye))
+    return reply('Invalid request');
+  const look = JSON.stringify({ equipped: outfit, fur, dye });
+  if (JSON.stringify(body.equipped || {}).length > 512) return reply('Invalid request');
   if (!pet) {
     if (await limited('new' + ip, 12)) return reply('Try again tomorrow', 429);
     for (let n = 0; n < 10 && !pet; n++) {
@@ -142,12 +156,15 @@ export async function handle(req, { DB }, now = Date.now()) {
         now - 6 * minute
       )
     );
-  await DB.batch(cleanup);
   if (!['restart', 'sync'].includes(op)) {
     if (['add', 'visit'].includes(op) && ((await limited('ask' + me, 20)) || (await limited('ask' + ip, 60))))
       return reply('Request limit reached. Try tomorrow.', 429);
+  }
+  await DB.batch(cleanup);
+  if (!['restart', 'sync'].includes(op)) {
     if (me === other || other.length !== codeLength || [...other].some(x => !alphabet.includes(x)))
       return reply('Check the ten characters.');
+    if (a !== me && b !== me) return reply('Request unavailable.', 403);
     const change = (set, condition, ...args) =>
       sql('UPDATE pairs SET ' + set + ' WHERE a=? AND b=? AND ' + condition, a, b, ...args);
     const free = 'NOT EXISTS(SELECT 1 FROM pairs WHERE (a IN (?,?) OR b IN (?,?)) AND ' + busy + ')';
@@ -173,7 +190,7 @@ export async function handle(req, { DB }, now = Date.now()) {
         q = change(reset, "status='pending' AND actor=?", other);
         break;
       case 'decline':
-        q = change("status='removed',until=" + (now + day), "status='pending' AND actor=?", other);
+        q = change("status='removed',until=?", "status='pending' AND actor=?", now + day, other);
         break;
       case 'remove':
       case 'block':
@@ -215,7 +232,10 @@ export async function handle(req, { DB }, now = Date.now()) {
     const [result] = await DB.batch(
       op === 'block' ? [q, sql('INSERT OR IGNORE INTO blocks VALUES(?,?)', me, other)] : [q]
     );
-    if (!result.meta.changes) return reply('Request unavailable. Check the code or refresh Friends.', 409);
+    if (!result.meta.changes) {
+      if (['accept', 'decline'].includes(op)) return reply('Request unavailable.', 403);
+      return reply('Request unavailable. Check the code or refresh Friends.', 409);
+    }
   }
   const { results } = await sql(
     'SELECT code,name,look,seen,status,actor,until,bond FROM pairs JOIN pets ON code=CASE WHEN a=? THEN b ELSE a END WHERE ' +

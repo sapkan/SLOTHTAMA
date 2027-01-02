@@ -9,6 +9,7 @@ const {
   screen,
   Tray,
   ipcMain,
+  session,
 } = require('electron');
 const { existsSync, readFileSync, statSync } = require('node:fs');
 const path = require('node:path');
@@ -24,6 +25,7 @@ const { openContentStore } = require('./content-update');
 const { createContentSession } = require('./desktop-content');
 const { createUpdates } = require('./release-updates');
 const { registerReports } = require('./desktop-reports');
+const { validateFriendsInput, validateDispatch, validateUpdate, validateRecovery } = require('./friends-ipc');
 const bundledItems = require('./items.json');
 
 const APP_NAME = 'Slothy!';
@@ -312,6 +314,8 @@ function openPreview() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
     },
   });
   const restorePet = !hidden;
@@ -323,6 +327,7 @@ function openPreview() {
     if (restorePet) showPet();
   });
   const page = win.webContents;
+  page.on('will-navigate', event => event.preventDefault());
   page.on('will-frame-navigate', event => event.preventDefault());
   page.setWindowOpenHandler(() => ({ action: 'deny' }));
   let studioBounds;
@@ -404,6 +409,8 @@ function createOverlay(display) {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
     },
   });
   const overlay = { win, display, ready: false };
@@ -642,27 +649,8 @@ function reloadContent(checkpoint, { fallback = false } = {}) {
 function registerIpc() {
   ipcMain.handle('friends:action', (event, input) => {
     if (!activeOverlay(event) || store.status().readOnly) return { enabled: false };
-    if (
-      ![
-        'sync',
-        'off',
-        'enable',
-        'view',
-        'note',
-        'add',
-        'accept',
-        'decline',
-        'block',
-        'remove',
-        'visit',
-        'later',
-        'welcome',
-        'home',
-      ].includes(input?.op)
-    )
-      return { enabled: true, error: 'Request unavailable.' };
-    if (input.code !== undefined && (typeof input.code !== 'string' || input.code.length > 16))
-      return { enabled: false, error: 'Check the ten characters.' };
+    const checked = validateFriendsInput(input);
+    if (checked.error) return { enabled: input?.op !== 'view', error: checked.error };
     if (input.op === 'view') return social.request(input);
     return friendsRequest(input);
   });
@@ -696,6 +684,7 @@ function registerIpc() {
   ipcMain.handle('pet:update', async (event, request) => {
     const overlay = activeOverlay(event);
     if (!overlay) return { error: 'Open controls on the active display.' };
+    if (!validateUpdate(request)) return { error: 'Choose an update action.' };
     try {
       if (request?.type === 'check') return await updates.check();
       if (nativeDialogs || reports?.isOpen() || store.status().readOnly)
@@ -761,6 +750,7 @@ function registerIpc() {
   });
   ipcMain.handle('pet:recovery', async (event, request) => {
     if (!activeOverlay(event)) return { error: 'Open controls on your active display.' };
+    if (!validateRecovery(request)) return { error: 'Choose a recovery action.' };
     nativeDialogs++;
     try {
       if (request?.type === 'export') {
@@ -803,6 +793,8 @@ function registerIpc() {
         return { restored: true };
       }
       if (request?.type === 'identity') {
+        if (typeof request.code !== 'string' || request.code.length > 100)
+          return { error: 'Check the Recovery Code.' };
         const choice = await dialog.showMessageBox({
           type: 'question',
           title: 'Restore a sloth’s identity',
@@ -854,6 +846,7 @@ function registerIpc() {
     if (!ownedOverlay(event)) throw new Error('Unknown sloth overlay.');
     if (!activeOverlay(event))
       return { ok: false, save: store.get(), error: 'This sloth overlay is inactive.' };
+    if (!validateDispatch(action)) return { ok: false, save: store.get(), error: 'Unknown action.' };
     return dispatch(action);
   });
 }
@@ -977,6 +970,10 @@ if (!app.requestSingleInstanceLock()) {
   app
     .whenReady()
     .then(() => {
+      session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) =>
+        callback(false)
+      );
+      session.defaultSession.setPermissionCheckHandler(() => false);
       app.dock?.hide();
       try {
         refreshLoginEntry();

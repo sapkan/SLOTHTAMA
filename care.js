@@ -153,7 +153,9 @@
       b.type = 'button';
       b.className = 'care-' + id;
       b.setAttribute('aria-pressed', 'false');
-      b.innerHTML = '<strong>' + tool.label + '</strong><small></small>';
+      const strong = document.createElement('strong');
+      strong.textContent = tool.label;
+      b.append(strong, document.createElement('small'));
       b.prepend(SlothTending.icon(id));
       b.onclick = () => choose(id === selected ? undefined : id);
       buttons[id] = b;
@@ -288,7 +290,15 @@
     const list = dnaRoot.querySelector('.dna-list');
     const rows = Object.entries(flavors).map(([name, labels]) => {
       const row = document.createElement('label');
-      row.innerHTML = `<span>${name}</span><small></small><b></b><progress max="100"></progress>`;
+      const span = document.createElement('span');
+      span.textContent = name;
+      row.append(
+        span,
+        document.createElement('small'),
+        document.createElement('b'),
+        document.createElement('progress')
+      );
+      row.querySelector('progress').max = 100;
       list.append(row);
       return { row, labels, key: name.toLowerCase() };
     });

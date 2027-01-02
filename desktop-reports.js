@@ -7,6 +7,7 @@ const path = require('node:path');
 const { createReports } = require('./problem-reports');
 const { readBundle } = require('./save');
 const { MAX_BACKUP, MAX_SCREENSHOT } = require('./reporting/protocol');
+const { validateReport } = require('./friends-ipc');
 
 function registerReports({ profilePath, endpoint, getOverlay, diagnostics, appVersion, contentVersion }) {
   let panel,
@@ -45,6 +46,8 @@ function registerReports({ profilePath, endpoint, getOverlay, diagnostics, appVe
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
+        webSecurity: true,
+        allowRunningInsecureContent: false,
       },
     });
     panel.setAlwaysOnTop(true, 'screen-saver');
@@ -65,6 +68,7 @@ function registerReports({ profilePath, endpoint, getOverlay, diagnostics, appVe
       event.senderFrame !== event.sender.mainFrame
     )
       return { error: 'Open the report form in Settings.' };
+    if (!validateReport(input)) return { error: 'Choose a report action.' };
     try {
       switch (input?.type) {
         case 'status':
@@ -109,6 +113,8 @@ function registerReports({ profilePath, endpoint, getOverlay, diagnostics, appVe
         }
         case 'submit': {
           if (sending) return { error: 'The report is already being queued.' };
+          if (typeof input.description !== 'string' || input.description.length > 3000)
+            return { error: 'Describe the problem in 3,000 characters or fewer.' };
           if ((input.screenshot === true && !screenshot) || (input.backup === true && !backup)) {
             return { error: 'Review the attachment before sending.' };
           }

@@ -115,7 +115,17 @@ app
   .then(async () => {
     const html = path.join(folder, 'finery.html');
     fs.writeFileSync(html, '<!doctype html><meta charset="utf-8"><title>Slothy wardrobe check</title>');
-    const win = new BrowserWindow({ show: false, webPreferences: { backgroundThrottling: false } });
+    const win = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        backgroundThrottling: false,
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        webSecurity: true,
+        allowRunningInsecureContent: false,
+      },
+    });
     await win.loadFile(html);
     const source = JSON.stringify(pathToFileURL(root + path.sep).href);
     const cards = await win.webContents.executeJavaScript(

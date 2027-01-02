@@ -42,6 +42,8 @@
     iframe.title = 'Slothy! browser preview (limited)';
     iframe.width = '1120';
     iframe.height = '815';
+    iframe.setAttribute('sandbox', 'allow-scripts');
+    iframe.referrerPolicy = 'no-referrer';
     document.querySelector('#demo-frame').append(iframe);
     link.hidden = true;
     iframe.focus();

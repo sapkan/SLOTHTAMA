@@ -9,8 +9,6 @@ function friendsEndpoint() {
   try {
     const url = new URL(value);
     if (url.protocol === 'https:') return url.href;
-    if (url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === 'localhost'))
-      return url.href;
   } catch {
     /* Keep the shipped Friends host when the override is not a URL. */
   }
@@ -81,7 +79,29 @@ function client(file, vault, profile, transport = fetch) {
     if (locked)
       return { enabled: false, error: 'Friends data could not be read. Restore your local backup.' };
     if (op === 'view') return view();
+    if (data.pendingOff && op !== 'off') {
+      try {
+        const pending = await transport(endpoint, {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(8500),
+          headers: { Authorization: 'Bearer ' + secret(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ op: 'off', name: profile().dna.name }),
+        });
+        if (pending.ok) {
+          delete data.pendingOff;
+          save();
+        }
+      } catch {
+        /* Keep the deletion pending until the Friends API accepts it. */
+      }
+    }
     if (op === 'enable') {
+      if (data.pendingOff)
+        return {
+          enabled: false,
+          error: 'Friends is still deleting the previous online data. Try again later.',
+        };
       try {
         secret();
       } catch {
@@ -94,7 +114,13 @@ function client(file, vault, profile, transport = fetch) {
       save();
       op = 'sync';
     }
-    if (!data.enabled) return { enabled: false };
+    if (!data.enabled && op !== 'off') return { enabled: false };
+    if (op === 'off' && !data.key?.cipher && !data.key?.local) {
+      data.enabled = false;
+      delete data.pendingOff;
+      save();
+      return { enabled: false };
+    }
     if (op === 'note' && typeof note === 'string' && cache.people?.some(p => p.code === code)) {
       data.notes[code] = note.trim().slice(0, 80);
       save();
@@ -102,6 +128,7 @@ function client(file, vault, profile, transport = fetch) {
     }
     if (op === 'off') {
       data.enabled = false;
+      data.pendingOff = true;
       save();
       restart = true;
       cache = { enabled: false };
@@ -125,7 +152,13 @@ function client(file, vault, profile, transport = fetch) {
       headers: { Authorization: 'Bearer ' + credential, 'Content-Type': 'application/json' },
       body: JSON.stringify({ op: command, code, name: dna.name, equipped, fur, dye }),
     });
-    if (op === 'off') return cache;
+    if (op === 'off') {
+      if (res.ok) {
+        delete data.pendingOff;
+        save();
+      }
+      return cache;
+    }
     let result;
     try {
       result = await res.json();
