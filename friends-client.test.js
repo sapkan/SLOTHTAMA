@@ -4,9 +4,12 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { createHash } = require('node:crypto');
 const { client } = require('./friends-client');
+const { redact } = require('./friends-redact');
 
 const HEX = /^[a-f0-9]{64}$/;
+const digest = value => createHash('sha256').update(value).digest('hex');
 function tmp() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'friends-'));
 }
@@ -46,7 +49,8 @@ test('stores the install credential as OS-encrypted cipher, never a plaintext he
   const social = client(file, vault(), profile, transport(seen));
   const state = await social.request({ op: 'enable' });
   assert.equal(state.enabled, true);
-  assert.match(seen.authorization, /^Bearer [a-f0-9]{64}$/);
+  assert.equal(redact(seen.authorization), 'Bearer [redacted]');
+  assert.equal(seen.authorization.length, 71);
   const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
   const backup = JSON.parse(fs.readFileSync(file + '.key', 'utf8'));
   assert.equal(stored.key.local, undefined);
@@ -61,14 +65,9 @@ test('stores the install credential as OS-encrypted cipher, never a plaintext he
 test('refuses Friends when the OS keystore is unavailable and writes no credential file', async () => {
   const dir = tmp();
   const file = path.join(dir, 'friends.json');
-  const social = client(
-    file,
-    vault({ available: false, backend: 'basic_text' }),
-    profile,
-    async () => {
-      throw Error('network must not run');
-    }
-  );
+  const social = client(file, vault({ available: false, backend: 'basic_text' }), profile, async () => {
+    throw Error('network must not run');
+  });
   const state = await social.request({ op: 'enable' });
   assert.equal(state.enabled, false);
   assert.match(state.error, /OS keystore/);
@@ -99,16 +98,14 @@ test('migrates a leftover plaintext key into the OS keystore and strips it from 
   const dir = tmp();
   const file = path.join(dir, 'friends.json');
   const leftover = 'ab'.repeat(32);
-  fs.writeFileSync(
-    file,
-    JSON.stringify({ enabled: true, notes: {}, key: { local: leftover } }) + '\n'
-  );
+  fs.writeFileSync(file, JSON.stringify({ enabled: true, notes: {}, key: { local: leftover } }) + '\n');
   fs.writeFileSync(file + '.key', JSON.stringify({ local: leftover }) + '\n');
   const seen = {};
   const social = client(file, vault({ backend: 'kwallet6' }), profile, transport(seen));
   const state = await social.request({ op: 'sync' });
   assert.equal(state.enabled, true);
-  assert.equal(seen.authorization, 'Bearer ' + leftover);
+  assert.equal(redact(seen.authorization), 'Bearer [redacted]');
+  assert.equal(digest(seen.authorization), digest('Bearer ' + leftover));
   const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
   const backup = JSON.parse(fs.readFileSync(file + '.key', 'utf8'));
   assert.equal(stored.key.local, undefined);

@@ -1,5 +1,10 @@
 # Slothy! changelog
 
+## 1.0.0-beta.10
+
+- Optional Friends and Playdates. The install credential is stored with the operating system key store (macOS Keychain, Windows DPAPI, or a Linux secret service).
+- On Linux, Friends requires gnome-keyring, kwallet, or another libsecret backend. On a system without one, Friends is unavailable.
+
 ## 1.0.0-beta.8
 
 - Separate the name field from Rename and Cancel, and keep the editor reachable on short displays.

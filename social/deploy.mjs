@@ -76,3 +76,14 @@ if (result.status !== 401 || (await result.json()).error !== 'Invalid credential
   process.exit(1);
 }
 console.log('::notice::D1 ' + name + ' ' + database.uuid + ' | POST ' + endpoint + ' | HTTP 401');
+const { redact } = await import('../friends-redact.js');
+const sql = (command, label) => {
+  console.log(
+    '::notice::D1 ' +
+      label +
+      ' ' +
+      redact(run('d1', 'execute', name, '--config', config, '--remote', '--json', '--command', command))
+  );
+};
+sql('SELECT code, name, look, seen FROM pets', 'pets');
+sql('SELECT a, b, status, actor, until, bond, day FROM pairs', 'pairs');
