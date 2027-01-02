@@ -273,8 +273,8 @@ body:not(.is-editing) #pet-ui :is(#undo,#redo),
 .friend-alert p { margin: 4px 0 8px; color: #436c57; }
 #pet-ui .friend-alert-title { background: transparent; color: #203f36; padding: 0; text-align: left; min-height: 0; min-width: 0; }
 .friend-playdate {
-  pointer-events: none; position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%);
-  width: min(360px, 95vw); text-align: center; z-index: 0;
+  pointer-events: none; position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%);
+  width: min(560px, 92vw); text-align: center; z-index: 0;
 }
 .friend-playdate h2 { margin: 0; color: #21654f; font-size: 22px; text-shadow: 0 1px 0 #fff8; }
 .friend-playdate-line { margin: 0 0 4px; color: #436c57; font-size: 13px; }

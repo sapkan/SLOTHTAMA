@@ -300,4 +300,5 @@ The [fit check](fashion/fit-check.png) shows the actual 3D renderer with sampled
 - The software worker had been drawing every desktop pose at the moving half resolution. Idle and sleeping poses now use the still render size, so the approved fur and face stay readable on this VM. A released item keeps its throw after the drop is saved, then the resting place is written back.
 - Linux playtest rechecked the idle coat, held sway, item drag and throw, and the double-click put-away control. The software coat keeps the approved fur, a held drag leans the body with the pointer, a released item stays visible while it falls, and the put-away control returns the item to inventory.
 - A double click on Slothy stays with him, even when a placed item rectangle covers that spot. Put-away still applies only to items.
+- An active playdate hides the roaming desktop sloth and the duplicate visit notice. The two hangout sloths stay in separate halves of the stage.
 - Next: confirm the same desktop handling on a hardware GPU. No deployment.

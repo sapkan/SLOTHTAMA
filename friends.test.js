@@ -261,3 +261,49 @@ test('Accept keeps a ready visit on the roster and blocks a second Drop Off', as
   assert.match(textOf(root), /0 min left/);
   push({ enabled: false });
 });
+
+test('an active playdate hides the roaming sloth and does not open a second notice', async () => {
+  const { friends } = await model;
+  const { root, scene } = mockDom();
+  let push;
+  window.petHost = {
+    friends: async () => ({ enabled: true, code: '3D7JKMNPQR', people: [] }),
+    onFriends: fn => {
+      push = fn;
+    },
+    copyFriendCode() {},
+  };
+  const social = friends({
+    root,
+    scene,
+    save: () => ({ dna: { name: 'Pip' }, equipped: {} }),
+    refresh: () => {},
+    open: () => {},
+  });
+  social.layout(true);
+  await Promise.resolve();
+  push({
+    enabled: true,
+    code: '3D7JKMNPQR',
+    people: [
+      {
+        code: 'FGHJKMNPQR',
+        name: 'Fig',
+        status: 'active',
+        sent: false,
+        online: true,
+        bond: 1,
+        expires: Date.now() + 1_800_000,
+      },
+    ],
+  });
+  assert.equal(social.away(), true);
+  assert.equal(scene.style.visibility, 'hidden');
+  const notice = social.notice;
+  assert.equal(notice.hidden, true);
+  assert.equal(social.playdate.hidden, false);
+  push({ enabled: true, code: '3D7JKMNPQR', people: [] });
+  assert.equal(social.away(), false);
+  assert.equal(scene.style.visibility, '');
+  assert.equal(social.playdate.hidden, true);
+});

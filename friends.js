@@ -168,7 +168,8 @@ export function friends({ root, scene, save, refresh, open }) {
       );
       return;
     }
-    ctx.drawImage(paint.canvas, left ? -46 : 292, -42, 432, 304);
+    // Keep each body in its own half of the stage so the pair does not overlap.
+    ctx.drawImage(paint.canvas, left ? 4 : 356, -28, 320, 250);
   }
   function portrait(p) {
     const c = el('canvas', '', 'friend-face');
@@ -358,7 +359,7 @@ export function friends({ root, scene, save, refresh, open }) {
         if (p.bond >= 1) {
           c.font = 'bold 24px sans-serif';
           c.fillStyle = '#ff9568';
-          c.fillText('♥', left ? 135 : 522, 128);
+          c.fillText('♥', left ? 148 : 508, 118);
         }
       }
       if (step === 0) {
@@ -383,6 +384,7 @@ export function friends({ root, scene, save, refresh, open }) {
       }
     } catch {
       hidePlaydate();
+      scene.style.visibility = '';
     }
   }
   function update(value) {
@@ -397,25 +399,16 @@ export function friends({ root, scene, save, refresh, open }) {
     state.people = people;
     render();
     current = people.find(p => p.status === 'active');
-    const alert = current || people.find(p => !p.sent && ['visit', 'pending'].includes(p.status));
+    // An active visit already has the playdate on screen. A second notice repeats it.
+    const alert = current ? null : people.find(p => !p.sent && ['visit', 'pending'].includes(p.status));
     notice.hidden = !active || !alert || noticeKey === alert.code + alert.status + alert.until;
     if (!notice.hidden) {
       const title =
-        alert === current
-          ? alert.sent
-            ? save().dna.name + ' is visiting ' + alert.name
-            : alert.name + ' is visiting ' + save().dna.name
-          : alert.status === 'visit'
-            ? 'Can ' + alert.name + ' come over?'
-            : alert.name + ' wants to be friends';
+        alert.status === 'visit' ? 'Can ' + alert.name + ' come over?' : alert.name + ' wants to be friends';
       const body =
-        alert === current
-          ? alert.sent
-            ? alert.name + ' will come home automatically.'
-            : 'A little leaf for two'
-          : alert.status === 'visit'
-            ? '30-minute playdate · Expires in ' + hoursLeft(alert.expires) + 'h'
-            : 'You can visit once you accept.';
+        alert.status === 'visit'
+          ? '30-minute playdate · Expires in ' + hoursLeft(alert.expires) + 'h'
+          : 'You can visit once you accept.';
       const heading = button(title, open, 'soft');
       heading.className = 'friend-alert-title';
       notice.replaceChildren(
@@ -435,9 +428,17 @@ export function friends({ root, scene, save, refresh, open }) {
         ...controls(alert)
       );
     }
-    scene.style.visibility = '';
-    if (!current || !active) hidePlaydate();
-    if (current && active) void animate();
+    const hangingOut = Boolean(current && active);
+    scene.style.visibility = hangingOut ? 'hidden' : '';
+    if (!hangingOut) hidePlaydate();
+    else {
+      const host = current.sent ? current : save();
+      const guest = current.sent ? save() : current;
+      playTitle.textContent = (host.dna?.name || host.name) + ' & ' + (guest.dna?.name || guest.name);
+      playdate.hidden = false;
+      stage.hidden = false;
+      void animate();
+    }
     if (state.enabled && people.some(p => ['visit', 'ready', 'active'].includes(p.status)))
       lookTimer = setTimeout(() => calls('sync'), 20000);
     const next = people.filter(p => p.expires > Date.now()).map(p => p.expires);
@@ -472,6 +473,6 @@ export function friends({ root, scene, save, refresh, open }) {
     notice,
     stage,
     playdate,
-    away: () => false,
+    away: () => Boolean(current && active),
   };
 }
