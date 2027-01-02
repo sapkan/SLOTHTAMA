@@ -328,7 +328,7 @@ test('loose items stay on gentle inclines, slide on steep ones and stop under fr
     const toy = { id: 'toy', itemId: 'moss-plush', x: 0.5, y: 0.1 };
     shop.update({ ...save, placed: [perch, toy] }, layout);
     const [mount, start] = shop.getTargets();
-    for (let i = 0; i < 700; i++) shop.stepItems(1 / 120);
+    for (let i = 0; i < 900; i++) shop.stepItems(1 / 120);
     const [stationary, end] = shop.getTargets();
     assert.deepEqual(stationary, mount);
     if (Math.abs(angle) < 20) {
@@ -343,6 +343,63 @@ test('loose items stay on gentle inclines, slide on steep ones and stop under fr
     for (let i = 0; i < 60; i++) shop.stepItems(1 / 120);
     assert.deepEqual(shop.getTargets()[1], end);
   }
+});
+
+test('placed items drag without edit mode and a double click puts them away', async () => {
+  const { shop, stage, actions, save, layout } = shopFixture();
+  const toy = { id: 'toy', itemId: 'moss-plush', x: 0.4, y: 0.4 };
+  shop.update({ ...save, placed: [toy] }, layout);
+  const item = stage.children[0];
+  item.fire('pointerdown', {
+    button: 0,
+    pointerId: 7,
+    clientX: 270,
+    clientY: 180,
+    currentTarget: item,
+    stopPropagation() {},
+  });
+  item.fire('pointermove', { pointerId: 7, clientX: 330, clientY: 220 });
+  await item.fire('pointerup', { pointerId: 7 });
+  assert.equal(actions[0].type, 'move');
+  assert.equal(actions[0].id, 'toy');
+  shop.update({ ...save, placed: [toy] }, layout);
+  const again = stage.children[0];
+  again.fire('pointerdown', {
+    button: 0,
+    pointerId: 8,
+    clientX: 270,
+    clientY: 180,
+    currentTarget: again,
+    stopPropagation() {},
+  });
+  await again.fire('pointerup', { pointerId: 8 });
+  again.fire('pointerdown', {
+    button: 0,
+    pointerId: 9,
+    clientX: 270,
+    clientY: 180,
+    currentTarget: again,
+    stopPropagation() {},
+  });
+  await again.fire('pointerup', { pointerId: 9 });
+  const putAway = stage.children.find(child => child.attributes.get('aria-label') === 'Put away Moss bear');
+  assert.ok(putAway);
+  await putAway.fire('click');
+  assert.deepEqual(actions.at(-1), { type: 'remove', id: 'toy' });
+  shop.update({ ...save, placed: [{ id: 'perch', itemId: branch.id, x: 0.5, y: 0.5 }] }, layout);
+  const perch = stage.children[0];
+  perch.fire('pointerdown', {
+    button: 0,
+    pointerId: 10,
+    clientX: 330,
+    clientY: 220,
+    currentTarget: perch,
+    stopPropagation() {},
+  });
+  perch.fire('pointermove', { pointerId: 10, clientX: 390, clientY: 250 });
+  await perch.fire('pointerup', { pointerId: 10 });
+  assert.equal(actions.at(-1).type, 'move');
+  assert.equal(actions.at(-1).id, 'perch');
 });
 
 test('a panel drag opens a draft, Done commits, and history preserves object identity and orientation', async () => {

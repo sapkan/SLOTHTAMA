@@ -136,6 +136,31 @@ export function approvedPaws(limbs, center, view, airborne = false) {
   });
 }
 
+// The held body lags the cursor like a short pendulum, then settles.
+export function createCarrySway() {
+  let angle = 0;
+  let speed = 0;
+  let lastX;
+  return (x, elapsed, reduced) => {
+    const dt = Math.min(0.12, Math.max(0, elapsed / 1000));
+    if (reduced) {
+      angle = speed = 0;
+      lastX = x;
+      return 0;
+    }
+    const vx = lastX == null || dt === 0 ? 0 : (x - lastX) / dt;
+    lastX = x;
+    const target = Math.max(-0.42, Math.min(0.42, -vx * 0.00062));
+    const steps = Math.max(1, Math.ceil(dt * 120));
+    const h = dt / steps;
+    for (let i = 0; i < steps; i++) {
+      speed += h * (32 * (target - angle) - 7.2 * speed);
+      angle += h * speed;
+    }
+    return angle;
+  };
+}
+
 // The cursor owns the torso. Each free paw trails it like a short, damped
 // pendulum. Keep the axes in the captured view, even when the patrol changes
 // its support while the user carries the pet across a corner.

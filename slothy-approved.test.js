@@ -186,6 +186,20 @@ const carryStart = yaw => ({
   },
 });
 
+test('held body sway follows the drag and settles when the pointer stops', async () => {
+  const { createCarrySway } = await model;
+  const sway = createCarrySway();
+  assert.equal(sway(40, 0, false), 0);
+  let angle = 0;
+  for (let i = 0; i < 18; i++) angle = sway(40 + i * 18, 16, false);
+  assert.ok(angle < -0.04);
+  for (let i = 0; i < 90; i++) angle = sway(40 + 17 * 18, 16, false);
+  assert.ok(Math.abs(angle) < 0.02);
+  const still = createCarrySway();
+  still(10, 0, true);
+  assert.equal(still(80, 16, true), 0);
+});
+
 test('pickup blends from the rendered step, lets four paws drop, then settles after a reversal', async () => {
   const { createCarryPose } = await model;
   for (const yaw of [-90, 90]) {

@@ -4,6 +4,7 @@ import { gamePose } from './slothy-motion.js';
 import {
   APPROVED_ZOOM,
   createCarryPose,
+  createCarrySway,
   approvedFlex,
   approvedGripInset,
   approvedPaws,
@@ -30,7 +31,7 @@ let worker, workerReady, pending;
 let software = false;
 let epoch = 0;
 let holding = false;
-let painted, carry, releasePose;
+let painted, carry, carrySway, releasePose;
 let lightTime, lightKind;
 let revision = 0;
 let draw;
@@ -353,7 +354,7 @@ window.SlothyPlayable = {
     if (!active) {
       discardPending();
       holding = false;
-      carry = releasePose = undefined;
+      carry = carrySway = releasePose = undefined;
       displayed = heldCenter = releasedAt = gripInset = lastPaint = maskTransform = undefined;
       lightKind = lightTime = undefined;
       revision++;
@@ -463,9 +464,11 @@ window.SlothyPlayable = {
       holding = !!grabbed;
       if (grabbed) {
         carry = createCarryPose(painted, drag.pointer, grabbed.d, grabbed.n);
+        carrySway = createCarrySway();
         releasePose = undefined;
       } else {
         carry = undefined;
+        carrySway = undefined;
         releasePose = painted;
       }
       discardPending();
@@ -551,6 +554,7 @@ window.SlothyPlayable = {
     if (area) center = fitToArea(center, corners, frame, area);
     context.save();
     context.translate(center.x, center.y);
+    if (grabbed && carrySway) context.rotate(carrySway(drag.pointer.x, elapsed, options.reducedMotion));
     context.transform(d.x, d.y, n.x * flip, n.y * flip, 0, 0);
     if (area)
       options.paintRegion = paintFootprint(

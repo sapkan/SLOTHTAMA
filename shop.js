@@ -277,6 +277,9 @@
     let sceneRects = [];
     let preview;
     let drag;
+    let live;
+    let marked;
+    let lastTap;
     const catalogList = document.createElement('ul');
     const placedList = document.createElement('ul');
     const coins = document.createElement('p');
@@ -414,13 +417,12 @@
       };
       if (item.surface) {
         // Painted oak has an upper ridge at ~17/45 of the texture height.
-        const offset = rect.height * (17 / 45 - 0.5);
-        const half = rect.width * 0.46;
-        body.rail = {
-          left: cx - half * cos - offset * sin,
-          right: cx + half * cos - offset * sin,
-          top: cy - half * sin + offset * cos,
-          slope: Math.tan(radians),
+        body.railSpec = {
+          offset: rect.height * (17 / 45 - 0.5),
+          half: rect.width * 0.46,
+          cos,
+          sin,
+          radians,
         };
       }
       return body;
@@ -428,7 +430,7 @@
 
     function displayPosition(placement) {
       const body = physics.get(placement.id);
-      if (!body || body.fixed) return placement;
+      if (!body || (body.fixed && !body.held)) return placement;
       const area = layout.area;
       return { ...placement, x: (body.x - area.x) / area.width, y: (body.y - area.y) / area.height };
     }
@@ -471,23 +473,46 @@
           const element = art(item);
           styleRect(element, shape);
           scene.set(placement.id, { element, shape, item });
-          if (editMode && !edit) {
-            element.classList.add('placed-art--selectable');
+          if (!edit) {
+            element.classList.add('placed-art--live');
+            if (editMode) element.classList.add('placed-art--selectable');
             element.setAttribute('role', 'button');
             element.setAttribute('aria-label', `Move ${item.name}`);
             element.setAttribute('aria-hidden', 'false');
             element.tabIndex = 0;
             element.addEventListener('pointerdown', event => {
-              if (event.button !== 0) return;
+              if (event.button !== 0 || pending) return;
               event.stopPropagation();
-              begin('move', item.id, placement);
-              startDrag(event, shape.cx - event.clientX, shape.cy - event.clientY);
+              if (editMode) {
+                begin('move', item.id, placement);
+                startDrag(event, shape.cx - event.clientX, shape.cy - event.clientY);
+                return;
+              }
+              startLiveDrag(event, placement, shape);
             });
+            element.addEventListener('pointermove', event => moveLiveDrag(event));
+            for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+              element.addEventListener(type, event => endLiveDrag(event));
+            }
             element.addEventListener('keydown', event => {
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
                 begin('move', item.id, placement);
               }
+            });
+          }
+          if (marked === placement.id) {
+            const putAway = button('×', () => putAwayMarked(placement));
+            putAway.className = 'placed-put-away';
+            putAway.setAttribute('aria-label', `Put away ${item.name}`);
+            putAway.style.left = `${shape.bounds.x + shape.bounds.width - 10}px`;
+            putAway.style.top = `${shape.bounds.y - 10}px`;
+            elements.push(putAway);
+            sceneRects.push({
+              x: shape.bounds.x + shape.bounds.width - 22,
+              y: shape.bounds.y - 22,
+              width: 28,
+              height: 28,
             });
           }
           if (edit?.id === placement.id) element.classList.add('placed-art--source');
@@ -783,6 +808,98 @@
       redrawPreview();
     }
 
+    function startLiveDrag(event, placement, shape) {
+      if (live || pending || edit) return;
+      event.preventDefault?.();
+      live = {
+        id: event.pointerId,
+        placement,
+        dx: shape.cx - event.clientX,
+        dy: shape.cy - event.clientY,
+        startX: event.clientX,
+        startY: event.clientY,
+        moved: false,
+        lastX: shape.cx,
+        lastY: shape.cy,
+        at: performance.now(),
+      };
+      event.currentTarget?.setPointerCapture?.(event.pointerId);
+      physics.hold(placement.id);
+    }
+
+    function moveLiveDrag(event) {
+      if (!live || live.id !== event.pointerId || !layout?.active) return;
+      if (Math.hypot(event.clientX - live.startX, event.clientY - live.startY) > 5) live.moved = true;
+      if (!live.moved) return;
+      const item = catalog.get(live.placement.itemId);
+      const point = { x: event.clientX + live.dx, y: event.clientY + live.dy };
+      const next = placementAt(item, point, layout.area, live.placement.rotation);
+      const shape = geometry(item, { ...live.placement, ...next }, layout.area);
+      const now = performance.now();
+      physics.moveHeld(live.placement.id, shape.cx, shape.cy, Math.max(0.008, (now - live.at) / 1000));
+      live.lastX = shape.cx;
+      live.lastY = shape.cy;
+      live.at = now;
+      const entry = scene.get(live.placement.id);
+      if (entry) {
+        entry.shape = shape;
+        styleRect(entry.element, shape);
+      }
+      onRegionsChanged();
+    }
+
+    async function endLiveDrag(event) {
+      if (!live || live.id !== event.pointerId) return;
+      const dragState = live;
+      live = undefined;
+      physics.release(dragState.placement.id);
+      if (!dragState.moved) {
+        const now = performance.now();
+        if (lastTap && lastTap.id === dragState.placement.id && now - lastTap.at < 380) {
+          marked = dragState.placement.id;
+          lastTap = undefined;
+        } else {
+          lastTap = { id: dragState.placement.id, at: now };
+          if (marked && marked !== dragState.placement.id) marked = undefined;
+        }
+        renderScene();
+        onRegionsChanged();
+        return;
+      }
+      marked = undefined;
+      const item = catalog.get(dragState.placement.itemId);
+      const next = placementAt(
+        item,
+        { x: dragState.lastX, y: dragState.lastY },
+        layout.area,
+        dragState.placement.rotation
+      );
+      try {
+        await request({
+          type: 'move',
+          id: dragState.placement.id,
+          x: next.x,
+          y: next.y,
+          ...(dragState.placement.rotation ? { rotation: dragState.placement.rotation } : {}),
+          ...(dragState.placement.flipped ? { flipped: true } : {}),
+        });
+      } catch (error) {
+        feedback.textContent = error.message;
+      }
+      onRegionsChanged();
+    }
+
+    async function putAwayMarked(placement) {
+      marked = undefined;
+      try {
+        await request({ type: 'remove', id: placement.id });
+      } catch (error) {
+        feedback.textContent = error.message;
+      }
+      renderScene();
+      onRegionsChanged();
+    }
+
     function startDrag(event, dx, dy) {
       if (drag || !edit || pending || edit.type === 'remove') return;
       event.preventDefault?.();
@@ -869,7 +986,7 @@
       if (!layout?.active || !save) return [];
       return save.placed.flatMap(placement => {
         const item = catalog.get(placement.itemId);
-        const surface = item && placedSurface(item, placement, layout.area);
+        const surface = item && placedSurface(item, displayPosition(placement), layout.area);
         return surface ? [surface] : [];
       });
     }

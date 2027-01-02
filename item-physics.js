@@ -5,6 +5,8 @@
   const GRAVITY = 650; // CSS px/s²
   const MAX_SPEED = 420;
   const FRICTION = 0.48;
+  const RESTITUTION = 0.34;
+  const BOUNCE_SPEED = 70;
   const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
   // Fixed-step accessory solver. The shop supplies the rotated bounds and the
@@ -14,6 +16,18 @@
     let loose = [];
     let mounts = [];
     let awake = false;
+    let heldId;
+
+    function railFrom(body) {
+      const spec = body.railSpec;
+      if (!spec) return undefined;
+      return {
+        left: body.x - spec.half * spec.cos - spec.offset * spec.sin,
+        right: body.x + spec.half * spec.cos - spec.offset * spec.sin,
+        top: body.y - spec.half * spec.sin + spec.offset * spec.cos,
+        slope: Math.tan(spec.radians),
+      };
+    }
 
     function reset(descriptors) {
       const next = new Map();
@@ -21,12 +35,42 @@
         const old = bodies.get(item.id);
         // Keep settled objects in place when a different item changes.
         const body = old && old.key === item.key ? old : { ...item, vx: 0, vy: 0 };
+        if (body.railSpec) body.rail = railFrom(body);
         next.set(item.id, body);
       }
       bodies = next;
+      if (heldId && !bodies.has(heldId)) heldId = undefined;
       loose = [...bodies.values()].filter(b => !b.fixed);
       mounts = [...bodies.values()].filter(b => b.rail);
       awake = loose.length > 0;
+    }
+
+    function hold(id) {
+      const body = bodies.get(id);
+      if (!body) return;
+      heldId = id;
+      body.held = true;
+      body.vx = 0;
+      body.vy = 0;
+      awake = true;
+    }
+
+    function moveHeld(id, x, y, dt) {
+      const body = bodies.get(id);
+      if (!body || heldId !== id || !Number.isFinite(dt) || dt <= 0) return;
+      body.vx = clamp((x - body.x) / dt, -MAX_SPEED, MAX_SPEED);
+      body.vy = clamp((y - body.y) / dt, -MAX_SPEED, MAX_SPEED);
+      body.x = x;
+      body.y = y;
+      if (body.railSpec) body.rail = railFrom(body);
+      awake = true;
+    }
+
+    function release(id) {
+      const body = bodies.get(id);
+      if (body) body.held = false;
+      if (heldId === id) heldId = undefined;
+      awake = true;
     }
 
     function step(dt, area) {
@@ -36,8 +80,15 @@
       // in a single pass, independent of creation order.
       loose.sort((a, b) => b.y - a.y);
       awake = false;
+      for (const mount of mounts) {
+        if (mount.railSpec) mount.rail = railFrom(mount);
+      }
       for (let i = 0; i < loose.length; i++) {
         const b = loose[i];
+        if (b.held || b.id === heldId) {
+          awake = true;
+          continue;
+        }
         const min = area.x + b.hw;
         const max = area.x + area.width - b.hw;
         let x = clamp(b.x + b.vx * dt, min, max);
@@ -83,18 +134,24 @@
           const speed = Math.max(0, Math.abs(velocity) - FRICTION * impulse);
           b.vx = Math.sign(velocity) * Math.min(MAX_SPEED, speed);
           if ((x <= min && b.vx < 0) || (x >= max && b.vx > 0)) b.vx = 0;
-          b.vy = 0;
-          b.y = support - b.hh;
+          if (b.vy > BOUNCE_SPEED) {
+            b.vy = -b.vy * RESTITUTION;
+            b.y = support - b.hh;
+          } else {
+            b.vy = 0;
+            b.y = support - b.hh;
+          }
         } else {
           b.y = y;
         }
         b.x = x;
+        if (b.railSpec) b.rail = railFrom(b);
         awake ||= b.vx !== 0 || b.vy !== 0;
       }
       return true;
     }
 
-    return { reset, step, get: id => bodies.get(id) };
+    return { reset, step, get: id => bodies.get(id), hold, moveHeld, release };
   }
 
   const api = { createItemPhysics };

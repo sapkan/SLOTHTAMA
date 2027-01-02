@@ -293,3 +293,8 @@ The [fit check](fashion/fit-check.png) shows the actual 3D renderer with sampled
 - Matched the [Friends list](mockups/friends.png) and [Playdate](mockups/playdate.png) copy and structure: on/off switch, grouped friend code, incoming request cards, online count, bond ticks, private-note lock, visit timer, and a named two-sloth playdate on the host desktop. Host stays on the left of the leaf. Protocol, saves and the isolated Worker tests are unchanged.
 - Chromium 132+ blocks SwiftShader unless `--enable-unsafe-swiftshader` is set. The macOS packaged smoke test now requests that flag so the Intel runner can load WebGL 2. Physical GPUs are still a separate check.
 - Grouped friend codes (`XXXXX XXXXX`) now paste and add. Incomplete codes explain the ten-character rule instead of failing silently in IPC. Drop Off is disabled while a friend is away. Visit timers treat missing times as zero. The host visit card no longer repeats the remaining minutes.
+
+### Desktop pickup sway and placed-item handling
+
+- The approved 3D body now rolls with the pickup drag and settles when the pointer stops. Loose desktop items bounce on landing and keep the existing incline and stack rules. Every placed item can be dragged without opening Edit. A double click shows a small put-away control that returns the item to inventory.
+- Next: recheck the held pose, item drag and put-away control in the Linux playtest. No deployment.
