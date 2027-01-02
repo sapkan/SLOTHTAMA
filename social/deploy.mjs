@@ -60,11 +60,17 @@ try {
 }
 
 const endpoint = 'https://' + name + '.jcarkana.workers.dev/friends';
-const result = await fetch(endpoint, {
-  method: 'POST',
-  headers: { Authorization: 'Bearer invalid-credential', 'Content-Type': 'application/json' },
-  body: JSON.stringify({ op: 'sync' }),
-});
+const ping = () =>
+  fetch(endpoint, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer invalid-credential', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ op: 'sync' }),
+  });
+let result = await ping();
+for (let n = 0; n < 8 && result.status === 404; n++) {
+  await new Promise(ok => setTimeout(ok, 1000));
+  result = await ping();
+}
 if (result.status !== 401 || (await result.json()).error !== 'Invalid credential') {
   console.log('::error::Friends endpoint returned unexpected HTTP ' + result.status);
   process.exit(1);
