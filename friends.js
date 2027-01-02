@@ -51,7 +51,8 @@ export function friends({ root, scene, save, refresh, open }) {
   const stage = el('canvas', '', 'friend-stage');
   stage.width = 680;
   stage.height = 238;
-  playdate.append(playTitle, el('p', 'A little leaf for two', 'friend-playdate-line'), stage);
+  const caption = el('p', 'A little leaf for two', 'friend-playdate-line');
+  playdate.append(playTitle, caption, stage);
   const ui = root.closest('#pet-ui');
   ui.append(notice, playdate);
   notice.hidden = playdate.hidden = true;
@@ -153,6 +154,28 @@ export function friends({ root, scene, save, refresh, open }) {
     const reach = activity === 'reach' ? Math.sin(progress * Math.PI) : 0;
     game.limbFlex = [0, reach * 1.15, 0, 0];
     game.paws = [2 + reach * 0.7, -1 - 1.4 * reach, -2, -1.2, -2, -1.6, 1.8, -1.3];
+    const travel = activity === 'crawl' || activity === 'run';
+    const stride = activity === 'run' ? 2 : 1;
+    const envelope = Math.sin(progress * Math.PI) ** 2;
+    const phase = progress * 8 * Math.PI;
+    const offset = travel ? stride * 28 * envelope : 0;
+    if (travel) {
+      const swing = stride * envelope * Math.sin(phase);
+      game.paws = [
+        2 + swing,
+        -1 - Math.max(0, swing),
+        -2 - swing,
+        -1.2 + Math.min(0, swing),
+        -2 + swing,
+        -1.6,
+        1.8 - swing,
+        -1.3,
+      ];
+      game.limbFlex = [swing * 0.38, -swing * 0.38, -swing * 0.28, swing * 0.28];
+    }
+    const speaking = activity === 'talk' && left === (Math.floor(progress * 4) % 2 === 0);
+    const voice = speaking ? Math.sin(progress * Math.PI * 4) ** 2 : 0;
+    if (speaking) game.gesture[3] = voice * (0.25 + 0.12 * Math.cos(phase * 4));
     paint.draw({ yaw: left ? -84 : 82, pitch: 0, size: w > 160 ? 112 : 70, pixelRatio: 2, game }, false);
     if (w === 100) {
       ctx.drawImage(
@@ -169,7 +192,23 @@ export function friends({ root, scene, save, refresh, open }) {
       return;
     }
     // Keep each body in its own half of the stage so the pair does not overlap.
-    ctx.drawImage(paint.canvas, left ? 4 : 356, -28, 320, 250);
+    ctx.drawImage(paint.canvas, left ? 4 + offset : 356 - offset, -28, 320, 250);
+    if (speaking) {
+      ctx.save();
+      ctx.translate(left ? 232 : 446, 22 - 4 * voice);
+      ctx.globalAlpha = voice;
+      ctx.fillStyle = 'rgba(255,255,255,.75)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 30, 15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#345748';
+      for (const x of [-11, 0, 11]) {
+        ctx.beginPath();
+        ctx.arc(x, 2 * Math.sin(phase * 2 + x / 10), 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
   function portrait(p) {
     const c = el('canvas', '', 'friend-face');
@@ -345,9 +384,20 @@ export function friends({ root, scene, save, refresh, open }) {
     if (!p || !active) return;
     try {
       const t = (1_800_000 - (p.expires - Date.now())) / 1000;
-      const step = Math.floor(Math.max(0, t) / 16) % (p.bond >= 3 ? 4 : 3);
+      const moves = ['feed', 'talk', 'crawl', 'reach', 'talk', 'run', 'sleep'];
+      if (p.bond >= 3) moves.push('happy');
+      const step = Math.floor(Math.max(0, t) / 16) % moves.length;
       const progress = (t % 16) / 16,
-        activity = ['feed', 'reach', 'sleep', 'happy'][step];
+        activity = moves[step];
+      caption.textContent = {
+        feed: 'A little leaf for two',
+        talk: 'Catching up',
+        crawl: 'A slow stroll',
+        reach: 'High five',
+        run: 'A little race',
+        sleep: 'Nap time',
+        happy: 'A little duet',
+      }[activity];
       const c = buffer.getContext('2d');
       c.clearRect(0, 0, 680, 238);
       const mine = save();
@@ -362,7 +412,7 @@ export function friends({ root, scene, save, refresh, open }) {
           c.fillText('♥', left ? 148 : 508, 118);
         }
       }
-      if (step === 0) {
+      if (activity === 'feed') {
         c.save();
         c.translate(340, 146 + Math.sin(progress * 6) * 6);
         c.rotate(-0.45);

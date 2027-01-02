@@ -2,19 +2,7 @@
 const fs = require('node:fs');
 const { randomBytes } = require('node:crypto');
 const { writeAtomic } = require('./save');
-function friendsEndpoint() {
-  const fallback = 'https://slothy-friends.jcarkana.workers.dev/friends';
-  const value = process.env.SLOTHY_FRIENDS_URL;
-  if (!value) return fallback;
-  try {
-    const url = new URL(value);
-    if (url.protocol === 'https:') return url.href;
-  } catch {
-    /* Keep the shipped Friends host when the override is not a URL. */
-  }
-  return fallback;
-}
-const endpoint = friendsEndpoint();
+const endpoint = 'https://slothy-friends.jcarkana.workers.dev/friends';
 function normalizeCode(code) {
   return String(code || '')
     .toUpperCase()
