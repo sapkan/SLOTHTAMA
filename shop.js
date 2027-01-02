@@ -258,6 +258,8 @@
     onRegionsChanged,
     onSurfacesChanged,
     onDone,
+    overPet,
+    onPetPointer,
   }) {
     const document = root.ownerDocument;
     items = items.filter(item => !item.slot);
@@ -515,6 +517,13 @@
             element.tabIndex = 0;
             element.addEventListener('pointerdown', event => {
               if (event.button !== 0 || pending) return;
+              // Items sit above the sloth. A click on his body belongs to him,
+              // even when an item rectangle covers that spot.
+              if (!editMode && overPet?.(event)) {
+                event.stopPropagation();
+                onPetPointer?.('down', event);
+                return;
+              }
               event.stopPropagation();
               if (editMode) {
                 begin('move', item.id, placement);
@@ -523,9 +532,15 @@
               }
               startLiveDrag(event, placement, shape);
             });
-            element.addEventListener('pointermove', event => moveLiveDrag(event));
+            element.addEventListener('pointermove', event => {
+              if (onPetPointer?.('owns', event)) onPetPointer('move', event);
+              else moveLiveDrag(event);
+            });
             for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-              element.addEventListener(type, event => endLiveDrag(event));
+              element.addEventListener(type, event => {
+                if (onPetPointer?.('owns', event)) onPetPointer('up', event);
+                else endLiveDrag(event);
+              });
             }
             element.addEventListener('keydown', event => {
               if (event.key === 'Enter' || event.key === ' ') {
@@ -925,6 +940,11 @@
 
     async function putAwayMarked(placement) {
       marked = undefined;
+      if (!placement?.id || !save?.placed.some(item => item.id === placement.id)) {
+        renderScene();
+        onRegionsChanged();
+        return;
+      }
       try {
         await request({ type: 'remove', id: placement.id });
       } catch (error) {

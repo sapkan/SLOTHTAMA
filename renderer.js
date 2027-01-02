@@ -1200,6 +1200,19 @@
         onRegionsChanged: queueRegions,
         onDone: finishEdit,
         onSurfacesChanged: () => brain?.refreshSurfaces(),
+        overPet(event) {
+          if (!slothRect || shop?.isEditing()) return false;
+          const point = { x: event.clientX, y: event.clientY };
+          if (
+            point.x < slothRect.x ||
+            point.x >= slothRect.x + slothRect.width ||
+            point.y < slothRect.y ||
+            point.y >= slothRect.y + slothRect.height
+          )
+            return false;
+          return !(globalThis.SlothyPlayable?.isReady() && !globalThis.SlothyPlayable.hit(point));
+        },
+        onPetPointer: (type, event) => brain?.pointer(type, event),
       });
       brain = SlothBrain.createBrain({
         canvas: document.querySelector('canvas[aria-label="Sloth desktop pet"]'),

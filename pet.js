@@ -661,6 +661,12 @@
       signal(type, point) {
         world?.signal(type, point);
       },
+      pointer(type, event) {
+        if (type === 'owns') return held?.id === event.pointerId;
+        if (type === 'down') onDown(event);
+        else if (type === 'move') onMove(event);
+        else onRelease(event);
+      },
       setObstacles(next) {
         obstacles = next;
       },

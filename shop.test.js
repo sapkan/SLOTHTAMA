@@ -406,6 +406,54 @@ test('placed items drag without edit mode and a double click puts them away', as
   assert.equal(actions.at(-1).id, 'perch');
 });
 
+test('double click on the sloth does not put away an item underneath him', async () => {
+  const document = { createElement: () => new Element(document) };
+  const [root, stage, controls] = Array.from({ length: 3 }, () => document.createElement());
+  const actions = [];
+  const petEvents = [];
+  let held;
+  const shop = createShop({
+    root,
+    stage,
+    controls,
+    items,
+    dispatch: async action => {
+      actions.push(action);
+      return { ok: true };
+    },
+    onRegionsChanged() {},
+    onSurfacesChanged() {},
+    overPet: () => true,
+    onPetPointer(type, event) {
+      petEvents.push(type);
+      if (type === 'down') held = event.pointerId;
+      if (type === 'owns') return held === event.pointerId;
+      if (type === 'up') held = undefined;
+    },
+  });
+  const layout = { active: true, displayId: '1', area };
+  const toy = { id: 'toy', itemId: 'moss-plush', x: 0.4, y: 0.4 };
+  shop.update({ placed: [toy], inventory: {}, stats: { coins: 60 } }, layout);
+  const item = stage.children[0];
+  for (const pointerId of [1, 2]) {
+    item.fire('pointerdown', {
+      button: 0,
+      pointerId,
+      clientX: 270,
+      clientY: 180,
+      currentTarget: item,
+      stopPropagation() {},
+    });
+    await item.fire('pointerup', { pointerId });
+  }
+  assert.deepEqual(petEvents, ['down', 'owns', 'up', 'down', 'owns', 'up']);
+  assert.equal(
+    stage.children.some(child => child.attributes.get('aria-label') === 'Put away Moss bear'),
+    false
+  );
+  assert.deepEqual(actions, []);
+});
+
 test('a released item keeps falling after the drop is saved', async () => {
   const { shop, stage, actions, save, layout } = shopFixture();
   const toy = { id: 'toy', itemId: 'moss-plush', x: 0.45, y: 0.35 };
