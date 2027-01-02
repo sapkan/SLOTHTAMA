@@ -150,7 +150,7 @@ export function createCarrySway() {
     }
     const vx = lastX == null || dt === 0 ? 0 : (x - lastX) / dt;
     lastX = x;
-    const target = Math.max(-0.42, Math.min(0.42, -vx * 0.00062));
+    const target = Math.max(-0.55, Math.min(0.55, -vx * 0.0009));
     const steps = Math.max(1, Math.ceil(dt * 120));
     const h = dt / steps;
     for (let i = 0; i < steps; i++) {

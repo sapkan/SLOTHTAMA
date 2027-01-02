@@ -93,6 +93,7 @@
     let obstacles = [];
     let debug = false;
     let dirtyKey = '';
+    let exposed;
     let previousMask;
     let dirty = [];
     let elapsed = 0;
@@ -140,6 +141,7 @@
       spriteRect = undefined;
       dirty = [];
       dirtyKey = '';
+      exposed = undefined;
       if (!layout.active) {
         // Release the desktop-sized backing store while only the portrait is shown.
         canvas.width = canvas.height = 1;
@@ -406,14 +408,68 @@
       const debugRegions = debug ? drawDebug(view, area) : [];
       if (vine) debugRegions.push(vine);
       if (letters) debugRegions.push(letters);
-      dirty = [options.paintRegion ?? sprite, ...debugRegions];
+      // Linux setShape clips paint. A held sloth follows the pointer and
+      // rolls with the drag, so the exposed rect has to cover that swing.
+      let shape = sprite;
+      if (held?.dragging || view.state === 'held' || view.state === 'fall') {
+        const paint = options.paintRegion;
+        const swingX = held?.pointer?.x;
+        const swingY = held?.pointer?.y;
+        const left = Math.min(sprite.x, paint?.x ?? sprite.x, swingX == null ? sprite.x : swingX - 96);
+        const top = Math.min(sprite.y, paint?.y ?? sprite.y, swingY == null ? sprite.y : swingY - 84);
+        const right = Math.max(
+          sprite.x + sprite.width,
+          paint ? paint.x + paint.width : sprite.x + sprite.width,
+          swingX == null ? sprite.x + sprite.width : swingX + 96
+        );
+        const bottom = Math.max(
+          sprite.y + sprite.height,
+          paint ? paint.y + paint.height : sprite.y + sprite.height,
+          swingY == null ? sprite.y + sprite.height : swingY + 96
+        );
+        const x = Math.max(area.x, Math.floor(left));
+        const y = Math.max(area.y, Math.floor(top));
+        shape = {
+          x,
+          y,
+          width: Math.max(0, Math.min(area.x + area.width, Math.ceil(right)) - x),
+          height: Math.max(0, Math.min(area.y + area.height, Math.ceil(bottom)) - y),
+        };
+      }
+      dirty = [options.paintRegion ?? shape, ...debugRegions];
       if (options.lightRegion) dirty.push(options.lightRegion);
-      const key = JSON.stringify([sprite, debugRegions, options.lightRegion]);
+      const key = JSON.stringify([shape, debugRegions, options.lightRegion]);
       if (key !== dirtyKey || previousMask !== options.inputMask) {
         previousMask = options.inputMask;
         dirtyKey = key;
-        setRect(sprite, debugRegions, options.lightRegion);
+        setRect(shape, debugRegions, options.lightRegion);
       }
+      exposed = { shape, marks: debugRegions, light: options.lightRegion };
+    }
+
+    function exposeDrag() {
+      if (!held?.dragging || !layout?.active) return;
+      const area = layout.patrol || layout.area;
+      const base = exposed?.shape ?? spriteRect;
+      if (!base || !area) return;
+      const left = Math.min(base.x, held.pointer.x - 120);
+      const top = Math.min(base.y, held.pointer.y - 110);
+      const right = Math.max(base.x + base.width, held.pointer.x + 120);
+      const bottom = Math.max(base.y + base.height, held.pointer.y + 120);
+      const x = Math.max(area.x, Math.floor(left));
+      const y = Math.max(area.y, Math.floor(top));
+      const shape = {
+        x,
+        y,
+        width: Math.max(0, Math.min(area.x + area.width, Math.ceil(right)) - x),
+        height: Math.max(0, Math.min(area.y + area.height, Math.ceil(bottom)) - y),
+      };
+      const marks = exposed?.marks ?? [];
+      const light = exposed?.light;
+      const key = JSON.stringify([shape, marks, light]);
+      if (key === dirtyKey) return;
+      dirtyKey = key;
+      setRect(shape, marks, light);
     }
 
     function frame() {
@@ -544,7 +600,13 @@
       if (held?.id !== event.pointerId) return;
       held.pointer = localPoint(event);
       if (Math.hypot(held.pointer.x - held.start.x, held.pointer.y - held.start.y) > 5) held.dragging = true;
-      if (held.dragging) world.hold(held.pointer);
+      if (held.dragging) {
+        world.hold(held.pointer);
+        // X11 clips paint to the window shape. Open the swing before the next
+        // frame so a fast drag does not hide the held sloth.
+        exposeDrag();
+        if (displayFrame == null && frameTimer == null) scheduleFrame(0);
+      }
     }
 
     function cancelHold() {

@@ -481,6 +481,9 @@
       const pair = social && visibleRect(social.playdate || social.stage);
       if (pair) rectangles.push(pair);
       if (lightRegion) rectangles.push(lightRegion);
+      // A held or falling body can leave last frame's sprite before the next
+      // shape IPC lands. Keep the work area painted until the motion settles.
+      if (layout.area && (held || shop?.coversDesktop?.())) rectangles.push(layout.area);
       const passThrough = !inside;
       const shape = JSON.stringify([rectangles, passThrough]);
       if (shape !== lastShape) {
@@ -498,6 +501,12 @@
   function queueRegions() {
     if (refreshQueued) return;
     refreshQueued = true;
+    // A held sloth moves before the next compositor frame. On X11 the shape
+    // clips paint, so the swing has to open before that frame is drawn.
+    if (petHost.linux && (held || shop?.coversDesktop?.())) {
+      refreshRegions();
+      return;
+    }
     requestAnimationFrame(refreshRegions);
     // A fully clipped X11 overlay can have no compositor frames at startup.
     fallback = setTimeout(refreshRegions, 48);

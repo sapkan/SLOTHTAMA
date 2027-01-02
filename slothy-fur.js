@@ -554,7 +554,7 @@ export async function coatRenderer(canvas, surface, { approved = false, direct =
   const software =
     info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
   const [body, hair] = await Promise.all([
-    asset(approved && software ? 'animal-lite' : 'animal', 'SLT2', approved),
+    asset('animal', 'SLT2', approved),
     asset('groom', 'SLF2', approved),
   ]);
   const verts = body.getUint32(4, true);
@@ -635,9 +635,10 @@ export async function coatRenderer(canvas, surface, { approved = false, direct =
         )
         .replace('movePoint(rest+guide*.001,0)-origin', 'moveNormal(guide,rest,0)*length(guide)*.001')
     : hairVertex;
-  // Software WebGL benefits from one indexed draw instead of thousands of instanced strips.
-  const batch = approved && software && direct;
-  const count = batch ? Math.ceil(locks * 0.06) : locks;
+  // The indexed software shortcut kept only a few percent of the groom, so the
+  // desktop coat read as a smooth shell. Draw the approved guides instead.
+  const batch = false;
+  const count = locks;
   const shader = batch
     ? hairShader
         .replace('gl_VertexID/2', '(gl_VertexID%4)/2')
@@ -737,7 +738,9 @@ export async function coatRenderer(canvas, surface, { approved = false, direct =
       ? software
         ? batch
           ? 0.5
-          : 0.66
+          : approved
+            ? 1
+            : 0.66
         : Math.min(1.25, pixelRatio)
       : software
         ? 1
@@ -766,7 +769,7 @@ export async function coatRenderer(canvas, surface, { approved = false, direct =
       camera.scale = [(2 * APPROVED_ZOOM) / PAINT_WIDTH, (2 * APPROVED_ZOOM) / PAINT_HEIGHT];
     }
     camera.game = view.game;
-    camera.guideSegments = approved && software ? 1 : 3;
+    camera.guideSegments = 3;
     camera.dressed =
       !batch &&
       canCast &&
@@ -800,7 +803,7 @@ export async function coatRenderer(canvas, surface, { approved = false, direct =
         0,
         2 * (camera.guideSegments + 1),
         view.game && software
-          ? Math.ceil(locks * (approved ? 0.24 : 0.18))
+          ? Math.ceil(locks * (approved ? 1 : 0.18))
           : moving && software
             ? Math.ceil(locks * 0.26)
             : locks

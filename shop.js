@@ -858,6 +858,7 @@
       };
       event.currentTarget?.setPointerCapture?.(event.pointerId);
       physics.hold(placement.id);
+      onRegionsChanged();
     }
 
     function moveLiveDrag(event) {
@@ -1004,9 +1005,20 @@
       }
     }
 
+    function coversDesktop() {
+      if (!layout?.active) return false;
+      if (live) return true;
+      if (!save) return false;
+      return save.placed.some(placement => {
+        const body = physics.get(placement.id);
+        return Boolean(body && !body.fixed && (body.held || body.vx || body.vy));
+      });
+    }
+
     function getRegions() {
       if (!layout?.active) return [];
       const regions = sceneRects.slice();
+      if (coversDesktop()) regions.push(layout.area);
       if (edit) {
         const { x, y, width, height } = controls.getBoundingClientRect();
         regions.push({ x, y, width, height });
@@ -1031,6 +1043,7 @@
       canRedo: () => !pending && !edit && future.length > 0,
       update,
       getRegions,
+      coversDesktop,
       getSurfaces,
       getTargets,
       stepItems,
