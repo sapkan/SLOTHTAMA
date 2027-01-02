@@ -280,6 +280,7 @@
     let live;
     let marked;
     let lastTap;
+    let savingRest = false;
     const catalogList = document.createElement('ul');
     const placedList = document.createElement('ul');
     const coins = document.createElement('p');
@@ -436,7 +437,11 @@
     }
 
     function stepItems(dt) {
-      if (!layout?.active || !physics.step(dt, layout.area)) return;
+      if (!layout?.active) return;
+      if (!physics.step(dt, layout.area)) {
+        void persistSettled();
+        return;
+      }
       for (const [id, entry] of scene) {
         const body = physics.get(id);
         const { shape, element } = entry;
@@ -449,6 +454,34 @@
         element.style.top = body.y - shape.rect.height / 2 + 'px';
       }
       onRegionsChanged();
+    }
+
+    async function persistSettled() {
+      if (live || pending || edit || savingRest || !save || !layout?.active) return;
+      const { area } = layout;
+      for (const placement of save.placed) {
+        const body = physics.get(placement.id);
+        if (!body || body.fixed || body.held || body.vx || body.vy) continue;
+        const x = (body.x - area.x) / area.width;
+        const y = (body.y - area.y) / area.height;
+        if (Math.abs(x - placement.x) < 0.002 && Math.abs(y - placement.y) < 0.002) continue;
+        savingRest = true;
+        try {
+          await request({
+            type: 'move',
+            id: placement.id,
+            x,
+            y,
+            ...(placement.rotation ? { rotation: placement.rotation } : {}),
+            ...(placement.flipped ? { flipped: true } : {}),
+          });
+        } catch (error) {
+          feedback.textContent = error.message;
+        } finally {
+          savingRest = false;
+        }
+        return;
+      }
     }
 
     function getTargets() {

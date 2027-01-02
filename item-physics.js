@@ -34,7 +34,14 @@
       for (const item of descriptors) {
         const old = bodies.get(item.id);
         // Keep settled objects in place when a different item changes.
-        const body = old && old.key === item.key ? old : { ...item, vx: 0, vy: 0 };
+        // A save that only records the drop point must not erase a throw.
+        const nearby = old && old.itemId === item.itemId && Math.hypot(old.x - item.x, old.y - item.y) < 4;
+        const body =
+          old && old.key === item.key
+            ? old
+            : nearby
+              ? { ...item, x: old.x, y: old.y, vx: old.vx, vy: old.vy, held: old.held }
+              : { ...item, vx: 0, vy: 0 };
         if (body.railSpec) body.rail = railFrom(body);
         next.set(item.id, body);
       }

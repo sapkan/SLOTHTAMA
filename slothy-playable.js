@@ -496,7 +496,14 @@ window.SlothyPlayable = {
       if (blend === 1) heldCenter = releasePose = undefined;
     }
 
-    const support = options.surface + ':' + options.state + ':' + view.side;
+    const moving = !!(
+      grabbed ||
+      options.state === 'fall' ||
+      options.state === 'held' ||
+      view.step ||
+      frame.route?.reversing != null
+    );
+    const support = options.surface + ':' + options.state + ':' + view.side + ':' + moving;
     const request = workerReady && !pending && (!software || now >= nextFrame || renderedSupport !== support);
     if (request || (draw && (now > nextFrame || renderedSupport !== support))) {
       const game = gamePose(rig, options, onFloor, cursorX);
@@ -523,11 +530,18 @@ window.SlothyPlayable = {
           }
         }
       }
-      const frameView = { yaw, pitch: 0, size: 145, game, pixelRatio: window.devicePixelRatio };
+      const frameView = {
+        yaw,
+        pitch: 0,
+        size: 145,
+        game,
+        pixelRatio: window.devicePixelRatio,
+        moving,
+      };
       if (request) submit(frameView);
       else {
         try {
-          const bounds = draw(frameView, true);
+          const bounds = draw(frameView, moving);
           bitmap?.close();
           bitmap = undefined;
           readyFrame(bounds, undefined, frameView);

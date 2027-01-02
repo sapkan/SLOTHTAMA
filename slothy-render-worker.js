@@ -24,7 +24,7 @@ try {
   addEventListener('message', ({ data: { view, epoch } }) => {
     try {
       const started = performance.now();
-      const result = draw(view, true);
+      const result = draw(view, !!view.moving);
       if (result.pixels) {
         postMessage({ ...result, epoch, renderMs: performance.now() - started }, [result.pixels]);
         return;

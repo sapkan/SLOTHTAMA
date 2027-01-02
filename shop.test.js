@@ -290,7 +290,7 @@ test('dragging a placed item keeps the grabbed point under the finger', async ()
   assert.deepEqual(actions, [{ type: 'move', id: 'perch', x: 0.6, y: 0.6, rotation: -15 }]);
 });
 
-test('floor and stack contacts settle once, with consistent targets and edit hit boxes', () => {
+test('floor and stack contacts settle once, with consistent targets and edit hit boxes', async () => {
   const { shop, stage, root, controls, actions, save, layout } = shopFixture();
   const lower = { id: 'a', itemId: 'moss-cushion', x: 0.35, y: 0.5 };
   const upper = { id: 'b', itemId: 'honey-plush', x: 0.35, y: 0.1 };
@@ -309,10 +309,14 @@ test('floor and stack contacts settle once, with consistent targets and edit hit
   assert.equal(top.y + top.height / 2, end[0].y);
   for (let i = 0; i < 500; i++) shop.stepItems(1 / 120);
   assert.deepEqual(positions(), end);
+  await Promise.resolve();
+  shop.stepItems(1 / 120);
+  await Promise.resolve();
   root.findLabel('Move Honey bear').fire('click');
   assert.equal(parseFloat(stage.children.at(-1).style.top), top.y);
   controls.children.find(button => button.textContent === 'Cancel').fire('click');
-  assert.deepEqual(actions, []);
+  assert.ok(actions.every(action => action.type === 'move'));
+  assert.ok(actions.some(action => action.id === 'b'));
   shop.update({ ...save, placed: [upper] }, layout);
   assert.deepEqual(positions()[0], end[0]);
   for (let i = 0; i < 500; i++) shop.stepItems(1 / 120);
@@ -400,6 +404,33 @@ test('placed items drag without edit mode and a double click puts them away', as
   await perch.fire('pointerup', { pointerId: 10 });
   assert.equal(actions.at(-1).type, 'move');
   assert.equal(actions.at(-1).id, 'perch');
+});
+
+test('a released item keeps falling after the drop is saved', async () => {
+  const { shop, stage, actions, save, layout } = shopFixture();
+  const toy = { id: 'toy', itemId: 'moss-plush', x: 0.45, y: 0.35 };
+  shop.update({ ...save, placed: [toy] }, layout);
+  const item = stage.children[0];
+  item.fire('pointerdown', {
+    button: 0,
+    pointerId: 11,
+    clientX: 300,
+    clientY: 160,
+    currentTarget: item,
+    stopPropagation() {},
+  });
+  item.fire('pointermove', { pointerId: 11, clientX: 360, clientY: 120 });
+  await item.fire('pointerup', { pointerId: 11 });
+  const dropped = actions.at(-1);
+  assert.equal(dropped.type, 'move');
+  shop.update({ ...save, placed: [{ ...toy, x: dropped.x, y: dropped.y }] }, layout);
+  const start = shop.getTargets()[0];
+  shop.stepItems(1 / 120);
+  const flying = shop.getTargets()[0];
+  assert.ok(flying.x !== start.x || flying.y !== start.y);
+  for (let i = 0; i < 240; i++) shop.stepItems(1 / 120);
+  const landed = shop.getTargets()[0];
+  assert.ok(landed.y > start.y + 8);
 });
 
 test('a panel drag opens a draft, Done commits, and history preserves object identity and orientation', async () => {
