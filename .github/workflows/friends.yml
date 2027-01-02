@@ -1,6 +1,7 @@
 name: Friends service
 # Push deploys slothy-friends-test only. Production slothy-friends needs
 # workflow_dispatch with production=true. Staging retry after Scripts Edit.
+# Redeploy staging after the visit bond so CI dumps pets and pairs.
 on:
   push:
     branches: [feature/friends-playdates]
