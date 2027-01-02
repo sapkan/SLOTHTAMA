@@ -23,10 +23,16 @@ test('two desktop profiles use the Worker and isolated D1, including offline and
         dye: 'Original',
       },
     };
+    const vault = {
+      isEncryptionAvailable: () => true,
+      getSelectedStorageBackend: () => 'gnome_libsecret',
+      encryptString: value => Buffer.from('os:' + value),
+      decryptString: buf => Buffer.from(buf).toString().slice(3),
+    };
     const install = (id, name) =>
       client(
         join(dir, id),
-        { isEncryptionAvailable: () => false },
+        vault,
         () => {
           looks[id].dna.name = name;
           return looks[id];
@@ -90,6 +96,11 @@ test('two desktop profiles use the Worker and isolated D1, including offline and
     await ask(a);
     assert.equal(n, requests);
     if (process.platform !== 'win32') assert.equal(statSync(join(dir, 'pip')).mode & 0o077, 0);
+    const pip = readFileSync(join(dir, 'pip'), 'utf8');
+    const pipKey = readFileSync(join(dir, 'pip.key'), 'utf8');
+    assert.doesNotMatch(pip, /[a-f0-9]{64}/);
+    assert.doesNotMatch(pipKey, /[a-f0-9]{64}/);
+    assert.equal(JSON.parse(pip).key.local, undefined);
   } finally {
     await mf.dispose();
   }

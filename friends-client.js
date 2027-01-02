@@ -35,7 +35,8 @@ function client(file, vault, profile, transport = fetch) {
     data = { enabled: false, notes: {} };
     if (!locked && fs.existsSync(backupFile)) {
       try {
-        data.key = JSON.parse(fs.readFileSync(backupFile, 'utf8'));
+        const backup = JSON.parse(fs.readFileSync(backupFile, 'utf8'));
+        if (typeof backup?.cipher === 'string') data.key = { cipher: backup.cipher };
       } catch {
         locked = true;
       }
@@ -47,15 +48,28 @@ function client(file, vault, profile, transport = fetch) {
   function save() {
     writeAtomic(file, data);
   }
+  function keystoreReady() {
+    const backend = vault.getSelectedStorageBackend?.();
+    return vault.isEncryptionAvailable() && backend !== 'basic_text' && backend !== 'unknown';
+  }
+  function wrap(value) {
+    return { cipher: vault.encryptString(value).toString('base64') };
+  }
+  function persistCipher(key) {
+    data.key = key;
+    save();
+    writeAtomic(backupFile, { cipher: key.cipher });
+  }
   function secret() {
-    if (!data.key) {
-      const value = randomBytes(32).toString('hex');
-      const secure = vault.isEncryptionAvailable() && vault.getSelectedStorageBackend?.() !== 'basic_text';
-      data.key = secure ? { cipher: vault.encryptString(value).toString('base64') } : { local: value };
-      save();
+    if (data.key?.local) {
+      if (!keystoreReady()) throw Error('keystore');
+      persistCipher(wrap(data.key.local));
     }
-    if (!fs.existsSync(backupFile)) writeAtomic(backupFile, data.key);
-    const key = data.key.local || vault.decryptString(Buffer.from(data.key.cipher, 'base64'));
+    if (!data.key?.cipher) {
+      if (!keystoreReady()) throw Error('keystore');
+      persistCipher(wrap(randomBytes(32).toString('hex')));
+    } else if (!fs.existsSync(backupFile)) writeAtomic(backupFile, { cipher: data.key.cipher });
+    const key = vault.decryptString(Buffer.from(data.key.cipher, 'base64'));
     if (!/^[a-f0-9]{64}$/.test(key)) throw Error();
     return key;
   }
@@ -68,6 +82,14 @@ function client(file, vault, profile, transport = fetch) {
       return { enabled: false, error: 'Friends data could not be read. Restore your local backup.' };
     if (op === 'view') return view();
     if (op === 'enable') {
+      try {
+        secret();
+      } catch {
+        return {
+          enabled: false,
+          error: 'Friends needs your OS keystore. Sign in to this computer and try again.',
+        };
+      }
       data.enabled = true;
       save();
       op = 'sync';
@@ -86,11 +108,21 @@ function client(file, vault, profile, transport = fetch) {
     }
     const { dna, equipped, fur, dye } = profile();
     const command = op === 'sync' && restart ? 'restart' : op;
+    let credential;
+    try {
+      credential = secret();
+    } catch {
+      if (op === 'off') return cache;
+      return {
+        enabled: false,
+        error: 'Friends needs your OS keystore. Sign in to this computer and try again.',
+      };
+    }
     const res = await transport(endpoint, {
       method: 'POST',
       redirect: 'error',
       signal: AbortSignal.timeout(8500),
-      headers: { Authorization: 'Bearer ' + secret(), 'Content-Type': 'application/json' },
+      headers: { Authorization: 'Bearer ' + credential, 'Content-Type': 'application/json' },
       body: JSON.stringify({ op: command, code, name: dna.name, equipped, fur, dye }),
     });
     if (op === 'off') return cache;
