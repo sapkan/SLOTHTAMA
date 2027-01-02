@@ -90,10 +90,13 @@ if (isLinux) app.commandLine.appendSwitch('ozone-platform', 'x11');
 function setInteractive(overlay, interactive) {
   if (overlay.interactive === interactive) return;
   overlay.interactive = interactive;
+  // Linux click-through uses the X11 window shape. Ignoring mouse events
+  // replaces the input region with a 1×1 hole, and hover is not forwarded.
+  if (isLinux) return;
   overlay.win.setIgnoreMouseEvents(!interactive, { forward: true });
 }
 
-function setShape(overlay, rectangles, passThrough = false) {
+function setShape(overlay, rectangles, _passThrough = false) {
   if (!isLinux) return;
   const shape = rectangles.length ? rectangles : EMPTY_SHAPE;
   const key = JSON.stringify(shape);
@@ -102,11 +105,11 @@ function setShape(overlay, rectangles, passThrough = false) {
     overlay.win.setShape(shape);
     overlay.shapeKey = key;
   }
-  // Ignore clicks outside the pet/UI so XFCE dialogs (logout Restart/Shut Down)
-  // stay clickable. forward keeps hover tracking so the sloth can still be grabbed.
-  if ((changed && passThrough) || passThrough !== !!overlay.ignoringLight) {
-    overlay.win.setIgnoreMouseEvents(passThrough, { forward: true });
-    overlay.ignoringLight = passThrough;
+  // Shape already lets clicks through outside the pet and controls, including
+  // XFCE logout dialogs. Do not ignore mouse events on Linux.
+  if (overlay.ignoringLight !== false) {
+    overlay.win.setIgnoreMouseEvents(false);
+    overlay.ignoringLight = false;
   }
 }
 

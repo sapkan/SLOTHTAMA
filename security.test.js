@@ -48,6 +48,13 @@ test('redaction removes a Bearer token from a log line', () => {
   assert.doesNotMatch(redact(line), /[a-f0-9]{64}/);
 });
 
+test('Linux overlay hits follow the window shape', () => {
+  const main = readFileSync(require.resolve('./main.js'), 'utf8');
+  assert.match(main, /if \(isLinux\) return;\n {2}overlay\.win\.setIgnoreMouseEvents\(!interactive/);
+  assert.match(main, /overlay\.win\.setShape\(shape\)/);
+  assert.doesNotMatch(main, /setIgnoreMouseEvents\(passThrough/);
+});
+
 test('every BrowserWindow blocks navigation and new windows', () => {
   const main = readFileSync(require.resolve('./main.js'), 'utf8');
   const reports = readFileSync(require.resolve('./desktop-reports.js'), 'utf8');
