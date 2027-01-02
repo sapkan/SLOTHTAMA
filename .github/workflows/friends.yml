@@ -1,4 +1,6 @@
 name: Friends service
+# Push deploys slothy-friends-test only. Production slothy-friends needs
+# workflow_dispatch with production=true.
 on:
   push:
     branches: [feature/friends-playdates]
